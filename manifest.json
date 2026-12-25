@@ -1,0 +1,9 @@
+{
+  "id": "cabinet",
+  "name": "Cabinet",
+  "version": "0.1.0",
+  "minAppVersion": "1.16.0",
+  "description": "Manage personal records offline with configurable fields, templates, multi-template views, and per-field encryption.",
+  "author": "Efrain",
+  "isDesktopOnly": true
+}

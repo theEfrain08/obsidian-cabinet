@@ -1,0 +1,127 @@
+@layer base {
+  .cb-root,
+  .cb-root *,
+  .cb-root *::before,
+  .cb-root *::after {
+    @apply box-border border-cb-line;
+    /* With Preflight off, border-solid alone would add 3px on the other sides. */
+    border-width: 0;
+  }
+
+  .cb-root {
+    @apply text-left font-cb text-[14px] leading-[1.5] tracking-normal text-cb-text;
+    -webkit-font-smoothing: antialiased;
+    /* Obsidian otherwise shows every aria-label as a second hover popup. */
+    --no-tooltip: true;
+  }
+
+  .cb-root:not(.cb-portal-root) {
+    @apply bg-cb-canvas;
+  }
+
+  .cb-root.cb-portal-root {
+    @apply pointer-events-none static bg-transparent;
+    container-type: normal;
+  }
+
+  .cb-root.cb-workbench-host,
+  .cb-root .cb-workbench-host {
+    @apply isolate min-w-0;
+    container: cb / inline-size;
+  }
+
+  .cb-root p,
+  .cb-root figure {
+    @apply m-0;
+  }
+
+  .cb-root h1,
+  .cb-root h2,
+  .cb-root h3 {
+    @apply text-balance;
+  }
+
+  .cb-root a {
+    @apply text-primary no-underline;
+  }
+}
+
+/* Obsidian styles headings and form controls outside cascade layers. Keep these
+   resets unlayered and below the specificity of component utilities. */
+.cb-root :is(h1, h2, h3, h4) {
+  @apply m-0;
+}
+
+.cb-root table {
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.cb-root button:where(:not(.clickable-icon)) {
+  @apply m-0 h-auto appearance-none rounded-none bg-transparent bg-none p-0 text-inherit;
+  @apply cursor-pointer touch-manipulation;
+  border: 0 solid transparent;
+  box-shadow: none;
+  font: inherit;
+  letter-spacing: inherit;
+  -webkit-app-region: no-drag;
+}
+
+.cb-root button:where(:not(.clickable-icon)):where(:hover, :active) {
+  @apply bg-transparent bg-none;
+  box-shadow: none;
+}
+
+.cb-root input:where(:not([type='checkbox']):not([type='radio'])),
+.cb-root :is(textarea, select) {
+  @apply m-0 h-auto appearance-none rounded-none bg-transparent bg-none p-0 text-inherit;
+  border: 0 solid transparent;
+  box-shadow: none;
+  font: inherit;
+}
+
+.cb-root input:where(:not([type='checkbox']):not([type='radio'])):where(:hover, :focus, :active),
+.cb-root :is(textarea, select):where(:hover, :focus, :active) {
+  @apply border-transparent bg-transparent;
+  box-shadow: none;
+}
+
+/* Accessible >=3:1 :focus-visible ring for keyboard-focused controls in .cb-root. */
+.cb-root.cb-root.cb-root
+  :is(
+    button,
+    a,
+    input:not(.prompt-input),
+    select,
+    textarea,
+    summary,
+    [tabindex]:not([tabindex='-1']),
+    [role='button'],
+    [role='tab'],
+    [role='switch']
+  ):focus-visible {
+  outline: var(--cb-focus-ring);
+  outline-offset: var(--cb-focus-offset);
+  @apply z-2;
+}
+
+.cb-root .cb-sr-only {
+  @apply sr-only;
+}
+
+.cb-root .cb-secret-masked {
+  -webkit-text-security: disc;
+  text-security: disc;
+}
+
+.cb-root .cb-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cb-scroll-thumb) transparent;
+}
+
+.view-content.cb-view-content,
+.cb-view-content {
+  padding: 0;
+  overflow: hidden;
+}

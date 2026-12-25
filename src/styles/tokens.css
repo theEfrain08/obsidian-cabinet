@@ -1,0 +1,132 @@
+.cb-root {
+  color-scheme: light;
+  accent-color: var(--cb-accent);
+
+  /* Surface & neutral hierarchy */
+  --cb-canvas: light-dark(#f7f8fe, #111114);
+  --cb-bg: light-dark(#ffffff, #19191e);
+  --cb-surface: light-dark(#fbfcff, #202026);
+  --cb-subtle: light-dark(#f4f6fc, #26262d);
+  --cb-soft: light-dark(#eeedff, #332e4c);
+  --cb-tag: light-dark(#eef0f7, #303037);
+  --cb-line: light-dark(#e6e9f4, #303038);
+  --cb-outline: light-dark(#dce0ee, #40404b);
+
+  /* Ink levels */
+  --cb-ink: light-dark(#151a3a, #f4f5ff);
+  --cb-text: light-dark(#363f57, #d7ddf0);
+  --cb-label: light-dark(#5a637b, #a7b1cc);
+  --cb-faint: light-dark(#626b83, #99a4c3);
+
+  /* Signature indigo/violet accent & action */
+  --cb-accent: light-dark(#5132cf, #b5a7ff);
+  --cb-action: light-dark(#5328e5, #7054f5);
+  --cb-button: light-dark(#2e4ee8, #3966ef);
+  --cb-on: #ffffff;
+  --cb-action-gradient: linear-gradient(115deg, var(--cb-action), var(--cb-button));
+
+  /* Semantic tones */
+  --cb-good: light-dark(#067456, #5ee2b6);
+  --cb-good-bg: light-dark(#e3f7f0, #163d35);
+  --cb-warn: light-dark(#b54600, #ffa94d);
+  --cb-warn-bg: light-dark(#fff2e0, #4a2d1d);
+  --cb-danger: light-dark(#c82333, #ff7a85);
+  --cb-danger-bg: light-dark(#fde8ea, #4a2029);
+  --cb-info: light-dark(#1d63dc, #6eb3ff);
+  --cb-info-bg: light-dark(#e7f1ff, #1b3152);
+  --cb-purple: light-dark(#6d3df0, #c496ff);
+  --cb-purple-bg: light-dark(#f2ecff, #322452);
+  --cb-teal: light-dark(#09766d, #46d6b7);
+  --cb-teal-bg: light-dark(#e3f7f4, #173a37);
+  --cb-star: light-dark(#e55b00, #ff9f2e);
+
+  /* Controls, edges, shadows, focus and interactive states */
+  --cb-control-edge: light-dark(#d6dbe9, #3c3c46);
+  --cb-control-edge-hover: light-dark(#b8c0d8, #535361);
+  --cb-scroll-thumb: light-dark(#78829e, #86869a);
+  --cb-focus-ring: 2px solid var(--cb-accent);
+  --cb-focus-offset: 2px;
+  --cb-focus-shadow: 0 0 0 3px color-mix(in srgb, var(--cb-accent) 16%, transparent);
+  --cb-row-hover: color-mix(in srgb, var(--cb-soft) 48%, var(--cb-bg));
+  --cb-card-hover-edge: color-mix(in srgb, var(--cb-accent) 34%, var(--cb-line));
+  --cb-backdrop: light-dark(rgb(15 18 36 / 0.42), rgb(5 5 5 / 0.62));
+  --cb-action-shadow:
+    0 3px 8px -3px color-mix(in srgb, var(--cb-action) 38%, transparent), inset 0 1px 0 #ffffff30;
+  --cb-action-hover-shadow: 0 4px 12px -3px color-mix(in srgb, var(--cb-action) 50%, transparent);
+  --cb-secondary-shadow: 0 1px 2px #151a3a0d, 0 1px 1px #151a3a08;
+  --cb-secondary-hover-shadow: 0 2px 6px -1px #151a3a14, 0 1px 2px #151a3a0a;
+  --cb-input-shadow: inset 0 1px 2px #151a3a08;
+  --cb-segment-shadow: 0 1px 3px #1a20431d, 0 0 0 0.5px #2532790f;
+  --cb-lift: 0 4px 14px -6px #24307818, 0 1px 2px #151a3a08;
+  --cb-pop: 0 16px 36px -12px #1c225433, 0 4px 12px -4px #1c225414;
+  --cb-toast-shadow: 0 10px 28px -8px #18204d26, 0 2px 6px -2px #18204d12;
+
+  /* Geometry, fluid spacing & typography */
+  --radius: 12px;
+  --cb-radius: 18px;
+  --cb-radius-card: 15px;
+  --cb-radius-inset: 13px;
+  --cb-radius-panel: 12px;
+  --cb-radius-btn: 11px;
+  --cb-radius-control: 10px;
+  --cb-radius-item: 8px;
+  --cb-radius-badge: 6px;
+  --cb-radius-compact: 9px;
+  --cb-radius-tool: 7px;
+  --cb-radius-pill: 999px;
+  --cb-gap: clamp(12px, 1.55cqi, 18px);
+  --cb-pad: clamp(16px, 2cqi, 24px);
+  --cb-workbench-bottom: 64px;
+  --cb-motion: 170ms cubic-bezier(0.2, 0.62, 0.4, 1);
+  --cb-press: 120ms cubic-bezier(0.2, 0.62, 0.4, 1);
+  --cb-weight-body: 550;
+  --cb-weight-heading: 650;
+  --cb-font:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Microsoft Yahei', sans-serif;
+  --cb-mono: var(
+    --font-monospace,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    monospace
+  );
+
+  /* Host-aware z-index layers */
+  --cb-z-dialog: calc(var(--layer-modal, 50) + 10);
+  --cb-z-popover: calc(var(--layer-menu, 65) + 10);
+  --cb-z-toast: calc(var(--layer-menu, 65) + 30);
+
+  /* shadcn semantic tokens (scoped to .cb-root) */
+  --background: var(--cb-canvas);
+  --foreground: var(--cb-ink);
+  --card: var(--cb-bg);
+  --card-foreground: var(--cb-ink);
+  --popover: var(--cb-bg);
+  --popover-foreground: var(--cb-ink);
+  --primary: var(--cb-action);
+  --primary-foreground: var(--cb-on);
+  --secondary: var(--cb-tag);
+  --secondary-foreground: var(--cb-text);
+  --muted: var(--cb-subtle);
+  --muted-foreground: var(--cb-label);
+  --accent: var(--cb-soft);
+  --accent-foreground: var(--cb-accent);
+  --destructive: var(--cb-danger);
+  --destructive-foreground: #ffffff;
+  --border: var(--cb-line);
+  --input: var(--cb-control-edge);
+  --ring: var(--cb-accent);
+}
+
+.theme-dark .cb-root {
+  color-scheme: dark;
+  --cb-secondary-shadow: 0 1px 2px #06060652, inset 0 1px 0 #ffffff0a;
+  --cb-secondary-hover-shadow: 0 2px 8px -2px #06060670, inset 0 1px 0 #ffffff12;
+  --cb-input-shadow: inset 0 1px 2px #06060638;
+  --cb-segment-shadow: 0 1px 3px #06060666, 0 0 0 1px var(--cb-outline);
+  --cb-lift: 0 8px 28px -12px #06060666, 0 1px 3px #06060640;
+  --cb-pop: 0 18px 42px -12px #05050599, 0 4px 12px -4px #05050559;
+  --cb-toast-shadow: 0 14px 36px -8px #0404048c, 0 3px 10px -2px #04040459;
+}

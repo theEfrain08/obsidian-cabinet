@@ -1,0 +1,9 @@
+/* Omit global Preflight. Import each sheet once so @apply shares this theme. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import './tokens.css';
+/* Load base resets and shared keyboard focus rings before component utilities. */
+@import './base.css';
+/* Tailwind consumes these directives at build time. */
+@import './tailwind.pcss';

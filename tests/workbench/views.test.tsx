@@ -1,0 +1,1297 @@
+// @vitest-environment happy-dom
+import { fireEvent, render, waitFor, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  createObsidianVaultIO,
+  createRecordInDirectory,
+  createWriteQueue,
+  initializeDataDirectory,
+  saveDirectorySchema,
+  saveDirectoryViews
+} from '@/directory'
+import { createCabinetI18n } from '@/i18n'
+import CabinetPlugin from '@/main'
+import * as recordsModule from '@/records'
+import type { ParsedRecord, SchemaConfig, ViewsConfig } from '@/records'
+import { parseJsonConfig, parseViewsConfig, SCHEMA_FORMAT, SCHEMA_VERSION } from '@/records'
+import { RecordsDataTable } from '@/RecordsDataTable'
+import type { IndexedTableRecord } from '@/RecordsDataTable'
+import * as viewsModule from '@/views'
+
+import { createInMemoryApp, setStubLanguage } from '../fixtures/obsidian-stub'
+import {
+  asObsidianApp,
+  asObsidianVault,
+  TEST_KDF_ITERATIONS,
+  TEST_MANIFEST
+} from '../fixtures/plugin'
+import { cleanupWorkbench, openWorkbench } from './fixtures'
+
+afterEach(cleanupWorkbench)
+
+function readViewsJson(app: ReturnType<typeof createInMemoryApp>): ViewsConfig {
+  const raw = app.vault.getFileText('Cabinet/_config/views.json')
+  if (!raw) throw new Error('Expected views.json')
+  const parsed = parseJsonConfig(raw, parseViewsConfig, '_config/views.json')
+  if (!parsed.ok) throw new Error('Expected valid views.json')
+  return parsed.data
+}
+
+function makeCloudFixtures(): { readonly schema: SchemaConfig; readonly views: ViewsConfig } {
+  const schema: SchemaConfig = {
+    format: SCHEMA_FORMAT,
+    version: SCHEMA_VERSION,
+    options: {
+      o_ali: { value: '阿里云' },
+      o_ten: { value: '腾讯云' },
+      o_prod: { value: '生产', color: 'orange' },
+      o_test: { value: '测试', color: 'blue' }
+    },
+    lists: {
+      l_common: { name: '常用平台', kind: 'platform', items: [{ id: 'o_ali' }, { id: 'o_ten' }] },
+      l_cloud: { name: '云服务商', kind: 'platform', items: [{ id: 'o_ali' }, { id: 'o_ten' }] },
+      l_env: { name: '环境', kind: 'choice', items: [{ id: 'o_prod' }, { id: 'o_test' }] }
+    },
+    fields: {
+      p7: { name: '平台', kind: 'platform', property: 'platform', list: 'l_common' },
+      u8: { name: '用户名', kind: 'text', property: 'username' },
+      a2: { name: '访问标识', kind: 'text', property: 'access_id' },
+      e4: { name: '环境', kind: 'choice', property: 'environment', multiple: true, list: 'l_env' },
+      n1: { name: '端口', kind: 'number', property: 'port' },
+      s1: { name: '密钥', kind: 'password' }
+    },
+    templates: {
+      t1: {
+        name: '登录账号',
+        enabled: true,
+        fields: [{ id: 'p7' }, { id: 'u8' }]
+      },
+      t2: {
+        name: '访问密钥',
+        enabled: true,
+        fields: [
+          { id: 'p7', label: '云平台', list: 'l_cloud' },
+          { id: 'a2' },
+          { id: 'e4' },
+          { id: 'n1' },
+          { id: 's1', protection: 'encrypted' }
+        ]
+      }
+    }
+  }
+
+  const views: ViewsConfig = {
+    version: 1,
+    defaultView: 'v_cloud',
+    views: [
+      {
+        id: 'v_cloud',
+        name: '云服务',
+        templates: ['t1', 't2'],
+        tables: {
+          t1: { columns: ['p7', 'u8'] },
+          t2: { columns: ['p7', 'a2', 'e4', 'n1', 's1'], widths: { p7: 160 } }
+        },
+        merged: {
+          columns: ['p7', 'u8', 'a2', 'e4', 'n1', 's1'],
+          sort: [{ field: 'p7', direction: 'asc' }]
+        }
+      }
+    ]
+  }
+  return { schema, views }
+}
+
+async function seedCloudApp() {
+  setStubLanguage('zh-CN')
+  const app = createInMemoryApp()
+  const io = createObsidianVaultIO(asObsidianVault(app.vault))
+  const queue = createWriteQueue()
+  const init = await initializeDataDirectory(io, 'Cabinet', app.secretStorage, {
+    language: 'zh-CN',
+    kdfIterations: TEST_KDF_ITERATIONS
+  })
+  const { schema, views } = makeCloudFixtures()
+  await saveDirectorySchema(io, 'Cabinet', schema, init.inspection.schemaRaw)
+  await saveDirectoryViews(io, 'Cabinet', views, init.inspection.viewsRaw ?? undefined)
+
+  await createRecordInDirectory(io, queue, queue.getEpoch(), 'Cabinet', {
+    schema,
+    templateId: 't1',
+    shortId: '1111aaaa1111',
+    recordId: '1111aaaa111100000000000000000000',
+    values: { p7: '阿里云', u8: 'ops' }
+  })
+  await createRecordInDirectory(io, queue, queue.getEpoch(), 'Cabinet', {
+    schema,
+    templateId: 't2',
+    shortId: '2222bbbb2222',
+    recordId: '2222bbbb222200000000000000000000',
+    values: { p7: '阿里云', a2: 'DEMO-001', e4: ['生产'], n1: 443 },
+    encryptedValues: { s1: `cb1:${init.inspection.vaultKey.keyId}:AAAA:BBBB` },
+    localFields: [{ id: 'x_tkt1', name: '工单编号', kind: 'text', value: 'OPS-42' }]
+  })
+  await createRecordInDirectory(io, queue, queue.getEpoch(), 'Cabinet', {
+    schema,
+    templateId: 't2',
+    shortId: '3333cccc3333',
+    recordId: '3333cccc333300000000000000000000',
+    values: { p7: '腾讯云', a2: 'DEMO-002', e4: ['测试'], n1: 80 }
+  })
+
+  app.initialData = {
+    activeDirectory: 'Cabinet',
+    knownVaultKeys: { Cabinet: init.inspection.vaultKey.keyId }
+  }
+  return { app, io, schema, views }
+}
+
+describe('Multi-template views in the workbench', () => {
+  it('supports Cloud Services split -> filter -> merge (2 -> 3) -> alias tooltip -> search -> resize width -> reopen reset', async () => {
+    const { app } = await seedCloudApp()
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const viewsBefore = app.vault.getFileText('Cabinet/_config/views.json')!
+      const { leaf, view } = await openWorkbench(app)
+
+      // Default split mode: 2 tables (登录账号 · 1, 访问密钥 · 2)
+      const splitT1 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t1"]')!
+      const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
+      expect(within(splitT1).getByText('登录账号 · 1')).toBeTruthy()
+      expect(within(splitT2).getByText('访问密钥 · 2')).toBeTruthy()
+
+      // Filter both split tables to 阿里云 -> 1 + 1 = 2 records; views.json untouched
+      fireEvent.change(within(splitT1).getByLabelText('筛选值'), { target: { value: '阿里云' } })
+      fireEvent.change(within(splitT2).getByLabelText('筛选值'), { target: { value: '阿里云' } })
+      await waitFor(() => {
+        expect(within(splitT1).getByText('登录账号 · 1')).toBeTruthy()
+        expect(within(splitT2).getByText('访问密钥 · 1')).toBeTruthy()
+      })
+      expect(app.vault.getFileText('Cabinet/_config/views.json')).toBe(viewsBefore)
+
+      // Merge into one table -> clears filters & shows ALL 3 records (including 腾讯云)
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: '合并为一表' }))
+      const mergedSection = await waitFor(() => {
+        const el = view.contentEl.querySelector<HTMLElement>('[data-table-key="merged"]')
+        expect(el).toBeTruthy()
+        return el!
+      })
+      expect(within(mergedSection).getByText('汇总 · 3')).toBeTruthy()
+      expect(within(mergedSection).getByText('DEMO-002')).toBeTruthy()
+      expect(app.vault.getFileText('Cabinet/_config/views.json')).toBe(viewsBefore)
+
+      // Click alias tooltip button in merged header -> reveals both template names without changing sort
+      const aliasBtn = within(mergedSection).getByRole('button', {
+        name: '查看「平台」在各模板中的名称'
+      })
+      fireEvent.click(aliasBtn)
+      await waitFor(() => {
+        expect(within(document.body).getByText('云平台')).toBeTruthy()
+      })
+      expect(app.vault.getFileText('Cabinet/_config/views.json')).toBe(viewsBefore)
+
+      // Search 阿里云 ops-42 -> hits ONLY DEMO-001 (public local field searchable)
+      fireEvent.change(within(view.contentEl).getByLabelText('搜索记录'), {
+        target: { value: '阿里云 ops-42' }
+      })
+      await waitFor(() => {
+        expect(within(mergedSection).getByText('汇总 · 1')).toBeTruthy()
+        expect(within(mergedSection).getByText('DEMO-001')).toBeTruthy()
+      })
+
+      // Switch back to split -> clears search & filters; resize t2 p7 width via keyboard ArrowRight
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: '按模板分表' }))
+      const splitT2Again = await waitFor(() => {
+        const el = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')
+        expect(el).toBeTruthy()
+        return el!
+      })
+      expect(within(splitT2Again).getByText('访问密钥 · 2')).toBeTruthy()
+      const resizeHandle = within(splitT2Again).getByRole('separator', {
+        name: '调整「云平台」列宽'
+      })
+      fireEvent.keyDown(resizeHandle, { key: 'ArrowRight' })
+
+      await waitFor(() => {
+        const nextViewsRaw = app.vault.getFileText('Cabinet/_config/views.json')!
+        const parsed = readViewsJson(app)
+        expect(parsed.views[0]?.tables.t2?.widths?.p7).toBe(176)
+        expect(parsed.views[0]?.tables.t1).toEqual({ columns: ['p7', 'u8'] })
+        expect(parsed.views[0]?.merged).toEqual({
+          columns: ['p7', 'u8', 'a2', 'e4', 'n1', 's1'],
+          sort: [{ field: 'p7', direction: 'asc' }]
+        })
+        expect(nextViewsRaw).not.toContain('阿里云')
+        expect(nextViewsRaw).not.toContain('layoutMode')
+      })
+
+      // Close & reopen workbench -> restores unfiltered split mode (1 & 2 records)
+      await leaf.detach()
+      view.contentEl.remove()
+      const reopened = await openWorkbench(app)
+      expect(
+        within(
+          reopened.view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t1"]')!
+        ).getByText('登录账号 · 1')
+      ).toBeTruthy()
+      expect(
+        within(
+          reopened.view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
+        ).getByText('访问密钥 · 2')
+      ).toBeTruthy()
+    } finally {
+      plugin.onunload()
+    }
+  })
+
+  it('persists column visibility, reorder, and numeric sort (keeping empty values last and encrypted columns non-sortable)', async () => {
+    const { app } = await seedCloudApp()
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const { view } = await openWorkbench(app)
+
+      const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
+      // Encrypted column header has NO sort button
+      const secretTh = within(splitT2).getByText('密钥').closest('th')!
+      expect(within(secretTh).queryByRole('button', { name: '密钥' })).toBeNull()
+
+      // Sort by 端口 asc -> 80 before 443
+      const portSortBtn = within(splitT2).getByRole('button', { name: '端口' })
+      fireEvent.click(portSortBtn)
+      await waitFor(() => {
+        expect(portSortBtn.closest('th')?.getAttribute('aria-sort')).toBe('ascending')
+      })
+      const ascRows = [...splitT2.querySelectorAll('tbody tr')].map((tr) => tr.textContent ?? '')
+      expect(ascRows[0]).toContain('DEMO-002')
+      expect(ascRows[1]).toContain('DEMO-001')
+
+      // Sort by 端口 desc -> 443 before 80
+      fireEvent.click(portSortBtn)
+      await waitFor(() => {
+        expect(portSortBtn.closest('th')?.getAttribute('aria-sort')).toBe('descending')
+      })
+      const descRows = [...splitT2.querySelectorAll('tbody tr')].map((tr) => tr.textContent ?? '')
+      expect(descRows[0]).toContain('DEMO-001')
+      expect(descRows[1]).toContain('DEMO-002')
+
+      // Open Columns popover -> hide 环境 and move 端口 up
+      fireEvent.click(within(splitT2).getByRole('button', { name: '列' }))
+      const envToggle = await within(document.body).findByRole('button', {
+        name: '环境',
+        pressed: true
+      })
+      fireEvent.click(envToggle)
+
+      await waitFor(() => {
+        const parsed = readViewsJson(app)
+        expect(parsed.views[0]?.tables.t2?.columns).not.toContain('e4')
+        expect(parsed.views[0]?.tables.t2?.sort).toEqual([{ field: 'n1', direction: 'desc' }])
+      })
+    } finally {
+      plugin.onunload()
+    }
+  })
+
+  it('keeps two open workbench panes completely independent for view, layout, and filters', async () => {
+    const { app } = await seedCloudApp()
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+
+      const pane1 = await openWorkbench(app)
+      const pane2 = await openWorkbench(app)
+
+      // Pane 1 switches to merged and filters 阿里云
+      fireEvent.click(within(pane1.view.contentEl).getByRole('button', { name: '合并为一表' }))
+      await waitFor(() => {
+        expect(pane1.view.contentEl.querySelector('[data-table-key="merged"]')).toBeTruthy()
+      })
+      fireEvent.change(within(pane1.view.contentEl).getByLabelText('搜索记录'), {
+        target: { value: '腾讯云' }
+      })
+
+      // Pane 2 remains untouched on split layout with unfiltered tables (1 & 2)
+      expect(pane2.view.contentEl.querySelector('[data-table-key="merged"]')).toBeNull()
+      expect(
+        within(
+          pane2.view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t1"]')!
+        ).getByText('登录账号 · 1')
+      ).toBeTruthy()
+      expect(
+        within(
+          pane2.view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
+        ).getByText('访问密钥 · 2')
+      ).toBeTruthy()
+    } finally {
+      plugin.onunload()
+    }
+  })
+
+  it('supports view CRUD, remove template from view, saved-hidden record jump, and removed-field filter pruning', async () => {
+    const { app, schema } = await seedCloudApp()
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const { view } = await openWorkbench(app)
+
+      // Create new custom view
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: '新建视图' }))
+      const viewDialog = await within(document.body).findByRole('dialog')
+      fireEvent.change(within(viewDialog).getByLabelText('视图名称'), {
+        target: { value: '只看密钥' }
+      })
+      fireEvent.click(within(viewDialog).getByLabelText('访问密钥'))
+      fireEvent.click(within(viewDialog).getByRole('button', { name: '保存' }))
+      await waitFor(() => {
+        expect(within(view.contentEl).getByRole('tab', { name: '只看密钥' })).toBeTruthy()
+      })
+
+      // Filter split:t2 by 腾讯云, then create an 阿里云 record -> saved-hidden notice + jump
+      const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
+      fireEvent.change(within(splitT2).getByLabelText('筛选值'), { target: { value: '腾讯云' } })
+      fireEvent.click(within(splitT2).getByRole('button', { name: '新增' }))
+      const recDialog = await within(document.body).findByRole('dialog')
+      fireEvent.change(within(recDialog).getByLabelText('云平台'), { target: { value: '阿里云' } })
+      fireEvent.change(within(recDialog).getByLabelText('访问标识'), {
+        target: { value: 'DEMO-HIDDEN' }
+      })
+      fireEvent.change(within(recDialog).getByLabelText(/密钥/, { selector: 'input' }), {
+        target: { value: 'secret-hidden' }
+      })
+      fireEvent.click(within(recDialog).getByRole('button', { name: '保存' }))
+
+      await waitFor(() => {
+        expect(within(view.contentEl).getByText(/当前筛选未显示这条记录/)).toBeTruthy()
+      })
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: '查看记录' }))
+      await waitFor(() => {
+        expect(within(view.contentEl).getAllByText('DEMO-HIDDEN').length).toBeGreaterThan(0)
+      })
+
+      // Apply filter on 平台, then remove 平台 from t2 -> filter prunes with notice
+      fireEvent.change(within(splitT2).getByLabelText('筛选值'), { target: { value: '阿里云' } })
+      const actions = plugin.createWorkbenchActions()
+      const nextSchema: SchemaConfig = {
+        ...schema,
+        templates: {
+          ...schema.templates,
+          t2: {
+            ...schema.templates.t2!,
+            fields: schema.templates.t2!.fields.filter((u) => u.id !== 'p7')
+          }
+        }
+      }
+      await actions.saveSchema(nextSchema)
+      await waitFor(() => {
+        expect(within(view.contentEl).getByText('部分筛选已随移除字段自动清空。')).toBeTruthy()
+      })
+
+      // Remove template from view -> records still exist in 全部记录
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: '从视图移除' }))
+      await waitFor(() => {
+        expect(within(view.contentEl).getByText('此视图尚未选择模板')).toBeTruthy()
+      })
+      fireEvent.click(within(view.contentEl).getByRole('tab', { name: '全部记录' }))
+      await waitFor(() => {
+        expect(within(view.contentEl).getByText('全部记录 · 4')).toBeTruthy()
+      })
+    } finally {
+      plugin.onunload()
+    }
+  })
+
+  it('shows missing-template record in All Records even with zero templates and disables Edit/Delete', async () => {
+    setStubLanguage('en')
+    const app = createInMemoryApp()
+    const io = createObsidianVaultIO(asObsidianVault(app.vault))
+    const init = await initializeDataDirectory(io, 'Cabinet', app.secretStorage, {
+      language: 'en',
+      kdfIterations: TEST_KDF_ITERATIONS
+    })
+    const orphanPath = 'Cabinet/records/orphan123456.md'
+    const orphanRaw = [
+      '---',
+      'record_type: record',
+      'record_version: 1',
+      'record_id: aabbccddeeff00112233445566778899',
+      'record_template: t_deleted',
+      '---',
+      'orphan body'
+    ].join('\n')
+    app.vault.setExternalFile(orphanPath, `${orphanRaw}\n`)
+    app.initialData = {
+      activeDirectory: 'Cabinet',
+      knownVaultKeys: { Cabinet: init.inspection.vaultKey.keyId }
+    }
+
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+
+      const leaf = app.workspace.getLeaf('tab')
+      await leaf.setViewState({ type: 'cabinet-workbench', active: true })
+      const view = leaf.view!
+      document.body.appendChild(view.contentEl)
+
+      await waitFor(() => {
+        expect(within(view.contentEl).getAllByText(/orphan123456\.md/).length).toBeGreaterThan(0)
+      })
+      const editBtn = within(view.contentEl).getByRole<HTMLButtonElement>('button', {
+        name: 'Edit'
+      })
+      const deleteBtn = within(view.contentEl).getByRole<HTMLButtonElement>('button', {
+        name: 'Delete'
+      })
+      expect(editBtn.disabled).toBe(true)
+      expect(deleteBtn.disabled).toBe(true)
+      expect(
+        within(view.contentEl).getByRole('button', { name: 'Open note' }).hasAttribute('disabled')
+      ).toBe(false)
+    } finally {
+      plugin.onunload()
+    }
+  })
+
+  it('mounts read-safe All Records when views.json is corrupt without overwriting views.json', async () => {
+    setStubLanguage('en')
+    const app = createInMemoryApp()
+    const io = createObsidianVaultIO(asObsidianVault(app.vault))
+    const init = await initializeDataDirectory(io, 'Cabinet', app.secretStorage, {
+      language: 'en',
+      kdfIterations: TEST_KDF_ITERATIONS
+    })
+    app.vault.setExternalFile('Cabinet/_config/views.json', '{corrupt-json')
+    app.initialData = {
+      activeDirectory: 'Cabinet',
+      knownVaultKeys: { Cabinet: init.inspection.vaultKey.keyId }
+    }
+
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => {
+        expect(plugin.store.getState().status).toBe('ready')
+      })
+      const leaf = app.workspace.getLeaf('tab')
+      await leaf.setViewState({ type: 'cabinet-workbench', active: true })
+      const view = leaf.view!
+      document.body.appendChild(view.contentEl)
+
+      await waitFor(() => {
+        expect(within(view.contentEl).getByRole('button', { name: /views\.json/i })).toBeTruthy()
+      })
+      expect(app.vault.getFileText('Cabinet/_config/views.json')).toBe('{corrupt-json')
+    } finally {
+      plugin.onunload()
+    }
+  })
+
+  it('supports Shift+Click multi-column sort, Sort popover priority management, and single-commit ownerDocument drag resize', async () => {
+    const { app } = await seedCloudApp()
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const { view } = await openWorkbench(app)
+
+      await waitFor(() => {
+        expect(view.contentEl.querySelector('[data-table-key="split:t2"]')).toBeTruthy()
+      })
+      const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
+      const platBtn = within(splitT2).getByRole('button', { name: /云平台/ })
+      const portBtn = within(splitT2).getByRole('button', { name: /端口/ })
+
+      // Shift+Click adds secondary sort rule and preserves primary
+      fireEvent.click(platBtn)
+      await waitFor(() => expect(readViewsJson(app).views[0]?.tables.t2?.sort).toHaveLength(1))
+      fireEvent.click(portBtn, { shiftKey: true })
+      await waitFor(() => {
+        expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
+          { field: 'p7', direction: 'asc' },
+          { field: 'n1', direction: 'asc' }
+        ])
+      })
+      // Sort popover button exists
+      expect(within(splitT2).getByRole('button', { name: /排序/ })).toBeTruthy()
+
+      // Drag resize commits width once on mouseup; moves after mouseup do nothing
+      const handle = within(splitT2).getByRole('separator', { name: /云平台/ })
+      const processSpy = vi.spyOn(app.vault, 'process')
+      fireEvent.mouseDown(handle, { clientX: 150 })
+      fireEvent.mouseMove(handle.ownerDocument, { clientX: 250 })
+      expect(processSpy).not.toHaveBeenCalled()
+      fireEvent.mouseUp(handle.ownerDocument, { clientX: 250 })
+      await waitFor(() => expect(processSpy).toHaveBeenCalledTimes(1))
+      fireEvent.mouseMove(handle.ownerDocument, { clientX: 350 })
+      expect(processSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      plugin.onunload()
+    }
+  })
+
+  it('applies each directory defaultView across live A -> B -> A switches while preserving same-directory active view', async () => {
+    setStubLanguage('en')
+    const app = createInMemoryApp()
+    const io = createObsidianVaultIO(asObsidianVault(app.vault))
+    const initA = await initializeDataDirectory(io, 'DirA', app.secretStorage, {
+      language: 'en',
+      kdfIterations: TEST_KDF_ITERATIONS
+    })
+    const initB = await initializeDataDirectory(io, 'DirB', app.secretStorage, {
+      language: 'en',
+      kdfIterations: TEST_KDF_ITERATIONS
+    })
+    const schemaA: SchemaConfig = {
+      ...initA.inspection.schema,
+      templates: { t_a: { name: 'TplA', enabled: true, fields: [] } }
+    }
+    const viewsA: ViewsConfig = {
+      version: 1,
+      defaultView: 'v_a',
+      views: [{ id: 'v_a', name: 'My Accounts', templates: ['t_a'], tables: {} }]
+    }
+    const schemaB: SchemaConfig = {
+      ...initB.inspection.schema,
+      templates: { t_b: { name: 'TplB', enabled: true, fields: [] } }
+    }
+    const viewsB: ViewsConfig = {
+      version: 1,
+      defaultView: 'v_b',
+      views: [{ id: 'v_b', name: 'Cloud Services', templates: ['t_b'], tables: {} }]
+    }
+    await saveDirectorySchema(io, 'DirA', schemaA, initA.inspection.schemaRaw)
+    await saveDirectoryViews(io, 'DirA', viewsA, initA.inspection.viewsRaw ?? undefined)
+    await saveDirectorySchema(io, 'DirB', schemaB, initB.inspection.schemaRaw)
+    await saveDirectoryViews(io, 'DirB', viewsB, initB.inspection.viewsRaw ?? undefined)
+
+    app.initialData = {
+      activeDirectory: 'DirA',
+      knownVaultKeys: {
+        DirA: initA.inspection.vaultKey.keyId,
+        DirB: initB.inspection.vaultKey.keyId
+      }
+    }
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const { view } = await openWorkbench(app)
+      expect(
+        within(view.contentEl)
+          .getByRole('tab', { name: 'My Accounts' })
+          .getAttribute('aria-selected')
+      ).toBe('true')
+
+      // Simulate main.ts switching A -> loading -> B
+      plugin.store.getState().setLoading('DirB')
+      plugin.store.getState().setDirectoryLoaded({
+        directoryPath: 'DirB',
+        schema: schemaB,
+        views: viewsB,
+        settings: { version: 1, language: 'en', requireSystemAuth: false },
+        settingsRaw: '{"version":1,"language":"en","requireSystemAuth":false}\n',
+        vaultKeyMeta: { keyId: initB.inspection.vaultKey.keyId, mtime: 10 },
+        recordsByPath: {},
+        snapshotsByPath: {},
+        hasEncryptedData: false,
+        deviceAuthorized: true,
+        viewVerified: false
+      })
+      await waitFor(() => {
+        expect(
+          within(view.contentEl)
+            .getByRole('tab', { name: 'Cloud Services' })
+            .getAttribute('aria-selected')
+        ).toBe('true')
+      })
+
+      // Switch B -> loading -> A
+      plugin.store.getState().setLoading('DirA')
+      plugin.store.getState().setDirectoryLoaded({
+        directoryPath: 'DirA',
+        schema: schemaA,
+        views: viewsA,
+        settings: { version: 1, language: 'en', requireSystemAuth: false },
+        settingsRaw: '{"version":1,"language":"en","requireSystemAuth":false}\n',
+        vaultKeyMeta: { keyId: initA.inspection.vaultKey.keyId, mtime: 10 },
+        recordsByPath: {},
+        snapshotsByPath: {},
+        hasEncryptedData: false,
+        deviceAuthorized: true,
+        viewVerified: false
+      })
+      await waitFor(() => {
+        expect(
+          within(view.contentEl)
+            .getByRole('tab', { name: 'My Accounts' })
+            .getAttribute('aria-selected')
+        ).toBe('true')
+      })
+    } finally {
+      plugin.onunload()
+    }
+  })
+
+  it('builds formView lazily, decouples sort from width/search, and virtualizes 4000-row table', async () => {
+    const formViewSpy = vi.spyOn(recordsModule, 'buildRecordFormView')
+    const { app } = await seedCloudApp()
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const { view } = await openWorkbench(app)
+      const leaf2 = app.workspace.getLeaf('tab')
+      await leaf2.setViewState({ type: 'cabinet-workbench', active: true })
+      document.body.appendChild(leaf2.view!.contentEl)
+      await waitFor(() => expect(leaf2.view!.contentEl.querySelector('main')).toBeTruthy())
+
+      // Dual-pane initial mount builds formView at most once per pane (<= 2), NOT N*2
+      expect(formViewSpy.mock.calls.length).toBeLessThanOrEqual(2)
+
+      // width resize triggers 0 sort / filter-option recomputations; consecutive search triggers 0 sort
+      const sortSpy = vi.spyOn(viewsModule, 'sortRecordsBySpecs')
+      const filterOptSpy = vi.spyOn(viewsModule, 'collectColumnFilterOptions')
+      const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
+      const handle = within(splitT2).getByRole('separator', { name: /云平台/ })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      sortSpy.mockClear()
+      filterOptSpy.mockClear()
+      fireEvent.keyDown(handle, { key: 'ArrowRight' })
+      await waitFor(() => expect(readViewsJson(app).views[0]?.tables.t2?.widths?.p7).toBeDefined())
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(sortSpy).not.toHaveBeenCalled()
+      expect(filterOptSpy).not.toHaveBeenCalled()
+
+      const searchInput = within(view.contentEl).getByLabelText('搜索记录')
+      fireEvent.change(searchInput, { target: { value: '阿里云' } })
+      fireEvent.change(searchInput, { target: { value: '腾讯云' } })
+      fireEvent.change(searchInput, { target: { value: '' } })
+      expect(sortSpy).not.toHaveBeenCalled()
+    } finally {
+      plugin.onunload()
+    }
+
+    // 4,000-row virtualization mounts only viewport + overscan rows and reaches row 3999
+    const bigSchema: SchemaConfig = {
+      format: SCHEMA_FORMAT,
+      version: SCHEMA_VERSION,
+      options: {},
+      lists: {},
+      fields: { f_title: { name: 'Title', kind: 'text', property: 'title' } },
+      templates: { t_big: { name: 'Big', enabled: true, fields: [{ id: 'f_title' }] } }
+    }
+    const bigRows: IndexedTableRecord[] = Array.from({ length: 4000 }, (_, i) => {
+      const id = String(i).padStart(32, '0')
+      const shortId = `r-${String(i).padStart(4, '0')}`
+      const record: ParsedRecord = {
+        path: `Cabinet/records/${shortId}.md`,
+        recordId: id,
+        recordType: 'record',
+        recordVersion: 1,
+        templateId: 't_big',
+        fields: { f_title: { fieldId: 'f_title', state: 'public', value: `Item ${i}` } },
+        unknownProperties: {},
+        localFields: [],
+        issues: []
+      }
+      return { record, shortId, templateName: 'Big', summary: [`Item ${i}`] }
+    })
+
+    const { container, rerender } = render(
+      <I18nextProvider i18n={createCabinetI18n('en')}>
+        <div className="cb-root">
+          <RecordsDataTable
+            tableKey="big"
+            title="Big Table"
+            schema={bigSchema}
+            templateIds={['t_big']}
+            merged={false}
+            showTemplateColumn={false}
+            filterSourceRecords={bigRows.map((r) => r.record)}
+            rows={bigRows}
+            columnFilters={{}}
+            iconAssetsById={{}}
+            selectedRecordPath={null}
+            onSelectRecord={vi.fn<() => void>()}
+            onColumnFiltersChange={vi.fn<() => void>()}
+            onCommitLayout={vi.fn<() => void>()}
+          />
+        </div>
+      </I18nextProvider>
+    )
+
+    const tableEl = container.querySelector('table')!
+    expect(tableEl.getAttribute('aria-rowcount')).toBe('4001')
+    expect(within(container).getByRole('heading', { name: 'Big Table · 4000' })).toBeTruthy()
+    const initialDataRows = tableEl.querySelectorAll('tbody tr:not([aria-hidden="true"])')
+    expect(initialDataRows.length).toBeGreaterThan(0)
+    expect(initialDataRows.length).toBeLessThan(80)
+
+    fireEvent.click(within(tableEl).getByRole('button', { name: 'Title' }))
+    const liveOutput = container.querySelector('output')!
+    expect(liveOutput.textContent).toContain('4000')
+
+    const scrollEl = tableEl.parentElement!
+    scrollEl.scrollTop = 4000 * 42
+    fireEvent.scroll(scrollEl)
+    await waitFor(() => {
+      expect(within(tableEl).getByText('r-3999')).toBeTruthy()
+    })
+
+    // Programmatic selection jumps to distant row 2000
+    rerender(
+      <I18nextProvider i18n={createCabinetI18n('en')}>
+        <div className="cb-root">
+          <RecordsDataTable
+            tableKey="big"
+            title="Big Table"
+            schema={bigSchema}
+            templateIds={['t_big']}
+            merged={false}
+            showTemplateColumn={false}
+            filterSourceRecords={bigRows.map((r) => r.record)}
+            rows={bigRows}
+            columnFilters={{}}
+            iconAssetsById={{}}
+            selectedRecordPath="Cabinet/records/r-2000.md"
+            onSelectRecord={vi.fn<() => void>()}
+            onColumnFiltersChange={vi.fn<() => void>()}
+            onCommitLayout={vi.fn<() => void>()}
+          />
+        </div>
+      </I18nextProvider>
+    )
+    await waitFor(() => {
+      expect(within(tableEl).getByText('r-2000')).toBeTruthy()
+    })
+  })
+
+  it('preserves concurrently added view when column drag resize commits on mouseup', async () => {
+    const { app, views } = await seedCloudApp()
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const { view } = await openWorkbench(app)
+
+      await waitFor(() => {
+        expect(view.contentEl.querySelector('[data-table-key="split:t2"]')).toBeTruthy()
+      })
+      const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
+      const handle = within(splitT2).getByRole('separator', { name: /云平台/ })
+      const processSpy = vi.spyOn(app.vault, 'process')
+
+      fireEvent.mouseDown(handle, { clientX: 150 })
+      fireEvent.mouseMove(handle.ownerDocument, { clientX: 250 })
+      expect(processSpy).not.toHaveBeenCalled()
+
+      // Externally append v_late to views.json while drag is in progress
+      const lateViews: ViewsConfig = {
+        ...views,
+        views: [...views.views, { id: 'v_late', name: '新增视图', templates: ['t1'], tables: {} }]
+      }
+      app.vault.setExternalFile('Cabinet/_config/views.json', JSON.stringify(lateViews, null, 2))
+      await waitFor(() => {
+        expect(plugin.store.getState().views?.views.map((v) => v.id)).toEqual(['v_cloud', 'v_late'])
+      })
+
+      fireEvent.mouseUp(handle.ownerDocument, { clientX: 250 })
+      await waitFor(() => expect(processSpy).toHaveBeenCalledTimes(1))
+
+      const persisted = readViewsJson(app)
+      expect(persisted.views.map((v) => v.id)).toEqual(['v_cloud', 'v_late'])
+      expect(persisted.views[0]?.tables.t2?.widths?.p7).toBe(260)
+    } finally {
+      plugin.onunload()
+    }
+  })
+
+  it('preserves concurrent sort/defaultView and rejects same-column width conflict and deleted-view drag commit', async () => {
+    const { app, views } = await seedCloudApp()
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const { view } = await openWorkbench(app)
+
+      await waitFor(() => {
+        expect(view.contentEl.querySelector('[data-table-key="split:t2"]')).toBeTruthy()
+      })
+      const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
+      const handle = within(splitT2).getByRole('separator', { name: /云平台/ })
+
+      // 1. Concurrent sort + order + defaultView change preserved when resizing p7
+      fireEvent.mouseDown(handle, { clientX: 150 })
+      fireEvent.mouseMove(handle.ownerDocument, { clientX: 230 })
+      const concurrentViews: ViewsConfig = {
+        ...views,
+        defaultView: 'v_other',
+        views: [
+          {
+            ...views.views[0]!,
+            tables: {
+              ...views.views[0]!.tables,
+              t2: {
+                columns: ['a2', 'p7', 'e4', 'n1', 's1'],
+                widths: { p7: 160 },
+                sort: [{ field: 'n1', direction: 'desc' }]
+              }
+            }
+          },
+          { id: 'v_other', name: '其他', templates: ['t1'], tables: {} }
+        ]
+      }
+      app.vault.setExternalFile(
+        'Cabinet/_config/views.json',
+        JSON.stringify(concurrentViews, null, 2)
+      )
+      await waitFor(() => expect(plugin.store.getState().views?.defaultView).toBe('v_other'))
+      fireEvent.mouseUp(handle.ownerDocument, { clientX: 230 })
+      await waitFor(() => expect(readViewsJson(app).views[0]?.tables.t2?.widths?.p7).toBe(240))
+      const after1 = readViewsJson(app)
+      expect(after1.defaultView).toBe('v_other')
+      expect(after1.views[0]?.tables.t2?.sort).toEqual([{ field: 'n1', direction: 'desc' }])
+      expect(after1.views[0]?.tables.t2?.columns).toEqual(['a2', 'p7', 'e4', 'n1', 's1'])
+
+      // 2. Same-column concurrent width change -> conflict, no overwrite
+      const handle2 = within(splitT2).getByRole('separator', { name: /云平台/ })
+      fireEvent.mouseDown(handle2, { clientX: 150 })
+      fireEvent.mouseMove(handle2.ownerDocument, { clientX: 260 })
+      const sameColConflict: ViewsConfig = {
+        ...after1,
+        views: [
+          {
+            ...after1.views[0]!,
+            tables: {
+              ...after1.views[0]!.tables,
+              t2: { ...after1.views[0]!.tables.t2!, widths: { p7: 300 } }
+            }
+          },
+          after1.views[1]!
+        ]
+      }
+      app.vault.setExternalFile(
+        'Cabinet/_config/views.json',
+        JSON.stringify(sameColConflict, null, 2)
+      )
+      await waitFor(() =>
+        expect(plugin.store.getState().views?.views[0]?.tables.t2?.widths?.p7).toBe(300)
+      )
+      fireEvent.mouseUp(handle2.ownerDocument, { clientX: 260 })
+      await waitFor(() =>
+        expect(
+          within(view.contentEl)
+            .getAllByRole('status')
+            .some((el) => el.textContent?.includes('冲突'))
+        ).toBe(true)
+      )
+      expect(readViewsJson(app).views[0]?.tables.t2?.widths?.p7).toBe(300)
+
+      // 3. Target view deleted during drag -> conflict, no resurrection
+      const handle3 = within(splitT2).getByRole('separator', { name: /云平台/ })
+      fireEvent.mouseDown(handle3, { clientX: 150 })
+      fireEvent.mouseMove(handle3.ownerDocument, { clientX: 270 })
+      const deletedView: ViewsConfig = {
+        version: 1,
+        defaultView: 'v_other',
+        views: [after1.views[1]!]
+      }
+      app.vault.setExternalFile('Cabinet/_config/views.json', JSON.stringify(deletedView, null, 2))
+      await waitFor(() =>
+        expect(plugin.store.getState().views?.views.map((v) => v.id)).toEqual(['v_other'])
+      )
+      fireEvent.mouseUp(handle3.ownerDocument, { clientX: 270 })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(readViewsJson(app).views.map((v) => v.id)).toEqual(['v_other'])
+    } finally {
+      plugin.onunload()
+    }
+  })
+
+  it('Sort popover supports add, toggle direction, reorder, remove, clear all, and Esc/unmount cancels drag with 0 writes', async () => {
+    const { app } = await seedCloudApp()
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const { view } = await openWorkbench(app)
+
+      await waitFor(() => {
+        expect(view.contentEl.querySelector('[data-table-key="split:t2"]')).toBeTruthy()
+      })
+      const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
+      const sortTrigger = within(splitT2).getByRole('button', { name: /排序/ })
+      fireEvent.click(sortTrigger)
+
+      const popover = await waitFor(() => {
+        const el = document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')
+        if (!el) throw new Error('Expected sort popover content')
+        return el
+      })
+
+      // Add p7, then n1
+      fireEvent.change(within(popover).getByLabelText('添加排序列…'), { target: { value: 'p7' } })
+      fireEvent.click(within(popover).getByRole('button', { name: '添加' }))
+      await waitFor(() =>
+        expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
+          { field: 'p7', direction: 'asc' }
+        ])
+      )
+      fireEvent.change(within(popover).getByLabelText('添加排序列…'), { target: { value: 'n1' } })
+      fireEvent.click(within(popover).getByRole('button', { name: '添加' }))
+      await waitFor(() =>
+        expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
+          { field: 'p7', direction: 'asc' },
+          { field: 'n1', direction: 'asc' }
+        ])
+      )
+
+      // Toggle direction on first rule (p7 asc -> desc)
+      const toggleButtons = within(popover).getAllByRole('button', { name: '切换升降序' })
+      fireEvent.click(toggleButtons[0]!)
+      await waitFor(() =>
+        expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
+          { field: 'p7', direction: 'desc' },
+          { field: 'n1', direction: 'asc' }
+        ])
+      )
+
+      // Move second rule (n1) up -> becomes primary
+      const moveUpButtons = within(popover).getAllByRole('button', { name: '上移' })
+      fireEvent.click(moveUpButtons[1]!)
+      await waitFor(() =>
+        expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
+          { field: 'n1', direction: 'asc' },
+          { field: 'p7', direction: 'desc' }
+        ])
+      )
+
+      // Remove first rule (n1)
+      const removeButtons = within(popover).getAllByRole('button', { name: '移除排序规则' })
+      fireEvent.click(removeButtons[0]!)
+      await waitFor(() =>
+        expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
+          { field: 'p7', direction: 'desc' }
+        ])
+      )
+
+      // Clear all
+      fireEvent.click(within(popover).getByRole('button', { name: '清空排序' }))
+      await waitFor(() => expect(readViewsJson(app).views[0]?.tables.t2?.sort ?? []).toEqual([]))
+
+      // Esc during drag cancels with 0 writes
+      const handle = within(splitT2).getByRole('separator', { name: /云平台/ })
+      const processSpy = vi.spyOn(app.vault, 'process')
+      fireEvent.mouseDown(handle, { clientX: 150 })
+      fireEvent.mouseMove(handle.ownerDocument, { clientX: 250 })
+      fireEvent.keyDown(handle.ownerDocument, { key: 'Escape' })
+      fireEvent.mouseUp(handle.ownerDocument, { clientX: 250 })
+      expect(processSpy).not.toHaveBeenCalled()
+
+      // Unmount while dragging cleans up listener with 0 writes
+      const origDoc = handle.ownerDocument
+      fireEvent.mouseDown(handle, { clientX: 150 })
+      fireEvent.mouseMove(origDoc, { clientX: 280 })
+      await view.onClose()
+      fireEvent.mouseUp(origDoc, { clientX: 280 })
+      expect(processSpy).not.toHaveBeenCalled()
+    } finally {
+      plugin.onunload()
+    }
+
+    // Cross-document portal migration cancels active drag with 0 commits
+    const { schema } = makeCloudFixtures()
+    const onCommit = vi.fn<() => void>()
+    const otherDoc = document.implementation.createHTMLDocument('popout')
+    const { container, rerender } = render(
+      <I18nextProvider i18n={createCabinetI18n('zh-CN')}>
+        <div className="cb-root">
+          <RecordsDataTable
+            tableKey="mig"
+            title="Migrate"
+            schema={schema}
+            templateIds={['t2']}
+            merged={false}
+            showTemplateColumn={false}
+            filterSourceRecords={[]}
+            rows={[]}
+            columnFilters={{}}
+            iconAssetsById={{}}
+            selectedRecordPath={null}
+            portalContainer={document.body}
+            onSelectRecord={vi.fn<() => void>()}
+            onColumnFiltersChange={vi.fn<() => void>()}
+            onCommitLayout={onCommit}
+          />
+        </div>
+      </I18nextProvider>
+    )
+    const migHandle = within(container).getByRole('separator', { name: /云平台/ })
+    fireEvent.mouseDown(migHandle, { clientX: 150 })
+    fireEvent.mouseMove(document, { clientX: 260 })
+    rerender(
+      <I18nextProvider i18n={createCabinetI18n('zh-CN')}>
+        <div className="cb-root">
+          <RecordsDataTable
+            tableKey="mig"
+            title="Migrate"
+            schema={schema}
+            templateIds={['t2']}
+            merged={false}
+            showTemplateColumn={false}
+            filterSourceRecords={[]}
+            rows={[]}
+            columnFilters={{}}
+            iconAssetsById={{}}
+            selectedRecordPath={null}
+            portalContainer={otherDoc.body}
+            onSelectRecord={vi.fn<() => void>()}
+            onColumnFiltersChange={vi.fn<() => void>()}
+            onCommitLayout={onCommit}
+          />
+        </div>
+      </I18nextProvider>
+    )
+    fireEvent.mouseUp(document, { clientX: 260 })
+    expect(onCommit).not.toHaveBeenCalled()
+  })
+})
+
+describe('Saving view layouts and revisions', () => {
+  const viewsPath = 'Cabinet/_config/views.json'
+  const other = {
+    id: 'v_late',
+    name: '新增视图',
+    templates: ['t1'],
+    tables: { t1: { columns: ['u8'] } }
+  }
+  it.each([false, true])(
+    'appends only to the original view, removed during creation = %s',
+    async (removed) => {
+      const { app, views } = await seedCloudApp()
+      const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+      let release!: () => void
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      let entered = false
+      try {
+        plugin.onload()
+        await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+        const { view } = await openWorkbench(app)
+        app.vault.onProcess = async (p, run) => {
+          if (p === 'Cabinet/_config/schema.json') {
+            entered = true
+            await gate
+          }
+          return run()
+        }
+        const allRecords = within(view.contentEl).getByRole('tab', { name: '全部记录' })
+        fireEvent.click(within(view.contentEl).getByRole('button', { name: '新建模板' }))
+        const dialog = within(await within(document.body).findByRole('dialog'))
+        fireEvent.change(dialog.getByLabelText(/模板名称/), { target: { value: 'TestNew' } })
+        fireEvent.click(dialog.getByLabelText(/加入「云服务」视图/))
+        fireEvent.click(allRecords)
+        expect(allRecords.getAttribute('aria-selected')).toBe('true')
+        fireEvent.click(dialog.getByRole('button', { name: '保存' }))
+        await waitFor(() => expect(entered).toBe(true))
+        const concurrent = { ...views, defaultView: 'v_late', views: [...views.views, other] }
+        app.vault.setExternalFile(
+          viewsPath,
+          JSON.stringify(removed ? { ...concurrent, views: [other] } : concurrent)
+        )
+        await waitFor(() => expect(plugin.store.getState().views?.defaultView).toBe('v_late'))
+        release()
+        let failedViews: ViewsConfig['views'] | undefined
+        if (removed) {
+          const retry = await within(view.contentEl).findByRole('button', { name: '重试加入视图' })
+          failedViews = readViewsJson(app).views
+          app.vault.setExternalFile(viewsPath, JSON.stringify(concurrent))
+          fireEvent.click(retry)
+        }
+        expect(failedViews).toEqual(removed ? [other] : undefined)
+        await waitFor(() => expect(readViewsJson(app).views[0]?.templates).toHaveLength(3))
+        expect(
+          Object.values(plugin.store.getState().schema!.templates).filter(
+            (t) => t.name === 'TestNew'
+          )
+        ).toHaveLength(1)
+        const result = readViewsJson(app)
+        expect(result.views[1]).toEqual(other)
+        expect(result.defaultView).toBe('v_late')
+        expect(new Set(result.views[0]?.templates).size).toBe(3)
+      } finally {
+        release()
+        app.vault.onProcess = null
+        plugin.onunload()
+      }
+    }
+  )
+
+  it('preserves derived columns on first sort and reopen', async () => {
+    const { app, views } = await seedCloudApp()
+    const cloud = views.views[0]!
+    app.vault.setExternalFile(
+      viewsPath,
+      JSON.stringify({ ...views, views: [{ ...cloud, tables: { t1: cloud.tables.t1 } }] })
+    )
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const { leaf, view } = await openWorkbench(app)
+      const split = '[data-table-key="split:t2"]'
+      const table = view.contentEl.querySelector<HTMLElement>(split)!
+      expect(table.querySelectorAll('th')).toHaveLength(6)
+      fireEvent.click(within(table).getByRole('button', { name: /云平台/ }))
+      await waitFor(() => expect(readViewsJson(app).views[0]?.tables.t2?.sort).toHaveLength(1))
+      expect(readViewsJson(app).views[0]?.tables.t2?.columns).toEqual(cloud.tables.t2?.columns)
+      await leaf.detach()
+      const reopened = await openWorkbench(app)
+      expect(reopened.view.contentEl.querySelectorAll(split + ' th')).toHaveLength(6)
+    } finally {
+      plugin.onunload()
+    }
+  })
+
+  it.each([false, true])(
+    'saves against the move revision, external change = %s',
+    async (external) => {
+      const { app, views } = await seedCloudApp()
+      app.vault.setExternalFile(
+        viewsPath,
+        JSON.stringify({ ...views, views: [...views.views, other] })
+      )
+      const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+      try {
+        plugin.onload()
+        await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+        const { view } = await openWorkbench(app)
+        fireEvent.click(within(view.contentEl).getByRole('button', { name: '编辑视图' }))
+        const dialog = within(await within(document.body).findByRole('dialog'))
+        fireEvent.click(dialog.getByRole('button', { name: '标签页右移' }))
+        await waitFor(() => {
+          expect(readViewsJson(app).views[1]?.id).toBe('v_cloud')
+          expect(dialog.getByRole('button', { name: '保存' }).hasAttribute('disabled')).toBe(false)
+        })
+        if (external) {
+          app.vault.setExternalFile(
+            viewsPath,
+            JSON.stringify({ ...views, views: [other, { ...views.views[0]!, name: 'Other pane' }] })
+          )
+        }
+        await waitFor(() =>
+          expect(plugin.store.getState().views?.views[1]?.name).toBe(
+            external ? 'Other pane' : '云服务'
+          )
+        )
+        fireEvent.change(dialog.getByLabelText('视图名称'), {
+          target: { value: 'EditedAfterMove' }
+        })
+        fireEvent.click(dialog.getByRole('button', { name: '保存' }))
+        if (external) await dialog.findByRole('alert')
+        await waitFor(() =>
+          expect(Boolean(within(document.body).queryByRole('dialog'))).toBe(external)
+        )
+        expect(readViewsJson(app).views[1]?.name).toBe(external ? 'Other pane' : 'EditedAfterMove')
+        const active = within(document.body).queryByRole('dialog')
+        expect(Boolean(active && within(active).queryByDisplayValue('EditedAfterMove'))).toBe(
+          external
+        )
+        await plugin.createWorkbenchActions().recheckDirectory?.()
+        expect(plugin.store.getState().views?.views[1]?.name).toBe(
+          external ? 'Other pane' : 'EditedAfterMove'
+        )
+      } finally {
+        plugin.onunload()
+      }
+    }
+  )
+
+  it('keeps the latest baseline through repeated moves and a confirmed deletion', async () => {
+    const { app, views } = await seedCloudApp()
+    app.vault.setExternalFile(
+      viewsPath,
+      JSON.stringify({ ...views, views: [...views.views, other] })
+    )
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const { view } = await openWorkbench(app)
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: '编辑视图' }))
+      const dialog = within(await within(document.body).findByRole('dialog'))
+      const move = async (name: string, index: number) => {
+        fireEvent.click(dialog.getByRole('button', { name }))
+        await waitFor(() => {
+          expect(readViewsJson(app).views[index]?.id).toBe('v_cloud')
+          expect(dialog.getByRole('button', { name: '保存' }).hasAttribute('disabled')).toBe(false)
+        })
+      }
+      await move('标签页右移', 1)
+      await move('标签页左移', 0)
+      await move('标签页右移', 1)
+      fireEvent.click(dialog.getByRole('button', { name: '删除视图' }))
+      const confirm = within(await within(document.body).findByRole('alertdialog'))
+      fireEvent.click(confirm.getByRole('button', { name: '删除' }))
+      await waitFor(() => expect(readViewsJson(app).views).toEqual([other]))
+    } finally {
+      plugin.onunload()
+    }
+  })
+
+  it('preserves extensions only for the same sort field', async () => {
+    const { app, io, views } = await seedCloudApp()
+    const cloud = views.views[0]!
+    const withSort = (sort: NonNullable<typeof cloud.merged>['sort']) => ({
+      ...views,
+      views: [{ ...cloud, tables: { ...cloud.tables, t2: { ...cloud.tables.t2!, sort } } }]
+    })
+    const original = [
+      { field: 'p7', direction: 'asc' as const, foo: 'A' },
+      { field: 'n1', direction: 'desc' as const, foo: 'B', nested: { x: 2 } }
+    ]
+    const raw = JSON.stringify(withSort(original))
+    app.vault.setExternalFile(viewsPath, raw)
+    const next = withSort([
+      { field: 'n1', direction: 'desc' },
+      { field: 'a2', direction: 'asc' }
+    ])
+    const saved = await saveDirectoryViews(io, 'Cabinet', next, raw)
+    expect(saved).toBe(app.vault.getFileText(viewsPath))
+    expect(JSON.parse(saved)).toEqual(withSort([original[1]!, { field: 'a2', direction: 'asc' }]))
+    const reversed = await saveDirectoryViews(
+      io,
+      'Cabinet',
+      withSort([
+        { field: 'a2', direction: 'desc' },
+        { field: 'n1', direction: 'asc' }
+      ]),
+      saved
+    )
+    expect(JSON.parse(reversed)).toEqual(
+      withSort([
+        { field: 'a2', direction: 'desc' },
+        { ...original[1]!, direction: 'asc' }
+      ])
+    )
+    const cleared = await saveDirectoryViews(io, 'Cabinet', withSort([]), reversed)
+    const added = await saveDirectoryViews(io, 'Cabinet', next, cleared)
+    expect(JSON.parse(added)).toEqual(next)
+    const duplicate = withSort([original[0]!, original[0]!])
+    await expect(saveDirectoryViews(io, 'Cabinet', duplicate, added)).rejects.toThrow(/duplicate/i)
+    const ambiguous = JSON.stringify(duplicate)
+    app.vault.setExternalFile(viewsPath, ambiguous)
+    await expect(saveDirectoryViews(io, 'Cabinet', next, ambiguous)).rejects.toThrow(/duplicate/i)
+    expect(app.vault.getFileText(viewsPath)).toBe(ambiguous)
+  })
+})

@@ -1,0 +1,103 @@
+@source "../**/*.{ts,tsx}";
+
+/* Use the compact layout for narrow panes, even in a wide desktop window. */
+@custom-variant cb-compact (@container cb (max-width: 540px));
+
+@theme inline {
+  /* shadcn semantic tokens */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Cabinet palette & surface tokens */
+  --color-cb-canvas: var(--cb-canvas);
+  --color-cb-bg: var(--cb-bg);
+  --color-cb-surface: var(--cb-surface);
+  --color-cb-subtle: var(--cb-subtle);
+  --color-cb-soft: var(--cb-soft);
+  --color-cb-tag: var(--cb-tag);
+  --color-cb-line: var(--cb-line);
+  --color-cb-outline: var(--cb-outline);
+  --color-cb-control-edge: var(--cb-control-edge);
+  --color-cb-control-edge-hover: var(--cb-control-edge-hover);
+
+  --color-cb-ink: var(--cb-ink);
+  --color-cb-text: var(--cb-text);
+  --color-cb-label: var(--cb-label);
+  --color-cb-faint: var(--cb-faint);
+
+  --color-cb-accent: var(--cb-accent);
+  --color-cb-action: var(--cb-action);
+  --color-cb-button: var(--cb-button);
+  --color-cb-on: var(--cb-on);
+
+  --color-cb-good: var(--cb-good);
+  --color-cb-good-bg: var(--cb-good-bg);
+  --color-cb-warn: var(--cb-warn);
+  --color-cb-warn-bg: var(--cb-warn-bg);
+  --color-cb-danger: var(--cb-danger);
+  --color-cb-danger-bg: var(--cb-danger-bg);
+  --color-cb-info: var(--cb-info);
+  --color-cb-info-bg: var(--cb-info-bg);
+  --color-cb-purple: var(--cb-purple);
+  --color-cb-purple-bg: var(--cb-purple-bg);
+  --color-cb-teal: var(--cb-teal);
+  --color-cb-teal-bg: var(--cb-teal-bg);
+  --color-cb-star: var(--cb-star);
+
+  --color-cb-row-hover: var(--cb-row-hover);
+  --color-cb-card-hover-edge: var(--cb-card-hover-edge);
+  --color-cb-backdrop: var(--cb-backdrop);
+  --background-image-cb-action-gradient: var(--cb-action-gradient);
+
+  --spacing-cb: var(--cb-gap);
+  --spacing-cb-pad: var(--cb-pad);
+
+  --shadow-cb-action: var(--cb-action-shadow);
+  --shadow-cb-secondary: var(--cb-secondary-shadow);
+  --shadow-cb-input: var(--cb-input-shadow);
+  --shadow-cb-segment: var(--cb-segment-shadow);
+  --shadow-cb-lift: var(--cb-lift);
+  --shadow-cb-pop: var(--cb-pop);
+
+  --radius-cb: var(--cb-radius);
+  --radius-cb-card: var(--cb-radius-card);
+  --radius-cb-inset: var(--cb-radius-inset);
+  --radius-cb-panel: var(--cb-radius-panel);
+  --radius-cb-btn: var(--cb-radius-btn);
+  --radius-cb-control: var(--cb-radius-control);
+  --radius-cb-item: var(--cb-radius-item);
+  --radius-cb-compact: var(--cb-radius-compact);
+  --radius-cb-tool: var(--cb-radius-tool);
+  --radius-cb-badge: var(--cb-radius-badge);
+  --radius-cb-pill: var(--cb-radius-pill);
+
+  --font-weight-cb-body: var(--cb-weight-body);
+  --font-weight-cb-heading: var(--cb-weight-heading);
+  --font-cb: var(--cb-font);
+  --font-cb-mono: var(--cb-mono);
+}

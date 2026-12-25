@@ -1,0 +1,11 @@
+.DS_Store
+
+dist/
+release/
+coverage/
+node_modules/
+
+.agents/
+.codex/
+
+.env.local

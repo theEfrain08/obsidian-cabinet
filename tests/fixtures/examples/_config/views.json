@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "defaultView": "v1",
+  "views": [{
+    "id": "v1", "name": "云服务",
+    "templates": ["t1", "t2"],
+    "tables": {
+      "t1": {"columns":["p7","u8"]},
+      "t2": {"columns":["p7","a2","e4","d5"],"widths":{"p7":160}}
+    },
+    "merged": {"columns":["p7","u8","a2","e4","d5"],"sort":[{"field":"p7","direction":"asc"}]}
+  }]
+}
