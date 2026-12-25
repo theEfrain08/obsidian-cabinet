@@ -23,6 +23,7 @@ import {
   TEST_KDF_ITERATIONS,
   TEST_MANIFEST
 } from '../fixtures/plugin'
+import { chooseOption } from '../fixtures/select'
 import { cleanupWorkbench, findDetailRow, openWorkbench } from './fixtures'
 
 afterEach(cleanupWorkbench)
@@ -1027,12 +1028,10 @@ describe('Revealing and copying protected values', () => {
       // 4. Column filter removes A -> clears reveal
       fireEvent.click(within(findDetailRow('Secret')).getByRole('button', { name: 'Show Secret' }))
       await waitFor(() => expect(within(findDetailRow('Secret')).getByText('SEC-A')).toBeTruthy())
-      fireEvent.change(within(document.body).getByLabelText('Filter field'), {
-        target: { value: 'f_grp' }
-      })
-      fireEvent.change(within(document.body).getByLabelText('Filter value'), {
-        target: { value: 'GrpB' }
-      })
+      const filterTrigger = within(document.body).getByRole('button', { name: /^Filter/ })
+      fireEvent.click(filterTrigger)
+      await chooseOption(await within(document.body).findByLabelText('Filter field'), 'f_grp')
+      await chooseOption(await within(document.body).findByLabelText('Filter value'), 'GrpB')
       await waitFor(() => expect(findDetailRow('Title').textContent).toContain('RecB'))
       expect(within(document.body).queryByText('SEC-A')).toBeNull()
     } finally {

@@ -1,7 +1,8 @@
-import { ReducedMotionConfig } from '@animate-ui/react/utils/motion'
+import { Collapsible } from '@animate-ui/react/primitives/base-ui/collapsible'
+import { SlidingNumber } from '@animate-ui/react/primitives/texts/sliding-number'
 import {
   Archive,
-  Copy,
+  ChevronDown,
   Eye,
   EyeOff,
   FileText,
@@ -18,7 +19,7 @@ import {
   Trash2,
   X
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 
@@ -31,15 +32,31 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/components/ui/cn'
+import { SecureCopyButton } from '@/components/ui/copy-action'
+import {
+  Drawer,
+  DrawerBody,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle
+} from '@/components/ui/drawer'
 import { Input } from '@/components/ui/input'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
+import { CabinetMotionProvider } from '@/components/ui/motion-provider'
+import { Progress } from '@/components/ui/progress'
+import { SelectPortal } from '@/components/ui/select'
+import { Tabs, UnderlineTabsList, UnderlineTabsTrigger } from '@/components/ui/tabs'
+import { CabinetToastViewport, ToastProvider, createToastManager } from '@/components/ui/toast'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 import { captureAuthFocus } from './auth-focus'
 import type { AuthFocus } from './auth-focus'
-import { ConfigManagerDialog } from './ConfigManagerDialog'
-import type { ApplyStarterPresetsUiResult, IconImportResult } from './ConfigManagerDialog'
+import { ConfigManager } from './ConfigManager'
+import type { ApplyStarterPresetsUiResult, IconImportResult } from './ConfigManager'
 import {
   formatDirectoryError,
   formatDisplayFieldValue,
@@ -270,6 +287,25 @@ function formatRawClipboardValue(value: FieldValue): string {
   return String(value)
 }
 
+function FieldCopyButton({
+  onCopy,
+  disabled
+}: {
+  readonly onCopy: () => Promise<boolean>
+  readonly disabled?: boolean
+}) {
+  const { t } = useTranslation()
+  return (
+    <SecureCopyButton
+      onCopy={onCopy}
+      disabled={disabled}
+      ariaLabel={t('actions.copy')}
+      variant="ghost"
+      size="icon-sm"
+    />
+  )
+}
+
 function RevealedTotpPanel({
   seed,
   onCopy
@@ -312,26 +348,37 @@ function RevealedTotpPanel({
     return <span className="font-cb-mono text-cb-label">{t('common.loading')}</span>
   }
 
+  const unitSuffix = t('totp.remaining', { seconds: '' }).trim()
+  const isUrgent = state.remainingSeconds <= 5
+
   return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <span className="font-cb-mono text-[15px] font-bold tracking-[0.08em] text-cb-ink">
-        {state.code}
-      </span>
-      <Badge variant="soft" className="font-cb-mono text-[11px]">
-        {t('totp.remaining', { seconds: state.remainingSeconds })}
-      </Badge>
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        onClick={() => {
-          void onCopy()
-        }}
-      >
-        <Copy data-icon="inline-start" aria-hidden="true" />
-        {t('totp.copyCode')}
-      </Button>
-    </span>
+    <div className="flex flex-col gap-1.5">
+      <div className="inline-flex flex-wrap items-center gap-2">
+        <span className="font-cb-mono text-[16px] font-bold tracking-[0.12em] text-cb-ink tabular-nums">
+          {state.code}
+        </span>
+        <Badge
+          variant={isUrgent ? 'warn' : 'soft'}
+          className="inline-flex items-center gap-0.5 font-cb-mono text-[11px] tabular-nums"
+        >
+          <SlidingNumber number={state.remainingSeconds} padStart initiallyStable />
+          {unitSuffix ? <span aria-hidden="true">{unitSuffix}</span> : null}
+        </Badge>
+        <SecureCopyButton
+          variant="outline"
+          size="xs"
+          label={t('totp.copyCode')}
+          copiedLabel={t('actions.copied')}
+          onCopy={onCopy}
+        />
+      </div>
+      <Progress
+        value={state.remainingSeconds}
+        max={30}
+        className="max-w-[180px]"
+        indicatorClassName={isUrgent ? 'bg-cb-warn' : 'bg-cb-accent'}
+      />
+    </div>
   )
 }
 
@@ -363,53 +410,45 @@ function RevealedRecoveryCodesPanel({
   }, [text])
 
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="flex w-full flex-col gap-2">
       {!lineView ? (
         <pre className="m-0 rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3 py-2 text-left font-cb-mono text-[12.5px] whitespace-pre-wrap text-cb-ink">
           {text}
         </pre>
       ) : (
-        <div className="flex w-full max-w-[360px] flex-col gap-1.5 rounded-cb-control border border-solid border-cb-line bg-cb-subtle p-2.5">
+        <div className="flex w-full flex-col gap-1.5 rounded-cb-control border border-solid border-cb-line bg-cb-subtle p-2">
           {lines.map((entry) =>
             entry.line.trim().length === 0 ? (
               <div key={entry.key} className="h-2" aria-hidden="true" />
             ) : (
               <div
                 key={entry.key}
-                className="flex items-center justify-between gap-2 rounded-cb-item bg-cb-bg px-2 py-1"
+                className="flex items-center justify-between gap-2 rounded-cb-item border border-solid border-cb-line/60 bg-cb-bg px-2.5 py-1"
               >
                 <span className="truncate font-cb-mono text-[12.5px] text-cb-ink">
                   {entry.line}
                 </span>
-                <Button
-                  type="button"
+                <SecureCopyButton
                   variant="ghost"
                   size="xs"
-                  aria-label={t('recoveryCodes.copyLine', { index: entry.lineNumber })}
-                  onClick={() => {
-                    void onCopy(entry.line)
-                  }}
-                >
-                  <Copy data-icon="inline-start" aria-hidden="true" />
-                  {t('actions.copy')}
-                </Button>
+                  ariaLabel={t('recoveryCodes.copyLine', { index: entry.lineNumber })}
+                  label={t('actions.copy')}
+                  copiedLabel={t('actions.copied')}
+                  onCopy={() => onCopy(entry.line)}
+                />
               </div>
             )
           )}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-1.5">
-        <Button
-          type="button"
+        <SecureCopyButton
           variant="outline"
           size="xs"
-          onClick={() => {
-            void onCopy(text)
-          }}
-        >
-          <Copy data-icon="inline-start" aria-hidden="true" />
-          {t('recoveryCodes.copyAll')}
-        </Button>
+          label={t('recoveryCodes.copyAll')}
+          copiedLabel={t('actions.copied')}
+          onCopy={() => onCopy(text)}
+        />
         <Button
           type="button"
           variant="outline"
@@ -425,7 +464,13 @@ function RevealedRecoveryCodesPanel({
 
 export function Workbench(props: WorkbenchProps) {
   const generation = useStore(props.store, (state) => state.directoryGeneration)
-  return <DirectoryWorkbench key={generation} {...props} />
+  return (
+    <CabinetMotionProvider>
+      <SelectPortal value={props.portalContainer ?? null}>
+        <DirectoryWorkbench key={generation} {...props} />
+      </SelectPortal>
+    </CabinetMotionProvider>
+  )
 }
 
 function DirectoryWorkbench({
@@ -495,18 +540,12 @@ function DirectoryWorkbench({
   const [partialViewsRetryNeeded, setPartialViewsRetryNeeded] = useState(false)
   const [paneNotice, setPaneNotice] = useState<
     | {
-        readonly tone: 'good' | 'warn' | 'danger'
+        readonly tone: 'warn' | 'danger'
         readonly key:
           | 'totp.invalidSeed'
           | 'workbench.records.clipboardUnavailable'
-          | 'workbench.records.copied'
           | 'workbench.records.copyFailed'
-          | 'workbench.records.encryptedNotice'
-          | 'workbench.records.deletedNotice'
-          | 'workbench.records.savedNotice'
           | 'configManager.templates.partialSaveNotice'
-          | 'configManager.templates.starterViewsLoaded'
-        readonly field?: string
       }
     | {
         readonly tone: 'warn'
@@ -523,8 +562,12 @@ function DirectoryWorkbench({
     | null
   >(null)
 
-  // Dialog states
-  const [configDialogOpen, setConfigDialogOpen] = useState(false)
+  // Pane navigation and editors
+  const [managing, setManaging] = useState(false)
+  const [isCompactLayout, setIsCompactLayout] = useState(false)
+  const [narrowDetailOpen, setNarrowDetailOpen] = useState(false)
+  const toastManager = useMemo(() => createToastManager(), [])
+  const activeGoodToastIdRef = useRef<string | null>(null)
   const [viewDialog, setViewDialog] = useState<{
     readonly open: boolean
     readonly mode: 'create' | 'edit'
@@ -569,6 +612,9 @@ function DirectoryWorkbench({
   } | null>(null)
   const [deletingRecord, setDeletingRecord] = useState(false)
 
+  const searchId = useId()
+  const manageRef = useRef<HTMLButtonElement>(null)
+  const detailRef = useRef<HTMLElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const mountedRef = useRef(true)
   const revealSeqRef = useRef(0)
@@ -750,18 +796,51 @@ function DirectoryWorkbench({
     })
   }, [store])
 
+  useEffect(() => {
+    const node = panelRef.current
+    if (!node) return undefined
+    const win = node.ownerDocument.defaultView
+    const syncWidth = () => {
+      const width = node.clientWidth
+      if (width <= 0) return
+      const compact = width < 930
+      setIsCompactLayout(compact)
+      if (!compact) setNarrowDetailOpen(false)
+    }
+    syncWidth()
+    if (!win || !('ResizeObserver' in win)) return undefined
+    const observer = new win.ResizeObserver(syncWidth)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  const pushGoodToast = (message: string) => {
+    setPaneNotice(null)
+    if (activeGoodToastIdRef.current) {
+      toastManager.close(activeGoodToastIdRef.current)
+    }
+    activeGoodToastIdRef.current = toastManager.add({
+      title: message,
+      timeout: 2600,
+      type: 'good'
+    })
+  }
+
   const hasOpenOverlay = Boolean(
     pendingEncryptConfirm ||
     deleteConfirm ||
     recordDialog.open ||
     templateDialog.open ||
     viewDialog.open ||
-    configDialogOpen
+    managing ||
+    (isCompactLayout && narrowDetailOpen)
   )
 
   useEffect(() => {
     if (!registerEscapeHandler || !hasOpenOverlay) return undefined
     return registerEscapeHandler(() => {
+      // Obsidian handles Escape in capture, before the select can dismiss itself.
+      if (portalContainer?.querySelector('[data-slot="select-popup"][data-open]')) return false
       if (pendingEncryptConfirm) {
         setPendingEncryptConfirm(null)
         return true
@@ -794,11 +873,18 @@ function DirectoryWorkbench({
         }
         return true
       }
-      if (configDialogOpen) {
+      if (isCompactLayout && narrowDetailOpen) {
+        revealSeqRef.current += 1
+        fieldRequests.current.clear()
+        setRevealedValues({})
+        setNarrowDetailOpen(false)
+        return true
+      }
+      if (managing) {
         if (configCloseRequestRef.current) {
           configCloseRequestRef.current()
         } else {
-          setConfigDialogOpen(false)
+          setManaging(false)
         }
         return true
       }
@@ -806,13 +892,16 @@ function DirectoryWorkbench({
     })
   }, [
     registerEscapeHandler,
+    portalContainer,
     hasOpenOverlay,
     pendingEncryptConfirm,
     deleteConfirm,
     recordDialog.open,
     templateDialog.open,
     viewDialog.open,
-    configDialogOpen
+    isCompactLayout,
+    narrowDetailOpen,
+    managing
   ])
 
   const templateEntries = useMemo(() => (schema ? Object.entries(schema.templates) : []), [schema])
@@ -951,10 +1040,13 @@ function DirectoryWorkbench({
     return viewAllRecords.filter((item) => visiblePaths.has(item.record.path))
   }, [schema, tableSections, viewAllRecords, searchQuery, filtersByTableKey])
 
-  const activeItem =
-    filteredRecords.find((item) => item.record.path === selectedRecordPath) ??
-    filteredRecords[0] ??
-    null
+  const activeItem = useMemo(
+    () =>
+      filteredRecords.find((item) => item.record.path === selectedRecordPath) ??
+      filteredRecords[0] ??
+      null,
+    [filteredRecords, selectedRecordPath]
+  )
   const activeRecord = activeItem?.record ?? null
   const activeRecordPath = activeRecord?.path ?? null
   const activeRecordId = activeRecord?.recordId ?? null
@@ -971,8 +1063,8 @@ function DirectoryWorkbench({
     }
   }, [activeRecordPath, activeRecordId])
   const activeFormView = useMemo(
-    () => (schema && activeRecord ? buildRecordFormView(schema, activeRecord) : null),
-    [schema, activeRecord]
+    () => (schema && activeItem ? buildRecordFormView(schema, activeItem.record) : null),
+    [schema, activeItem]
   )
 
   const handleSelectView = (nextViewId: string) => {
@@ -1000,6 +1092,69 @@ function DirectoryWorkbench({
     revealSeqRef.current += 1
     setRevealedValues({})
     setSelectedRecordPath(recordPath)
+    if (isCompactLayout) {
+      setNarrowDetailOpen(true)
+      return
+    }
+    const detail = detailRef.current
+    if (detail) {
+      detail.scrollTop = 0
+    }
+  }
+
+  const openEditRecordByPath = (recordPath: string) => {
+    const targetRecord = Object.hasOwn(recordsByPath, recordPath)
+      ? recordsByPath[recordPath]
+      : undefined
+    const frozenSnap = Object.hasOwn(snapshotsByPath, recordPath)
+      ? snapshotsByPath[recordPath]
+      : undefined
+    if (!targetRecord || !frozenSnap || directoryPath === null || !isRecordWritable(targetRecord)) {
+      return
+    }
+    setRecordDialog({
+      open: true,
+      mode: 'edit',
+      templateId: targetRecord.templateId,
+      recordPath: targetRecord.path,
+      record: targetRecord,
+      snapshot: frozenSnap,
+      directoryPath,
+      directoryGeneration
+    })
+  }
+
+  const openDeleteRecordByPath = (recordPath: string) => {
+    const targetRecord = Object.hasOwn(recordsByPath, recordPath)
+      ? recordsByPath[recordPath]
+      : undefined
+    const frozenSnap = Object.hasOwn(snapshotsByPath, recordPath)
+      ? snapshotsByPath[recordPath]
+      : undefined
+    if (!targetRecord || !frozenSnap || directoryPath === null || !isRecordWritable(targetRecord)) {
+      return
+    }
+    setDeleteConfirm({
+      recordPath: targetRecord.path,
+      shortId: deriveRecordShortId(targetRecord),
+      snapshot: frozenSnap,
+      expectedDirectoryPath: directoryPath,
+      expectedDirectoryGeneration: directoryGeneration
+    })
+  }
+
+  const handleCopyPrimaryValue = (record: ParsedRecord) => {
+    if (!schema) return
+    const formView = buildRecordFormView(schema, record)
+    for (const field of formView.templateFields) {
+      if (field.status === 'public' && field.value !== undefined) {
+        const display = formatDisplayFieldValue(field.kind, field.value, displayLanguage)
+        if (display.trim().length > 0) {
+          void writeClipboard(display)
+          return
+        }
+      }
+    }
   }
 
   const handleCommitTableLayout = async (
@@ -1143,7 +1298,7 @@ function DirectoryWorkbench({
       }
       await nav.clipboard.writeText(text)
       if (!isStillValid || isStillValid()) {
-        setPaneNotice({ tone: 'good', key: 'workbench.records.copied' })
+        pushGoodToast(t('workbench.records.copied'))
       }
       return true
     } catch {
@@ -1336,39 +1491,44 @@ function DirectoryWorkbench({
     record: ParsedRecord,
     ctx: FieldCipherContext,
     kind: FieldKind | undefined
-  ) => {
-    if (kind === undefined) return
+  ): Promise<boolean> => {
+    if (kind === undefined) return false
     if (kind === 'totp') {
-      await handleCopyTotp(record, ctx)
-      return
+      return handleCopyTotp(record, ctx)
     }
     const ciphertext = getFieldCiphertext(record, ctx)
-    if (!ciphertext) return
-    if (resolveLiveFieldKind(store.getState().schema, record, ctx) !== kind) return
+    if (!ciphertext) return false
+    if (resolveLiveFieldKind(store.getState().schema, record, ctx) !== kind) return false
     const validator = makeRevealRequestValidator(record, ctx, ciphertext, kind)
     const cached = getValidRevealedEntry(record, ctx)
     if (cached) {
-      await writeClipboard(formatRawClipboardValue(cached.value), validator.isDeliveryAuthorized)
-      return
+      return writeClipboard(formatRawClipboardValue(cached.value), validator.isDeliveryAuthorized)
     }
-    if (!actions) return
+    if (!actions) return false
     const res = await actions.decryptField(
       record.path,
       ctx,
       validator.isTargetStillValid,
       validator.focus
     )
-    if (!validator.isDeliveryAuthorized()) return
+    if (!validator.isDeliveryAuthorized()) return false
     if (!res.ok) {
       setPaneNotice({
         tone: 'danger',
         actionReason: res.reason,
         ...(res.detail ? { detail: res.detail } : {})
       })
-      return
+      return false
     }
-    await writeClipboard(formatRawClipboardValue(res.data), validator.isDeliveryAuthorized)
+    return writeClipboard(formatRawClipboardValue(res.data), validator.isDeliveryAuthorized)
   }
+
+  const renderExtraValue = (text: string) => (
+    <>
+      <span>{text}</span>
+      <FieldCopyButton onCopy={() => writeClipboard(text)} />
+    </>
+  )
 
   const renderEncryptedField = (params: {
     readonly record: ParsedRecord
@@ -1399,35 +1559,40 @@ function DirectoryWorkbench({
           revealedEntry.value.includes('\n')))
 
     return (
-      <>
-        {isRevealed ? (
-          kind === 'totp' ? (
-            <RevealedTotpPanel
-              seed={typeof revealedEntry.value === 'string' ? revealedEntry.value : ''}
-              onCopy={() => handleCopyTotp(record, ctx)}
-            />
-          ) : isMultilineRecovery ? (
-            <RevealedRecoveryCodesPanel
-              text={typeof revealedEntry.value === 'string' ? revealedEntry.value : ''}
-              onCopy={(text) =>
-                ciphertext
-                  ? writeClipboard(
-                      text,
-                      makeRevealRequestValidator(record, ctx, ciphertext, kind).isDeliveryAuthorized
-                    )
-                  : Promise.resolve(false)
-              }
-            />
+      <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-line/80 bg-cb-bg px-2.5 py-1.5">
+        <div className="min-w-0 flex-1">
+          {isRevealed ? (
+            kind === 'totp' ? (
+              <RevealedTotpPanel
+                seed={typeof revealedEntry.value === 'string' ? revealedEntry.value : ''}
+                onCopy={() => handleCopyTotp(record, ctx)}
+              />
+            ) : isMultilineRecovery ? (
+              <RevealedRecoveryCodesPanel
+                text={typeof revealedEntry.value === 'string' ? revealedEntry.value : ''}
+                onCopy={(text) =>
+                  ciphertext
+                    ? writeClipboard(
+                        text,
+                        makeRevealRequestValidator(record, ctx, ciphertext, kind)
+                          .isDeliveryAuthorized
+                      )
+                    : Promise.resolve(false)
+                }
+              />
+            ) : (
+              <span className="font-cb-mono text-[13px] break-all text-cb-ink">
+                {formatDisplayFieldValue(kind, revealedEntry.value, displayLanguage)}
+              </span>
+            )
           ) : (
-            <span className="font-cb-mono text-cb-ink">
-              {formatDisplayFieldValue(kind, revealedEntry.value, displayLanguage)}
+            <span className="font-cb-mono text-[13px] tracking-[0.06em] text-cb-label">
+              {t('workbench.records.encryptedMask')}
             </span>
-          )
-        ) : (
-          <span className="font-cb-mono text-cb-ink">{t('workbench.records.encryptedMask')}</span>
-        )}
+          )}
+        </div>
         {actions ? (
-          <>
+          <div className="flex shrink-0 items-center gap-0.5">
             <Button
               type="button"
               variant="ghost"
@@ -1446,22 +1611,14 @@ function DirectoryWorkbench({
               {isRevealed ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
             </Button>
             {!(isRevealed && kind === 'totp') ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
+              <FieldCopyButton
                 disabled={keyMismatchPaths.length > 0}
-                aria-label={t('actions.copy')}
-                onClick={() => {
-                  void handleCopyEncrypted(record, ctx, kind)
-                }}
-              >
-                <Copy aria-hidden="true" />
-              </Button>
+                onCopy={() => handleCopyEncrypted(record, ctx, kind)}
+              />
             ) : null}
-          </>
+          </div>
         ) : null}
-      </>
+      </div>
     )
   }
 
@@ -1502,11 +1659,7 @@ function DirectoryWorkbench({
         setPendingEncryptConfirm(null)
         return
       }
-      setPaneNotice({
-        tone: 'good',
-        key: 'workbench.records.encryptedNotice',
-        field: target.fieldLabel
-      })
+      pushGoodToast(t('workbench.records.encryptedNotice', { field: target.fieldLabel }))
       setPendingEncryptConfirm(null)
     } finally {
       if (mountedRef.current) {
@@ -1544,7 +1697,7 @@ function DirectoryWorkbench({
         setDeleteConfirm(null)
         return
       }
-      setPaneNotice({ tone: 'good', key: 'workbench.records.deletedNotice' })
+      pushGoodToast(t('workbench.records.deletedNotice'))
       if (selectedRecordPath === target.recordPath) {
         setSelectedRecordPath(null)
       }
@@ -1603,122 +1756,488 @@ function DirectoryWorkbench({
         }
     : null
 
+  const activeTemplateFields = activeFormView?.templateFields ?? []
+  const populatedDetailFields = activeTemplateFields.filter(
+    (field) => field.status !== 'empty' && !(field.status === 'public' && field.value === undefined)
+  )
+  const emptyDetailFields = activeTemplateFields.filter(
+    (field) => field.status === 'empty' || (field.status === 'public' && field.value === undefined)
+  )
+
+  const renderDetailActions = (record: ParsedRecord) => {
+    if (!actions) return null
+    const writable = isRecordWritable(record)
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!writable}
+          onClick={() => openEditRecordByPath(record.path)}
+        >
+          <Pencil data-icon="inline-start" aria-hidden="true" />
+          {t('actions.edit')}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            void actions.openRecordNote(record.path)
+          }}
+        >
+          <FileText data-icon="inline-start" aria-hidden="true" />
+          {t('actions.openNote')}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="text-cb-danger hover:bg-cb-danger-bg hover:text-cb-danger"
+          disabled={!writable}
+          onClick={() => openDeleteRecordByPath(record.path)}
+        >
+          <Trash2 data-icon="inline-start" aria-hidden="true" />
+          {t('actions.delete')}
+        </Button>
+      </div>
+    )
+  }
+
+  const renderDetailFieldsBody = () => {
+    if (!activeItem || !schema) return null
+    return (
+      <div className="flex flex-col gap-4">
+        {!isRecordWritable(activeItem.record) ? (
+          <p className="rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg px-3 py-2 text-[12.5px] text-cb-warn">
+            {t('workbench.records.readOnlyNotice')}
+          </p>
+        ) : null}
+
+        {activeItem.record.issues.length > 0 ? (
+          <div
+            role="alert"
+            className="flex flex-col gap-1 rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3 py-2.5 text-[12.5px] text-cb-danger"
+          >
+            <span className="font-cb-heading">{t('workbench.records.issuesTitle')}</span>
+            {activeItem.record.issues.map((issue) => (
+              <span key={`${issue.kind}:${issue.fieldId ?? ''}:${issue.message}`}>
+                {issue.message}
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        {populatedDetailFields.length > 0 ? (
+          <dl key={activeItem.record.path} className="flex flex-col divide-y divide-cb-line/70">
+            {populatedDetailFields.map((field) => {
+              const displayText =
+                field.status === 'public' && field.value !== undefined
+                  ? formatDisplayFieldValue(field.kind, field.value, displayLanguage)
+                  : null
+
+              return (
+                <div
+                  key={field.fieldId}
+                  className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0"
+                >
+                  <dt className="flex flex-col gap-0.5">
+                    <span className="text-[12px] font-cb-body text-cb-label">{field.label}</span>
+                    {field.description ? (
+                      <span className="text-[11px] text-cb-faint">{field.description}</span>
+                    ) : null}
+                  </dt>
+                  <dd className="flex w-full flex-wrap items-center justify-between gap-2 text-left text-[13.5px] text-cb-ink">
+                    {field.status === 'conflict' ? (
+                      <Badge variant="destructive">{t('workbench.records.conflictBadge')}</Badge>
+                    ) : field.status === 'pending-encryption' ? (
+                      <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg/50 px-2.5 py-1.5">
+                        <span className="font-cb-mono text-cb-label">
+                          {t('workbench.records.encryptedMask')}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={
+                            !isRecordWritable(activeItem.record) || keyMismatchPaths.length > 0
+                          }
+                          className="border-cb-warn/40 bg-cb-warn-bg text-cb-warn hover:bg-cb-warn-bg/80"
+                          title={t('workbench.records.pendingEncryptionTooltip')}
+                          onClick={() => {
+                            const frozenSnap = Object.hasOwn(
+                              snapshotsByPath,
+                              activeItem.record.path
+                            )
+                              ? snapshotsByPath[activeItem.record.path]
+                              : undefined
+                            if (
+                              !frozenSnap ||
+                              directoryPath === null ||
+                              schemaRaw === null ||
+                              field.value === undefined
+                            ) {
+                              return
+                            }
+                            setPendingEncryptConfirm({
+                              recordPath: activeItem.record.path,
+                              recordId: activeItem.shortId,
+                              fieldId: field.fieldId,
+                              fieldLabel: field.label,
+                              snapshot: frozenSnap,
+                              expectedDirectoryPath: directoryPath,
+                              expectedDirectoryGeneration: directoryGeneration,
+                              expectedTemplateId: activeItem.record.templateId,
+                              expectedValue: field.value,
+                              expectedSchemaRaw: schemaRaw
+                            })
+                          }}
+                        >
+                          {t('workbench.records.pendingEncryptionBadge')}
+                        </Button>
+                      </div>
+                    ) : field.status === 'encrypted' ? (
+                      renderEncryptedField({
+                        record: activeItem.record,
+                        ctx: {
+                          recordId: activeItem.record.recordId,
+                          scope: 'field',
+                          targetId: field.fieldId
+                        },
+                        label: field.label,
+                        kind: field.kind,
+                        multiline: field.multiline
+                      })
+                    ) : field.status === 'public' && displayText !== null ? (
+                      <>
+                        <div className="min-w-0 flex-1">
+                          {field.kind === 'choice' && isStringList(field.value) ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {field.value.map((itemVal) => {
+                                const matched = findMatchingOption(schema, field.listId, itemVal)
+                                return (
+                                  <Badge
+                                    key={itemVal}
+                                    variant="soft"
+                                    className={
+                                      matched?.color
+                                        ? OPTION_COLOR_BADGE_CLASSES[matched.color]
+                                        : undefined
+                                    }
+                                  >
+                                    {matched?.icon ? (
+                                      <OptionIconView
+                                        icon={matched.icon}
+                                        iconAssetsById={iconAssetsById}
+                                        fallbackText={itemVal}
+                                        className="mr-1 size-3.5"
+                                      />
+                                    ) : null}
+                                    {itemVal}
+                                  </Badge>
+                                )
+                              })}
+                            </div>
+                          ) : field.kind === 'platform' ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <OptionIconView
+                                icon={findMatchingOption(schema, field.listId, displayText)?.icon}
+                                iconAssetsById={iconAssetsById}
+                                fallbackText={displayText}
+                              />
+                              <span className="font-cb-body">{displayText}</span>
+                            </span>
+                          ) : (
+                            <span
+                              className={cn(
+                                field.kind === 'number' && 'font-cb-mono tabular-nums',
+                                field.multiline && 'whitespace-pre-wrap'
+                              )}
+                            >
+                              {displayText}
+                            </span>
+                          )}
+                        </div>
+                        <FieldCopyButton onCopy={() => writeClipboard(displayText)} />
+                      </>
+                    ) : (
+                      <span className="text-cb-faint">{t('workbench.records.valueEmpty')}</span>
+                    )}
+                  </dd>
+                </div>
+              )
+            })}
+          </dl>
+        ) : null}
+
+        {emptyDetailFields.length > 0 ? (
+          <Collapsible.Root
+            key={`empty:${activeItem.record.path}`}
+            defaultOpen={populatedDetailFields.length === 0}
+            className="rounded-cb-control border border-solid border-cb-line/80 bg-cb-bg/60"
+          >
+            <Collapsible.Trigger className="group flex w-full items-center justify-between gap-2 px-3 py-2 text-[12px] font-cb-body text-cb-label transition-colors hover:text-cb-ink">
+              <span>
+                {t('workbench.records.emptyFieldsToggle', { count: emptyDetailFields.length })}
+              </span>
+              <ChevronDown
+                className="size-3.5 shrink-0 transition-transform duration-200 group-data-panel-open:rotate-180 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+            </Collapsible.Trigger>
+            <Collapsible.Panel className="overflow-hidden">
+              <dl className="flex flex-col divide-y divide-cb-line/50 border-t border-solid border-cb-line/60 px-3 py-1.5">
+                {emptyDetailFields.map((field) => (
+                  <div
+                    key={field.fieldId}
+                    className="flex items-center justify-between gap-3 py-1.5 text-[12.5px]"
+                  >
+                    <dt className="text-cb-label">{field.label}</dt>
+                    <dd className="text-cb-faint">{t('workbench.records.valueEmpty')}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Collapsible.Panel>
+          </Collapsible.Root>
+        ) : null}
+
+        {/* Extra fields: removed historical fields + local fields */}
+        <section className="flex flex-col gap-2.5 border-t border-solid border-cb-line pt-3.5">
+          <h3 className="text-[12.5px] font-cb-heading text-cb-ink">
+            {t('workbench.records.extraFieldsTitle')}
+          </h3>
+          {(activeFormView?.removedFields.length ?? 0) === 0 &&
+          (activeFormView?.localFields.length ?? 0) === 0 ? (
+            <p className="text-[12.5px] text-cb-label">{t('workbench.records.noExtraFields')}</p>
+          ) : (
+            <dl key={`extra:${activeItem.record.path}`} className="flex flex-col gap-2.5">
+              {(activeFormView?.removedFields ?? []).map((removed) => {
+                const label = removed.name ?? removed.fieldId
+                return (
+                  <div
+                    key={`rm-${removed.fieldId}`}
+                    className="flex flex-col gap-1 border-b border-solid border-cb-line/60 pb-2 text-[13px] last:border-b-0 last:pb-0"
+                  >
+                    <dt className="flex items-center gap-1.5 text-[12px] text-cb-label">
+                      <span>{label}</span>
+                      <Badge variant="neutral" className="h-[18px] px-1.5 text-[10px]">
+                        {t('workbench.records.removedFieldBadge')}
+                      </Badge>
+                    </dt>
+                    <dd className="flex w-full items-center justify-between gap-2 text-cb-ink">
+                      {removed.status === 'conflict' ? (
+                        <Badge variant="destructive">{t('workbench.records.conflictBadge')}</Badge>
+                      ) : removed.status === 'encrypted' ? (
+                        renderEncryptedField({
+                          record: activeItem.record,
+                          ctx: {
+                            recordId: activeItem.record.recordId,
+                            scope: 'field',
+                            targetId: removed.fieldId
+                          },
+                          label,
+                          kind: removed.kind,
+                          multiline: false
+                        })
+                      ) : removed.value !== undefined ? (
+                        renderExtraValue(
+                          formatDisplayFieldValue(
+                            removed.kind ?? 'text',
+                            removed.value,
+                            displayLanguage
+                          )
+                        )
+                      ) : (
+                        <span className="text-cb-faint">{t('workbench.records.valueEmpty')}</span>
+                      )}
+                    </dd>
+                  </div>
+                )
+              })}
+
+              {(activeFormView?.localFields ?? []).map((local) => (
+                <div
+                  key={`loc-${local.id}`}
+                  className="flex flex-col gap-1 border-b border-solid border-cb-line/60 pb-2 text-[13px] last:border-b-0 last:pb-0"
+                >
+                  <dt className="flex items-center gap-1.5 text-[12px] text-cb-label">
+                    <span>{local.name}</span>
+                    <Badge variant="neutral" className="h-[18px] px-1.5 text-[10px]">
+                      {t('workbench.records.localFieldBadge')}
+                    </Badge>
+                  </dt>
+                  <dd className="flex w-full items-center justify-between gap-2 text-cb-ink">
+                    {local.encrypted !== undefined ? (
+                      renderEncryptedField({
+                        record: activeItem.record,
+                        ctx: {
+                          recordId: activeItem.record.recordId,
+                          scope: 'local',
+                          targetId: local.id
+                        },
+                        label: local.name,
+                        kind: local.kind,
+                        multiline: false
+                      })
+                    ) : local.value !== undefined ? (
+                      renderExtraValue(
+                        formatDisplayFieldValue(local.kind, local.value, displayLanguage)
+                      )
+                    ) : (
+                      <span className="text-cb-faint">{t('workbench.records.valueEmpty')}</span>
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </section>
+      </div>
+    )
+  }
+
   return (
-    <ReducedMotionConfig>
-      <div ref={panelRef} className="min-h-full bg-cb-canvas text-cb-text">
-        <main className="mx-auto flex min-h-full w-full max-w-[1260px] flex-col gap-cb px-[clamp(14px,2.2cqi,28px)] pt-[clamp(18px,2.2cqi,28px)] pb-[64px]">
-          <header className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-cb-action-gradient text-cb-on shadow-cb-action">
-                <Archive className="size-[18px]" aria-hidden="true" />
-              </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                <h1 className="text-[clamp(20px,2.2cqi,25px)] leading-tight font-bold tracking-[-0.03em] text-cb-ink">
+    <ToastProvider toastManager={toastManager} timeout={2600}>
+      <div ref={panelRef} className="h-full min-w-0 bg-cb-bg text-cb-text">
+        <main
+          hidden={managing && status === 'ready'}
+          className="cb-records flex h-full w-full flex-col overflow-hidden"
+        >
+          {/* Tier 1: Compact brand, directory status disclosure, & workspace controls */}
+          <Collapsible.Root
+            key={status}
+            defaultOpen={status !== 'ready'}
+            className="shrink-0 border-b border-solid border-cb-line bg-cb-surface"
+          >
+            <header className="flex min-h-[48px] flex-wrap items-center justify-between gap-2 px-cb-pad py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <Archive className="size-[18px] shrink-0 text-cb-accent" aria-hidden="true" />
+                <h1 className="text-[16px] leading-tight font-cb-heading tracking-[-0.02em] text-cb-ink">
                   {t('brand.name')}
                 </h1>
-                <Badge
-                  variant={
-                    status === 'ready' ? 'soft' : status === 'error' ? 'destructive' : 'soft'
-                  }
+                <Collapsible.Trigger
+                  aria-label={t('workbench.statusLabel')}
+                  className="group inline-flex h-7 min-w-0 items-center gap-1 rounded-cb-item px-2 text-[12px] text-cb-label transition-colors hover:bg-cb-subtle hover:text-cb-ink"
                 >
-                  {directoryBadgeLabel}
-                </Badge>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {status === 'ready' && viewVerified ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="rounded-cb-pill border-cb-good/30 bg-cb-good-bg text-cb-good hover:bg-cb-good-bg/80 hover:text-cb-good"
-                  aria-label={t('workbench.lockSessionAriaLabel')}
-                  onClick={onLockSession}
-                >
-                  <Lock className="size-3.5" aria-hidden="true" />
-                  {t('workbench.badges.verifiedLock')}
-                </Button>
-              ) : status === 'ready' ? (
-                <Badge variant={deviceAuthorized ? 'good' : 'warn'}>
-                  {deviceAuthorized
-                    ? t('workbench.badges.authorized')
-                    : t('workbench.badges.unauthorized')}
-                </Badge>
-              ) : null}
-
-              <Badge
-                variant="outline"
-                className="gap-1.5 border-cb-line bg-cb-bg text-cb-label shadow-cb-secondary"
-              >
-                <Monitor className="size-3.5" aria-hidden="true" />
-                {windowLabel}
-              </Badge>
-              <Badge
-                variant="outline"
-                className="gap-1.5 border-cb-line bg-cb-bg text-cb-label shadow-cb-secondary"
-              >
-                <Layers className="size-3.5" aria-hidden="true" />
-                {t('workbench.openPanes', { count: openPaneCount })}
-              </Badge>
-              <Button type="button" variant="outline" size="sm" onClick={onOpenSettings}>
-                <Settings className="size-3.5" aria-hidden="true" />
-                {t('actions.settings')}
-              </Button>
-            </div>
-          </header>
-
-          <section
-            className="flex min-w-0 flex-col overflow-hidden rounded-cb border border-solid border-cb-line/90 bg-cb-bg shadow-cb-lift"
-            aria-label={t('workbench.ariaLabel')}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-solid border-cb-line px-cb-pad py-[14px]">
-              <p className="text-[13.5px] font-cb-body text-cb-ink">
-                {status === 'unconfigured'
-                  ? t('workbench.statusBar.unconfigured')
-                  : status === 'loading'
-                    ? t('workbench.statusBar.loading', { path: directoryPath ?? '' })
-                    : status === 'ready'
-                      ? t('workbench.statusBar.ready', { path: directoryPath ?? '' })
-                      : t('workbench.statusBar.error')}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                {status === 'ready' ? (
-                  <Badge variant={hasEncryptedData ? 'soft' : 'neutral'}>
-                    {hasEncryptedData
-                      ? t('workbench.badges.hasEncrypted')
-                      : t('workbench.badges.noEncrypted')}
-                  </Badge>
-                ) : null}
-                <Badge variant={capabilitySupported ? 'good' : 'warn'}>
-                  {capabilitySupported
-                    ? t('workbench.badges.authSupported')
-                    : t('workbench.badges.authUnavailable')}
-                </Badge>
-              </div>
-            </div>
-
-            {status === 'ready' && schema ? (
-              <div className="flex flex-col">
-                <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-solid border-cb-line bg-cb-subtle/40 px-cb-pad py-2 text-[12.5px]">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-cb-body text-cb-ink">
+                  {status === 'ready' && directoryBadgeLabel === t('brand.name') ? (
+                    <span className="tabular-nums">
                       {t('records.count', { count: recordCount })}
                     </span>
-                    <span className="text-cb-line">·</span>
-                    <span className="text-cb-label">
-                      {capabilitySupported
-                        ? t(BIOMETRY_KEYS[authState.capability.biometryType ?? 'unknown'])
-                        : t('workbench.authCard.probeSummary', {
-                            platform:
-                              authState.status === 'ready' ? authState.capability.platform : '—',
-                            reason:
-                              authState.status === 'ready'
-                                ? t(AUTH_REASON_KEYS[authState.capability.reason])
-                                : t('common.loading')
-                          })}
-                    </span>
-                  </div>
+                  ) : (
+                    <span className="max-w-[28cqi] truncate">{directoryBadgeLabel}</span>
+                  )}
+                  <ChevronDown
+                    className="size-3.5 shrink-0 transition-transform duration-200 group-data-panel-open:rotate-180 motion-reduce:transition-none"
+                    aria-hidden="true"
+                  />
+                </Collapsible.Trigger>
+                {status === 'ready' && directoryBadgeLabel !== t('brand.name') ? (
+                  <span className="text-[12px] whitespace-nowrap text-cb-label tabular-nums cb-compact:hidden">
+                    {t('records.count', { count: recordCount })}
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {status === 'ready' && viewVerified ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="rounded-cb-pill border-cb-good/30 bg-cb-good-bg text-cb-good hover:bg-cb-good-bg/80 hover:text-cb-good"
+                    aria-label={t('workbench.lockSessionAriaLabel')}
+                    onClick={onLockSession}
+                  >
+                    <Lock className="size-3" aria-hidden="true" />
+                    {t('workbench.badges.verifiedLock')}
+                  </Button>
+                ) : status === 'ready' ? (
+                  <Badge variant={deviceAuthorized ? 'good' : 'warn'}>
+                    {deviceAuthorized
+                      ? t('workbench.badges.authorized')
+                      : t('workbench.badges.unauthorized')}
+                  </Badge>
+                ) : null}
+
+                {status === 'ready' && actions ? (
+                  <Button
+                    ref={manageRef}
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      revealSeqRef.current += 1
+                      fieldRequests.current.clear()
+                      setRevealedValues({})
+                      setNarrowDetailOpen(false)
+                      setManaging(true)
+                    }}
+                  >
+                    <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
+                    {t('actions.configManager')}
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('actions.settings')}
+                  title={t('actions.settings')}
+                  onClick={onOpenSettings}
+                >
+                  <Settings aria-hidden="true" />
+                </Button>
+              </div>
+            </header>
+            <Collapsible.Panel keepMounted className="overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-solid border-cb-line px-cb-pad py-2.5">
+                <p className="text-[13px] font-cb-body text-cb-ink">
+                  {status === 'unconfigured'
+                    ? t('workbench.statusBar.unconfigured')
+                    : status === 'loading'
+                      ? t('workbench.statusBar.loading', { path: directoryPath ?? '' })
+                      : status === 'ready'
+                        ? t('workbench.statusBar.ready', { path: directoryPath ?? '' })
+                        : t('workbench.statusBar.error')}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className="gap-1.5 border-transparent text-cb-label">
+                    <Monitor className="size-3.5" aria-hidden="true" />
+                    {windowLabel}
+                  </Badge>
+                  <Badge variant="outline" className="gap-1.5 border-transparent text-cb-label">
+                    <Layers className="size-3.5" aria-hidden="true" />
+                    {t('workbench.openPanes', { count: openPaneCount })}
+                  </Badge>
+                  {status === 'ready' ? (
+                    <Badge variant={hasEncryptedData ? 'soft' : 'neutral'}>
+                      {hasEncryptedData
+                        ? t('workbench.badges.hasEncrypted')
+                        : t('workbench.badges.noEncrypted')}
+                    </Badge>
+                  ) : null}
+                  <Badge variant={capabilitySupported ? 'good' : 'warn'}>
+                    {capabilitySupported
+                      ? t('workbench.badges.authSupported')
+                      : t('workbench.badges.authUnavailable')}
+                  </Badge>
+                </div>
+              </div>
+
+              {status === 'ready' ? (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-solid border-cb-line bg-cb-subtle/50 px-cb-pad py-2 text-[12px]">
+                  <span className="text-cb-label">
+                    {capabilitySupported
+                      ? t(BIOMETRY_KEYS[authState.capability.biometryType ?? 'unknown'])
+                      : t('workbench.authCard.probeSummary', {
+                          platform:
+                            authState.status === 'ready' ? authState.capability.platform : '—',
+                          reason:
+                            authState.status === 'ready'
+                              ? t(AUTH_REASON_KEYS[authState.capability.reason])
+                              : t('common.loading')
+                        })}
+                  </span>
                   {capabilitySupported ? (
                     <div className="flex flex-wrap items-center gap-2">
                       <Button
@@ -1750,13 +2269,23 @@ function DirectoryWorkbench({
                     </div>
                   ) : null}
                 </div>
+              ) : null}
+            </Collapsible.Panel>
+          </Collapsible.Root>
 
+          <section
+            className="flex min-h-0 min-w-0 flex-1 flex-col"
+            aria-label={t('workbench.ariaLabel')}
+          >
+            {status === 'ready' && schema ? (
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                {/* Critical & actionable banners */}
                 {keyMismatchPaths.length > 0 ? (
                   <div
                     role="alert"
-                    className="flex flex-wrap items-start justify-between gap-3 border-b border-solid border-cb-danger/30 bg-cb-danger-bg px-cb-pad py-2.5 text-[12.5px] text-cb-danger"
+                    className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-solid border-cb-danger/30 bg-cb-danger-bg px-cb-pad py-2 text-[12.5px] text-cb-danger"
                   >
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="font-cb-heading">
                         {t('workbench.records.keyMismatchTitle')}
                       </span>
@@ -1783,9 +2312,9 @@ function DirectoryWorkbench({
                 {viewsCorruptDetail !== null ? (
                   <div
                     role="alert"
-                    className="flex flex-wrap items-start justify-between gap-3 border-b border-solid border-cb-warn/30 bg-cb-warn-bg px-cb-pad py-2.5 text-[12.5px] text-cb-warn"
+                    className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-solid border-cb-warn/30 bg-cb-warn-bg px-cb-pad py-2 text-[12.5px] text-cb-warn"
                   >
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="font-cb-heading">
                         {t('workbench.records.viewsCorruptTitle')}
                       </span>
@@ -1826,7 +2355,7 @@ function DirectoryWorkbench({
                 {unreadableRecordPaths.length > 0 ? (
                   <div
                     role="alert"
-                    className="flex flex-wrap items-start justify-between gap-3 border-b border-solid border-cb-warn/30 bg-cb-warn-bg px-cb-pad py-2 text-[12.5px] text-cb-warn"
+                    className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-solid border-cb-warn/30 bg-cb-warn-bg px-cb-pad py-2 text-[12.5px] text-cb-warn"
                   >
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="font-cb-heading">
@@ -1854,7 +2383,7 @@ function DirectoryWorkbench({
                 {syncError !== null ? (
                   <div
                     role="alert"
-                    className="flex flex-wrap items-center justify-between gap-3 border-b border-solid border-cb-danger/30 bg-cb-danger-bg px-cb-pad py-2 text-[12.5px] text-cb-danger"
+                    className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-solid border-cb-danger/30 bg-cb-danger-bg px-cb-pad py-2 text-[12.5px] text-cb-danger"
                   >
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="font-cb-heading">
@@ -1880,12 +2409,10 @@ function DirectoryWorkbench({
                 {paneNotice ? (
                   <output
                     className={cn(
-                      'flex items-center justify-between gap-3 border-b border-solid border-cb-line px-cb-pad py-2 text-[12.5px]',
-                      paneNotice.tone === 'good'
-                        ? 'bg-cb-good-bg text-cb-good'
-                        : paneNotice.tone === 'warn'
-                          ? 'bg-cb-warn-bg text-cb-warn'
-                          : 'bg-cb-danger-bg text-cb-danger'
+                      'flex shrink-0 items-center justify-between gap-3 border-b border-solid border-cb-line px-cb-pad py-2 text-[12.5px]',
+                      paneNotice.tone === 'warn'
+                        ? 'bg-cb-warn-bg text-cb-warn'
+                        : 'bg-cb-danger-bg text-cb-danger'
                     )}
                   >
                     <span>
@@ -1893,11 +2420,7 @@ function DirectoryWorkbench({
                         ? formatWorkbenchActionError(t, paneNotice.actionReason, paneNotice.detail)
                         : paneNotice.key === 'templateBuilder.appendFailed'
                           ? t(paneNotice.key, { name: paneNotice.viewName })
-                          : paneNotice.key === 'workbench.records.encryptedNotice'
-                            ? t('workbench.records.encryptedNotice', {
-                                field: paneNotice.field ?? ''
-                              })
-                            : t(paneNotice.key)}
+                          : t(paneNotice.key)}
                     </span>
                     <div className="flex items-center gap-1.5">
                       {'key' in paneNotice && paneNotice.key === 'templateBuilder.appendFailed' ? (
@@ -1928,10 +2451,7 @@ function DirectoryWorkbench({
                             void actions.applyStarterViewsOnly?.().then((res) => {
                               if (res.ok) {
                                 setPartialViewsRetryNeeded(false)
-                                setPaneNotice({
-                                  tone: 'good',
-                                  key: 'configManager.templates.starterViewsLoaded'
-                                })
+                                pushGoodToast(t('configManager.templates.starterViewsLoaded'))
                               } else {
                                 setPaneNotice({
                                   tone: 'danger',
@@ -1960,7 +2480,7 @@ function DirectoryWorkbench({
                 ) : null}
 
                 {filterPrunedNotice ? (
-                  <output className="flex items-center justify-between gap-3 border-b border-solid border-cb-line bg-cb-warn-bg px-cb-pad py-2 text-[12.5px] text-cb-warn">
+                  <output className="flex shrink-0 items-center justify-between gap-3 border-b border-solid border-cb-line bg-cb-warn-bg px-cb-pad py-2 text-[12.5px] text-cb-warn">
                     <span>{t('workbench.views.filterPrunedNotice')}</span>
                     <Button
                       type="button"
@@ -1975,7 +2495,7 @@ function DirectoryWorkbench({
                 ) : null}
 
                 {savedHiddenNotice ? (
-                  <output className="flex flex-wrap items-center justify-between gap-3 border-b border-solid border-cb-line bg-cb-soft px-cb-pad py-2 text-[12.5px] text-cb-accent">
+                  <output className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-solid border-cb-line bg-cb-soft px-cb-pad py-2 text-[12.5px] text-cb-accent">
                     <span>
                       {t('workbench.views.savedHiddenNotice', { id: savedHiddenNotice.shortId })}
                     </span>
@@ -1993,6 +2513,7 @@ function DirectoryWorkbench({
                             setLayoutMode('split')
                           }
                           setSelectedRecordPath(savedHiddenNotice.recordPath)
+                          if (isCompactLayout) setNarrowDetailOpen(true)
                           setSavedHiddenNotice(null)
                         }}
                       >
@@ -2011,38 +2532,29 @@ function DirectoryWorkbench({
                   </output>
                 ) : null}
 
-                {/* View Tabs Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-solid border-cb-line px-cb-pad py-2.5">
-                  <div
-                    role="tablist"
-                    aria-label={t('workbench.views.allRecords')}
-                    className="flex flex-wrap items-center gap-1.5"
-                  >
-                    <Button
-                      type="button"
-                      role="tab"
-                      aria-selected={effectiveViewId === ALL_RECORDS_VIEW_ID}
-                      size="xs"
-                      variant={effectiveViewId === ALL_RECORDS_VIEW_ID ? 'secondary' : 'ghost'}
-                      onClick={() => handleSelectView(ALL_RECORDS_VIEW_ID)}
+                {/* Tier 2: View Tabs Strip (Animate UI sliding indicator + ScrollFade) & Layout Toggle */}
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-solid border-cb-line bg-cb-bg px-cb-pad">
+                  <div className="flex min-w-0 flex-1 items-center gap-1">
+                    <Tabs
+                      className="min-w-0"
+                      value={effectiveViewId}
+                      onValueChange={(value) => {
+                        if (typeof value === 'string') handleSelectView(value)
+                      }}
                     >
-                      {t('workbench.views.allRecords')}
-                    </Button>
-                    {customViews.map((view) => (
-                      <Button
-                        key={view.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={effectiveViewId === view.id}
-                        size="xs"
-                        variant={effectiveViewId === view.id ? 'secondary' : 'ghost'}
-                        onClick={() => handleSelectView(view.id)}
-                      >
-                        {view.name}
-                      </Button>
-                    ))}
+                      <UnderlineTabsList aria-label={t('workbench.views.allRecords')}>
+                        <UnderlineTabsTrigger value={ALL_RECORDS_VIEW_ID}>
+                          {t('workbench.views.allRecords')}
+                        </UnderlineTabsTrigger>
+                        {customViews.map((view) => (
+                          <UnderlineTabsTrigger key={view.id} value={view.id}>
+                            {view.name}
+                          </UnderlineTabsTrigger>
+                        ))}
+                      </UnderlineTabsList>
+                    </Tabs>
                     {actions?.saveViews && views && viewsCorruptDetail === null ? (
-                      <>
+                      <div className="flex shrink-0 items-center gap-0.5 pl-1">
                         <Button
                           type="button"
                           variant="ghost"
@@ -2056,8 +2568,9 @@ function DirectoryWorkbench({
                         {activeCustomView ? (
                           <Button
                             type="button"
-                            variant="outline"
+                            variant="ghost"
                             size="xs"
+                            className="text-cb-label hover:text-cb-ink"
                             onClick={() =>
                               setViewDialog({
                                 open: true,
@@ -2070,36 +2583,34 @@ function DirectoryWorkbench({
                             {t('actions.editView')}
                           </Button>
                         ) : null}
-                      </>
+                      </div>
                     ) : null}
                   </div>
 
                   {activeCustomView && viewTemplateIds.length >= 2 ? (
                     <nav
                       aria-label={t('workbench.views.layoutNavLabel')}
-                      className="flex flex-wrap items-center gap-2"
+                      className="flex shrink-0 flex-wrap items-center gap-2 py-1"
                     >
-                      <div className="inline-flex items-center gap-1 rounded-cb-control border border-solid border-cb-line bg-cb-subtle p-0.5">
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant={effectiveLayoutMode === 'split' ? 'secondary' : 'ghost'}
-                          aria-pressed={effectiveLayoutMode === 'split'}
-                          onClick={() => handleChangeLayoutMode('split')}
-                        >
+                      <ToggleGroup
+                        variant="segmented"
+                        multiple={false}
+                        value={[effectiveLayoutMode]}
+                        onValueChange={(nextValues) => {
+                          const next = nextValues[0]
+                          if (next === 'split' || next === 'merged') {
+                            handleChangeLayoutMode(next)
+                          }
+                        }}
+                      >
+                        <ToggleGroupItem value="split">
                           {t('workbench.views.splitLayout')}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant={effectiveLayoutMode === 'merged' ? 'secondary' : 'ghost'}
-                          aria-pressed={effectiveLayoutMode === 'merged'}
-                          onClick={() => handleChangeLayoutMode('merged')}
-                        >
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="merged">
                           {t('workbench.views.mergedLayout')}
-                        </Button>
-                      </div>
-                      <span className="text-[12px] text-cb-label">
+                        </ToggleGroupItem>
+                      </ToggleGroup>
+                      <span className="text-[12px] text-cb-label tabular-nums">
                         {t('workbench.views.summaryCount', {
                           shown: filteredRecords.length,
                           total: viewAllRecords.length
@@ -2109,93 +2620,9 @@ function DirectoryWorkbench({
                   ) : null}
                 </div>
 
-                {/* Toolbar: cross-field search & create actions */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-solid border-cb-line px-cb-pad py-2.5">
-                  <search className="relative flex max-w-[380px] min-w-0 flex-1 basis-[320px] items-center">
-                    <label htmlFor="cb-workbench-search" className="cb-sr-only">
-                      {t('workbench.records.searchLabel')}
-                    </label>
-                    <Search
-                      className="pointer-events-none absolute left-2.5 size-3.5 text-cb-faint"
-                      aria-hidden="true"
-                    />
-                    <Input
-                      id="cb-workbench-search"
-                      type="search"
-                      className="h-[32px] w-full pr-8 pl-8 text-[12.5px]"
-                      value={searchQuery}
-                      placeholder={t('workbench.records.searchPlaceholder')}
-                      onChange={(evt) => setSearchQuery(evt.currentTarget.value)}
-                    />
-                    {searchQuery.length > 0 ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        className="absolute right-1"
-                        aria-label={t('actions.clearSearch')}
-                        onClick={() => setSearchQuery('')}
-                      >
-                        <X aria-hidden="true" />
-                      </Button>
-                    ) : null}
-                  </search>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {actions ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setConfigDialogOpen(true)}
-                        >
-                          <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
-                          {t('actions.configManager')}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openTemplateBuilder({ mode: 'create' })}
-                        >
-                          <Plus data-icon="inline-start" aria-hidden="true" />
-                          {t('actions.newTemplate')}
-                        </Button>
-                        {activeCustomView && viewTemplateIds.length === 1 && viewTemplateIds[0] ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              setTemplateDialog({
-                                open: true,
-                                mode: 'edit',
-                                templateId: viewTemplateIds[0]!
-                              })
-                            }
-                          >
-                            <Pencil data-icon="inline-start" aria-hidden="true" />
-                            {t('actions.editTemplate')}
-                          </Button>
-                        ) : null}
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={enabledTemplateEntries.length === 0}
-                          onClick={openCreateRecordDialog}
-                        >
-                          <Plus data-icon="inline-start" aria-hidden="true" />
-                          {t('actions.newRecord')}
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-                </div>
-
-                {/* Tables + Detail Body */}
+                {/* Main Workspace: Master-Detail Split */}
                 {templateEntries.length === 0 && indexedRecords.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center gap-3 px-cb-pad py-14 text-center">
+                  <div className="flex flex-1 flex-col items-center justify-center gap-3 px-cb-pad py-14 text-center">
                     <p className="text-[15px] font-cb-heading text-cb-ink">
                       {t('workbench.records.noTemplatesTitle')}
                     </p>
@@ -2221,10 +2648,7 @@ function DirectoryWorkbench({
                               void actions.applyStarterPresets?.().then((res) => {
                                 if (res.ok) {
                                   setPartialViewsRetryNeeded(false)
-                                  setPaneNotice({
-                                    tone: 'good',
-                                    key: 'workbench.records.savedNotice'
-                                  })
+                                  pushGoodToast(t('configManager.templates.starterLoaded'))
                                 } else if (res.partialSaved?.schema && !res.partialSaved.views) {
                                   setPartialViewsRetryNeeded(true)
                                   setPaneNotice({
@@ -2249,7 +2673,7 @@ function DirectoryWorkbench({
                     ) : null}
                   </div>
                 ) : activeCustomView && viewTemplateIds.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center gap-3 px-cb-pad py-12 text-center">
+                  <div className="flex flex-1 flex-col items-center justify-center gap-3 px-cb-pad py-12 text-center">
                     <p className="text-[14px] font-cb-heading text-cb-ink">
                       {t('workbench.views.emptyViewTitle')}
                     </p>
@@ -2270,740 +2694,537 @@ function DirectoryWorkbench({
                     ) : null}
                   </div>
                 ) : (
-                  <div className="flex min-w-0 flex-col">
-                    {tableSections.map((section) => {
-                      const splitTplId = section.splitTemplateId
-                      const splitTplEnabled =
-                        splitTplId !== undefined &&
-                        Object.hasOwn(schema.templates, splitTplId) &&
-                        Boolean(schema.templates[splitTplId]?.enabled)
-                      const sectionLayout =
-                        activeCustomView === null
-                          ? allViewLayout
-                          : section.merged
-                            ? activeCustomView.merged
-                            : splitTplId !== undefined &&
-                                Object.hasOwn(activeCustomView.tables, splitTplId)
-                              ? activeCustomView.tables[splitTplId]
-                              : undefined
-                      const sectionFilters = filtersByTableKey[section.tableKey] ?? {}
-                      return (
-                        <RecordsDataTable
-                          key={`${effectiveViewId}:${section.tableKey}`}
-                          tableKey={section.tableKey}
-                          title={section.title}
-                          schema={schema}
-                          templateIds={section.templateIds}
-                          merged={section.merged}
-                          showTemplateColumn={section.showTemplateColumn}
-                          {...(sectionLayout ? { layout: sectionLayout } : {})}
-                          filterSourceRecords={section.filterSourceRecords}
-                          rows={section.rows}
-                          searchQuery={searchQuery}
-                          columnFilters={sectionFilters}
-                          iconAssetsById={iconAssetsById}
-                          selectedRecordPath={activeItem?.record.path ?? null}
-                          portalContainer={portalContainer ?? null}
-                          canRemoveTemplate={
-                            activeCustomView !== null &&
-                            splitTplId !== undefined &&
-                            Boolean(actions?.saveViews)
-                          }
-                          {...(splitTplId !== undefined &&
-                          activeCustomView !== null &&
-                          actions?.saveViews
-                            ? {
-                                onRemoveTemplate: () => {
-                                  void handleRemoveTemplateFromActiveView(splitTplId)
-                                }
-                              }
-                            : {})}
-                          {...(splitTplId !== undefined && splitTplEnabled && actions
-                            ? {
-                                onQuickCreate: () => {
-                                  setRecordDialog({
-                                    open: true,
-                                    mode: 'create',
-                                    templateId: splitTplId
-                                  })
-                                }
-                              }
-                            : {})}
-                          onSelectRecord={handleSelectRecord}
-                          onColumnFiltersChange={(nextFilters) => {
-                            setFiltersByTableKey((prev) => {
-                              const next = { ...prev }
-                              if (Object.keys(nextFilters).length === 0) {
-                                delete next[section.tableKey]
-                              } else {
-                                next[section.tableKey] = nextFilters
-                              }
-                              return next
-                            })
-                          }}
-                          onCommitLayout={(nextLayout) => {
-                            if (activeCustomView === null) {
-                              void handleCommitTableLayout({ kind: 'all' }, nextLayout)
-                            } else if (section.merged) {
-                              void handleCommitTableLayout({ kind: 'merged' }, nextLayout)
-                            } else if (splitTplId !== undefined) {
-                              void handleCommitTableLayout(
-                                { kind: 'split', templateId: splitTplId },
-                                nextLayout
-                              )
-                            }
-                          }}
-                          {...(activeCustomView !== null && actions?.updateViewTableLayout
-                            ? {
-                                onCommitLayoutPatch: (patch: TableLayoutPatch) => {
-                                  if (section.merged) {
-                                    void handleCommitTableLayoutPatch(
-                                      activeCustomView.id,
-                                      { kind: 'merged' },
-                                      patch
-                                    )
-                                  } else if (splitTplId !== undefined) {
-                                    void handleCommitTableLayoutPatch(
-                                      activeCustomView.id,
-                                      { kind: 'split', templateId: splitTplId },
-                                      patch
-                                    )
-                                  }
-                                }
-                              }
-                            : {})}
-                        />
-                      )
-                    })}
-
-                    {/* Detail pane */}
-                    <div className="cb-scroll flex max-h-[620px] flex-col gap-5 overflow-y-auto border-t border-solid border-cb-line p-cb-pad">
-                      {!activeItem ? (
-                        <div className="flex flex-1 items-center justify-center py-6 text-[13.5px] text-cb-label">
-                          {viewAllRecords.length === 0
-                            ? t('workbench.records.noRecordsDescription')
-                            : t('workbench.records.selectPrompt')}
-                        </div>
-                      ) : (
-                        <>
-                          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-solid border-cb-line pb-4">
-                            <div className="flex min-w-0 flex-col gap-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h2 className="font-cb-mono text-[17px] font-bold text-cb-ink">
-                                  {activeItem.shortId}
-                                </h2>
-                                <Badge variant="soft">
-                                  {Object.hasOwn(schema.templates, activeItem.record.templateId)
-                                    ? (schema.templates[activeItem.record.templateId]?.name ??
-                                      activeItem.record.templateId)
-                                    : activeItem.record.templateId}
-                                </Badge>
-                              </div>
-                              <p className="truncate font-cb-mono text-[11.5px] text-cb-label">
-                                {`${t('workbench.records.recordPathLabel')}: ${activeItem.record.path}`}
-                              </p>
-                            </div>
-
-                            {actions ? (
-                              <div className="flex flex-wrap items-center gap-2">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={!isRecordWritable(activeItem.record)}
-                                  onClick={() => {
-                                    const frozenSnap = Object.hasOwn(
-                                      snapshotsByPath,
-                                      activeItem.record.path
-                                    )
-                                      ? snapshotsByPath[activeItem.record.path]
-                                      : undefined
-                                    if (!frozenSnap || directoryPath === null) return
-                                    setRecordDialog({
-                                      open: true,
-                                      mode: 'edit',
-                                      templateId: activeItem.record.templateId,
-                                      recordPath: activeItem.record.path,
-                                      record: activeItem.record,
-                                      snapshot: frozenSnap,
-                                      directoryPath,
-                                      directoryGeneration
-                                    })
-                                  }}
-                                >
-                                  <Pencil data-icon="inline-start" aria-hidden="true" />
-                                  {t('actions.edit')}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => {
-                                    void actions.openRecordNote(activeItem.record.path)
-                                  }}
-                                >
-                                  <FileText data-icon="inline-start" aria-hidden="true" />
-                                  {t('actions.openNote')}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="destructive"
-                                  size="sm"
-                                  disabled={!isRecordWritable(activeItem.record)}
-                                  onClick={() => {
-                                    const frozenSnap = Object.hasOwn(
-                                      snapshotsByPath,
-                                      activeItem.record.path
-                                    )
-                                      ? snapshotsByPath[activeItem.record.path]
-                                      : undefined
-                                    if (!frozenSnap || directoryPath === null) return
-                                    setDeleteConfirm({
-                                      recordPath: activeItem.record.path,
-                                      shortId: activeItem.shortId,
-                                      snapshot: frozenSnap,
-                                      expectedDirectoryPath: directoryPath,
-                                      expectedDirectoryGeneration: directoryGeneration
-                                    })
-                                  }}
-                                >
-                                  <Trash2 data-icon="inline-start" aria-hidden="true" />
-                                  {t('actions.delete')}
-                                </Button>
-                              </div>
-                            ) : null}
-                          </div>
-
-                          {!isRecordWritable(activeItem.record) ? (
-                            <p className="rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg px-3.5 py-2 text-[12.5px] text-cb-warn">
-                              {t('workbench.records.readOnlyNotice')}
-                            </p>
-                          ) : null}
-
-                          {activeItem.record.issues.length > 0 ? (
-                            <div
-                              role="alert"
-                              className="flex flex-col gap-1 rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2.5 text-[12.5px] text-cb-danger"
+                  <div className="cb-browser min-h-0 flex-1">
+                    {/* Left List Pane: scoped search + actions toolbar + tables */}
+                    <div className="cb-list-pane flex min-h-0 min-w-0 flex-col bg-cb-bg">
+                      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-solid border-cb-line px-cb-pad py-2">
+                        <search className="relative flex max-w-[380px] min-w-0 flex-1 basis-[155px] items-center">
+                          <label htmlFor={searchId} className="sr-only">
+                            {t('workbench.records.searchLabel')}
+                          </label>
+                          <Search
+                            className="pointer-events-none absolute left-2.5 size-3.5 text-cb-faint"
+                            aria-hidden="true"
+                          />
+                          <Input
+                            id={searchId}
+                            type="search"
+                            className="h-8 w-full bg-cb-surface pr-7 pl-8 text-[13px]"
+                            value={searchQuery}
+                            placeholder={t('workbench.records.searchLabel')}
+                            title={t('workbench.records.searchPlaceholder')}
+                            onChange={(evt) => setSearchQuery(evt.currentTarget.value)}
+                          />
+                          {searchQuery.length > 0 ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              className="absolute right-1"
+                              aria-label={t('actions.clearSearch')}
+                              onClick={() => setSearchQuery('')}
                             >
-                              <span className="font-cb-heading">
-                                {t('workbench.records.issuesTitle')}
-                              </span>
-                              {activeItem.record.issues.map((issue) => (
-                                <span key={`${issue.kind}:${issue.fieldId ?? ''}:${issue.message}`}>
-                                  {issue.message}
-                                </span>
-                              ))}
-                            </div>
+                              <X aria-hidden="true" />
+                            </Button>
                           ) : null}
+                        </search>
 
-                          <dl className="flex flex-col gap-3">
-                            {(activeFormView?.templateFields ?? []).map((field) => {
-                              const displayText =
-                                field.status === 'public' && field.value !== undefined
-                                  ? formatDisplayFieldValue(
-                                      field.kind,
-                                      field.value,
-                                      displayLanguage
-                                    )
-                                  : null
-
-                              return (
-                                <div
-                                  key={field.fieldId}
-                                  className="flex flex-wrap items-start justify-between gap-3 border-b border-solid border-cb-line pb-3"
+                        {actions ? (
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {templateEntries.length > 0 ? (
+                              <Menu>
+                                <MenuTrigger
+                                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                                  aria-label={t('workbench.templateActions')}
                                 >
-                                  <dt className="flex flex-col gap-0.5">
-                                    <span className="text-[12.5px] font-cb-body text-cb-label">
-                                      {field.label}
-                                    </span>
-                                    {field.description ? (
-                                      <span className="text-[11.5px] text-cb-faint">
-                                        {field.description}
-                                      </span>
-                                    ) : null}
-                                  </dt>
-                                  <dd className="flex flex-wrap items-center justify-end gap-2 text-right text-[13.5px] text-cb-ink">
-                                    {field.status === 'conflict' ? (
-                                      <Badge variant="destructive">
-                                        {t('workbench.records.conflictBadge')}
-                                      </Badge>
-                                    ) : field.status === 'pending-encryption' ? (
-                                      <>
-                                        <span className="font-cb-mono text-cb-label">
-                                          {t('workbench.records.encryptedMask')}
-                                        </span>
-                                        <Button
-                                          type="button"
-                                          variant="outline"
-                                          size="xs"
-                                          disabled={
-                                            !isRecordWritable(activeItem.record) ||
-                                            keyMismatchPaths.length > 0
-                                          }
-                                          className="border-cb-warn/40 bg-cb-warn-bg text-cb-warn hover:bg-cb-warn-bg/80"
-                                          title={t('workbench.records.pendingEncryptionTooltip')}
-                                          onClick={() => {
-                                            const frozenSnap = Object.hasOwn(
-                                              snapshotsByPath,
-                                              activeItem.record.path
-                                            )
-                                              ? snapshotsByPath[activeItem.record.path]
-                                              : undefined
-                                            if (
-                                              !frozenSnap ||
-                                              directoryPath === null ||
-                                              schemaRaw === null ||
-                                              field.value === undefined
-                                            ) {
-                                              return
-                                            }
-                                            setPendingEncryptConfirm({
-                                              recordPath: activeItem.record.path,
-                                              recordId: activeItem.shortId,
-                                              fieldId: field.fieldId,
-                                              fieldLabel: field.label,
-                                              snapshot: frozenSnap,
-                                              expectedDirectoryPath: directoryPath,
-                                              expectedDirectoryGeneration: directoryGeneration,
-                                              expectedTemplateId: activeItem.record.templateId,
-                                              expectedValue: field.value,
-                                              expectedSchemaRaw: schemaRaw
-                                            })
-                                          }}
-                                        >
-                                          {t('workbench.records.pendingEncryptionBadge')}
-                                        </Button>
-                                      </>
-                                    ) : field.status === 'encrypted' ? (
-                                      renderEncryptedField({
-                                        record: activeItem.record,
-                                        ctx: {
-                                          recordId: activeItem.record.recordId,
-                                          scope: 'field',
-                                          targetId: field.fieldId
-                                        },
-                                        label: field.label,
-                                        kind: field.kind,
-                                        multiline: field.multiline
+                                  {t('configManager.tabs.templates')}
+                                  <ChevronDown className="size-3.5" aria-hidden="true" />
+                                </MenuTrigger>
+                                <MenuContent container={portalContainer ?? null}>
+                                  <MenuItem onClick={() => openTemplateBuilder({ mode: 'create' })}>
+                                    <Plus aria-hidden="true" />
+                                    {t('actions.newTemplate')}
+                                  </MenuItem>
+                                  {activeCustomView &&
+                                  viewTemplateIds.length === 1 &&
+                                  viewTemplateIds[0] ? (
+                                    <MenuItem
+                                      onClick={() =>
+                                        setTemplateDialog({
+                                          open: true,
+                                          mode: 'edit',
+                                          templateId: viewTemplateIds[0]!
+                                        })
+                                      }
+                                    >
+                                      <Pencil aria-hidden="true" />
+                                      {t('actions.editTemplate')}
+                                    </MenuItem>
+                                  ) : null}
+                                </MenuContent>
+                              </Menu>
+                            ) : null}
+                            <Button
+                              type="button"
+                              data-slot="new-record"
+                              size="sm"
+                              disabled={enabledTemplateEntries.length === 0}
+                              onClick={openCreateRecordDialog}
+                            >
+                              <Plus data-icon="inline-start" aria-hidden="true" />
+                              {t('actions.newRecord')}
+                            </Button>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="cb-tables cb-scroll min-h-0 min-w-0 flex-1 overflow-y-auto">
+                        {tableSections.map((section) => {
+                          const splitTplId = section.splitTemplateId
+                          const splitTplEnabled =
+                            splitTplId !== undefined &&
+                            Object.hasOwn(schema.templates, splitTplId) &&
+                            Boolean(schema.templates[splitTplId]?.enabled)
+                          const sectionLayout =
+                            activeCustomView === null
+                              ? allViewLayout
+                              : section.merged
+                                ? activeCustomView.merged
+                                : splitTplId !== undefined &&
+                                    Object.hasOwn(activeCustomView.tables, splitTplId)
+                                  ? activeCustomView.tables[splitTplId]
+                                  : undefined
+                          const sectionFilters = filtersByTableKey[section.tableKey] ?? {}
+                          return (
+                            <RecordsDataTable
+                              key={`${effectiveViewId}:${section.tableKey}`}
+                              tableKey={section.tableKey}
+                              title={section.title}
+                              schema={schema}
+                              templateIds={section.templateIds}
+                              merged={section.merged}
+                              showTemplateColumn={section.showTemplateColumn}
+                              {...(sectionLayout ? { layout: sectionLayout } : {})}
+                              filterSourceRecords={section.filterSourceRecords}
+                              rows={section.rows}
+                              searchQuery={searchQuery}
+                              columnFilters={sectionFilters}
+                              iconAssetsById={iconAssetsById}
+                              selectedRecordPath={activeItem?.record.path ?? null}
+                              portalContainer={portalContainer ?? null}
+                              canRemoveTemplate={
+                                activeCustomView !== null &&
+                                splitTplId !== undefined &&
+                                Boolean(actions?.saveViews)
+                              }
+                              {...(splitTplId !== undefined &&
+                              activeCustomView !== null &&
+                              actions?.saveViews
+                                ? {
+                                    onRemoveTemplate: () => {
+                                      void handleRemoveTemplateFromActiveView(splitTplId)
+                                    }
+                                  }
+                                : {})}
+                              {...(tableSections.length > 1 &&
+                              splitTplId !== undefined &&
+                              splitTplEnabled &&
+                              actions
+                                ? {
+                                    onQuickCreate: () => {
+                                      setRecordDialog({
+                                        open: true,
+                                        mode: 'create',
+                                        templateId: splitTplId
                                       })
-                                    ) : field.status === 'public' && displayText !== null ? (
-                                      <>
-                                        {field.kind === 'choice' && isStringList(field.value) ? (
-                                          <div className="flex flex-wrap items-center justify-end gap-1.5">
-                                            {field.value.map((itemVal) => {
-                                              const matched = findMatchingOption(
-                                                schema,
-                                                field.listId,
-                                                itemVal
-                                              )
-                                              return (
-                                                <Badge
-                                                  key={itemVal}
-                                                  variant="soft"
-                                                  className={
-                                                    matched?.color
-                                                      ? OPTION_COLOR_BADGE_CLASSES[matched.color]
-                                                      : undefined
-                                                  }
-                                                >
-                                                  {matched?.icon ? (
-                                                    <OptionIconView
-                                                      icon={matched.icon}
-                                                      iconAssetsById={iconAssetsById}
-                                                      fallbackText={itemVal}
-                                                      className="mr-1 size-3.5"
-                                                    />
-                                                  ) : null}
-                                                  {itemVal}
-                                                </Badge>
-                                              )
-                                            })}
-                                          </div>
-                                        ) : field.kind === 'platform' ? (
-                                          <span className="inline-flex items-center gap-1.5">
-                                            <OptionIconView
-                                              icon={
-                                                findMatchingOption(
-                                                  schema,
-                                                  field.listId,
-                                                  displayText
-                                                )?.icon
-                                              }
-                                              iconAssetsById={iconAssetsById}
-                                              fallbackText={displayText}
-                                            />
-                                            <span>{displayText}</span>
-                                          </span>
-                                        ) : (
-                                          <span
-                                            className={cn(
-                                              field.kind === 'number' && 'font-cb-mono',
-                                              field.multiline && 'whitespace-pre-wrap'
-                                            )}
-                                          >
-                                            {displayText}
-                                          </span>
-                                        )}
-                                        <Button
-                                          type="button"
-                                          variant="ghost"
-                                          size="icon-xs"
-                                          aria-label={t('actions.copy')}
-                                          onClick={() => {
-                                            void writeClipboard(displayText)
-                                          }}
-                                        >
-                                          <Copy aria-hidden="true" />
-                                        </Button>
-                                      </>
-                                    ) : (
-                                      <span className="text-cb-faint">
-                                        {t('workbench.records.valueEmpty')}
-                                      </span>
-                                    )}
-                                  </dd>
-                                </div>
-                              )
-                            })}
-                          </dl>
-
-                          {/* Extra fields: removed historical fields + local fields */}
-                          <section className="flex flex-col gap-3 rounded-cb-card border border-solid border-cb-line bg-cb-surface p-3.5">
-                            <h3 className="text-[13px] font-cb-heading text-cb-ink">
-                              {t('workbench.records.extraFieldsTitle')}
-                            </h3>
-                            {(activeFormView?.removedFields.length ?? 0) === 0 &&
-                            (activeFormView?.localFields.length ?? 0) === 0 ? (
-                              <p className="text-[12.5px] text-cb-label">
-                                {t('workbench.records.noExtraFields')}
-                              </p>
-                            ) : (
-                              <dl className="flex flex-col gap-2.5">
-                                {(activeFormView?.removedFields ?? []).map((removed) => {
-                                  const label = removed.name ?? removed.fieldId
-                                  return (
-                                    <div
-                                      key={`rm-${removed.fieldId}`}
-                                      className="flex flex-wrap items-center justify-between gap-2 text-[13px]"
-                                    >
-                                      <dt className="flex items-center gap-2 text-cb-label">
-                                        <span>{label}</span>
-                                        <Badge
-                                          variant="neutral"
-                                          className="h-[20px] px-1.5 text-[10.5px]"
-                                        >
-                                          {t('workbench.records.removedFieldBadge')}
-                                        </Badge>
-                                      </dt>
-                                      <dd className="flex items-center gap-1.5 text-cb-ink">
-                                        {removed.status === 'conflict' ? (
-                                          <Badge variant="destructive">
-                                            {t('workbench.records.conflictBadge')}
-                                          </Badge>
-                                        ) : removed.status === 'encrypted' ? (
-                                          renderEncryptedField({
-                                            record: activeItem.record,
-                                            ctx: {
-                                              recordId: activeItem.record.recordId,
-                                              scope: 'field',
-                                              targetId: removed.fieldId
-                                            },
-                                            label,
-                                            kind: removed.kind,
-                                            multiline: false
-                                          })
-                                        ) : removed.value !== undefined ? (
-                                          <span>
-                                            {formatDisplayFieldValue(
-                                              removed.kind ?? 'text',
-                                              removed.value,
-                                              displayLanguage
-                                            )}
-                                          </span>
-                                        ) : (
-                                          <span className="text-cb-faint">
-                                            {t('workbench.records.valueEmpty')}
-                                          </span>
-                                        )}
-                                      </dd>
-                                    </div>
+                                    }
+                                  }
+                                : {})}
+                              onSelectRecord={handleSelectRecord}
+                              onCopyPrimaryValue={handleCopyPrimaryValue}
+                              {...(actions
+                                ? {
+                                    onEditRecord: openEditRecordByPath,
+                                    onOpenRecordNote: (recordPath: string) => {
+                                      void actions.openRecordNote(recordPath)
+                                    },
+                                    onDeleteRecord: openDeleteRecordByPath,
+                                    canWriteRecord: isRecordWritable
+                                  }
+                                : {})}
+                              onColumnFiltersChange={(nextFilters) => {
+                                setFiltersByTableKey((prev) => {
+                                  const next = { ...prev }
+                                  if (Object.keys(nextFilters).length === 0) {
+                                    delete next[section.tableKey]
+                                  } else {
+                                    next[section.tableKey] = nextFilters
+                                  }
+                                  return next
+                                })
+                              }}
+                              onCommitLayout={(nextLayout) => {
+                                if (activeCustomView === null) {
+                                  void handleCommitTableLayout({ kind: 'all' }, nextLayout)
+                                } else if (section.merged) {
+                                  void handleCommitTableLayout({ kind: 'merged' }, nextLayout)
+                                } else if (splitTplId !== undefined) {
+                                  void handleCommitTableLayout(
+                                    { kind: 'split', templateId: splitTplId },
+                                    nextLayout
                                   )
-                                })}
-
-                                {(activeFormView?.localFields ?? []).map((local) => {
-                                  return (
-                                    <div
-                                      key={`loc-${local.id}`}
-                                      className="flex flex-wrap items-center justify-between gap-2 text-[13px]"
-                                    >
-                                      <dt className="flex items-center gap-2 text-cb-label">
-                                        <span>{local.name}</span>
-                                        <Badge
-                                          variant="neutral"
-                                          className="h-[20px] px-1.5 text-[10.5px]"
-                                        >
-                                          {t('workbench.records.localFieldBadge')}
-                                        </Badge>
-                                      </dt>
-                                      <dd className="flex items-center gap-1.5 text-cb-ink">
-                                        {local.encrypted !== undefined ? (
-                                          renderEncryptedField({
-                                            record: activeItem.record,
-                                            ctx: {
-                                              recordId: activeItem.record.recordId,
-                                              scope: 'local',
-                                              targetId: local.id
-                                            },
-                                            label: local.name,
-                                            kind: local.kind,
-                                            multiline: false
-                                          })
-                                        ) : local.value !== undefined ? (
-                                          <span>
-                                            {formatDisplayFieldValue(
-                                              local.kind,
-                                              local.value,
-                                              displayLanguage
-                                            )}
-                                          </span>
-                                        ) : (
-                                          <span className="text-cb-faint">
-                                            {t('workbench.records.valueEmpty')}
-                                          </span>
-                                        )}
-                                      </dd>
-                                    </div>
-                                  )
-                                })}
-                              </dl>
-                            )}
-                          </section>
-                        </>
-                      )}
+                                }
+                              }}
+                              {...(activeCustomView !== null && actions?.updateViewTableLayout
+                                ? {
+                                    onCommitLayoutPatch: (patch: TableLayoutPatch) => {
+                                      if (section.merged) {
+                                        void handleCommitTableLayoutPatch(
+                                          activeCustomView.id,
+                                          { kind: 'merged' },
+                                          patch
+                                        )
+                                      } else if (splitTplId !== undefined) {
+                                        void handleCommitTableLayoutPatch(
+                                          activeCustomView.id,
+                                          { kind: 'split', templateId: splitTplId },
+                                          patch
+                                        )
+                                      }
+                                    }
+                                  }
+                                : {})}
+                            />
+                          )
+                        })}
+                      </div>
                     </div>
+
+                    {/* Wide-pane persistent Inspector */}
+                    {!isCompactLayout ? (
+                      <aside
+                        ref={detailRef}
+                        aria-label={t('workbench.records.detailTitle')}
+                        className="cb-detail cb-detail-inline cb-scroll cb-scroll-stable flex min-w-0 flex-col gap-4 px-cb-pad pb-cb-pad"
+                      >
+                        {!activeItem ? (
+                          <div className="flex flex-1 items-center justify-center py-8 text-center text-[13px] text-cb-label">
+                            {viewAllRecords.length === 0
+                              ? t('workbench.records.noRecordsDescription')
+                              : searchQuery.trim()
+                                ? t('workbench.records.noMatchesDescription')
+                                : t('workbench.records.selectPrompt')}
+                          </div>
+                        ) : (
+                          <>
+                            <div className="cb-detail-heading flex flex-col gap-3 border-b border-solid border-cb-line pb-3.5">
+                              <div className="flex min-w-0 flex-col gap-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h2 className="line-clamp-2 text-[16px] leading-snug font-cb-heading text-cb-ink">
+                                    {activeItem.summary.slice(0, 2).join(' · ') ||
+                                      activeItem.shortId}
+                                  </h2>
+                                  <Badge variant="soft">
+                                    {Object.hasOwn(schema.templates, activeItem.record.templateId)
+                                      ? (schema.templates[activeItem.record.templateId]?.name ??
+                                        activeItem.record.templateId)
+                                      : activeItem.record.templateId}
+                                  </Badge>
+                                </div>
+                                <p
+                                  className="truncate font-cb-mono text-[11.5px] text-cb-label"
+                                  title={activeItem.record.path}
+                                >
+                                  {`${t('workbench.records.recordPathLabel')}: ${activeItem.record.path}`}
+                                </p>
+                              </div>
+                              {renderDetailActions(activeItem.record)}
+                            </div>
+                            {renderDetailFieldsBody()}
+                          </>
+                        )}
+                      </aside>
+                    ) : null}
                   </div>
                 )}
               </div>
             ) : (
-              <div className="grid gap-cb p-cb-pad md:grid-cols-2">
-                <Card className="border-cb-line bg-cb-surface shadow-none">
-                  <CardHeader>
-                    <CardTitle>{t('workbench.directoryCard.title')}</CardTitle>
-                    <CardDescription>
-                      {status === 'unconfigured'
-                        ? t('workbench.directoryCard.descUnconfigured')
-                        : status === 'ready'
-                          ? t('workbench.directoryCard.descReady')
-                          : status === 'loading'
-                            ? t('workbench.directoryCard.descLoading')
-                            : t('workbench.directoryCard.descError')}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {status === 'unconfigured' ? (
-                      <dl className="flex flex-col gap-3 text-sm">
-                        <div className="flex flex-col gap-1 border-b border-solid border-cb-line pb-2.5">
-                          <dt className="font-cb-heading text-cb-ink">
-                            {t('workbench.directoryCard.newDirectory')}
-                          </dt>
-                          <dd className="text-cb-text">
-                            {t('workbench.directoryCard.newDirectoryHint')}
-                          </dd>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          <dt className="font-cb-heading text-cb-ink">
-                            {t('workbench.directoryCard.existingDirectory')}
-                          </dt>
-                          <dd className="text-cb-text">
-                            {t('workbench.directoryCard.existingDirectoryHint')}
-                          </dd>
-                        </div>
-                      </dl>
-                    ) : status === 'ready' ? (
-                      <dl className="flex flex-col gap-3 text-sm">
-                        <div className="flex items-center justify-between gap-3 border-b border-solid border-cb-line pb-2.5">
-                          <dt className="shrink-0 whitespace-nowrap text-cb-label">
-                            {t('workbench.directoryCard.currentDirLabel')}
-                          </dt>
-                          <dd className="truncate text-right font-cb-mono text-[12.5px] text-cb-accent">
-                            {directoryPath}
-                          </dd>
-                        </div>
-                        <div className="flex items-center justify-between gap-3 border-b border-solid border-cb-line pb-2.5">
-                          <dt className="shrink-0 whitespace-nowrap text-cb-label">
-                            {t('workbench.directoryCard.recordCountLabel')}
-                          </dt>
-                          <dd className="text-right text-cb-ink">
-                            {t('records.count', { count: recordCount })}
-                          </dd>
-                        </div>
-                        <div className="flex items-center justify-between gap-3 border-b border-solid border-cb-line pb-2.5">
-                          <dt className="shrink-0 whitespace-nowrap text-cb-label">
-                            {t('workbench.directoryCard.encryptedFieldsLabel')}
-                          </dt>
-                          <dd className="text-right text-cb-ink">
-                            {hasEncryptedData
-                              ? t('workbench.directoryCard.encryptedFieldsPresent')
-                              : t('workbench.directoryCard.encryptedFieldsNone')}
-                          </dd>
-                        </div>
-                        <div className="flex items-center justify-between gap-3">
-                          <dt className="shrink-0 whitespace-nowrap text-cb-label">
-                            {t('workbench.directoryCard.deviceAuthLabel')}
-                          </dt>
-                          <dd className="text-right text-cb-ink">
-                            {deviceAuthorized
-                              ? settings?.requireSystemAuth
-                                ? viewVerified
-                                  ? t('workbench.directoryCard.deviceAuthAuthorizedVerified')
-                                  : t('workbench.directoryCard.deviceAuthAuthorizedNeedsVerify')
-                                : t('workbench.directoryCard.deviceAuthAuthorized')
-                              : t('workbench.directoryCard.deviceAuthUnauthorized')}
-                          </dd>
-                        </div>
-                      </dl>
-                    ) : status === 'loading' ? (
-                      <p className="rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-[13px] text-cb-label">
-                        {t('workbench.directoryCard.checkingDir', { path: directoryPath ?? '' })}
-                      </p>
-                    ) : (
-                      <div className="flex flex-col gap-2.5">
-                        {directoryPath ? (
-                          <div className="flex items-center justify-between gap-3 text-xs text-cb-label">
-                            <span className="shrink-0 whitespace-nowrap">
-                              {t('workbench.directoryCard.targetDirLabel')}
-                            </span>
-                            <span className="truncate font-cb-mono text-cb-text">
-                              {directoryPath}
-                            </span>
-                          </div>
-                        ) : null}
-                        <p
-                          role="alert"
-                          className="rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2.5 text-[13px] text-cb-danger"
-                        >
-                          {directoryError
-                            ? formatDirectoryError(t, directoryError)
-                            : t('workbench.directoryCard.mountFailedFallback')}
-                        </p>
-                        {directoryError?.code === 'unsupported-version' &&
-                        actions?.recheckDirectory ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              void actions.recheckDirectory?.()
-                            }}
-                          >
-                            {t('workbench.records.recheckDirectory')}
-                          </Button>
-                        ) : null}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-
-                <Card className="border-cb-line bg-cb-surface shadow-none">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      {capabilitySupported ? (
-                        <ShieldCheck className="size-4 shrink-0 text-cb-good" aria-hidden="true" />
-                      ) : (
-                        <ShieldAlert className="size-4 shrink-0 text-cb-warn" aria-hidden="true" />
-                      )}
-                      {t('workbench.authCard.title')}
-                    </CardTitle>
-                    <CardDescription>
-                      {capabilitySupported
-                        ? t('workbench.authCard.descSupported')
-                        : t('workbench.authCard.descUnsupported')}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex flex-1 flex-col gap-3 text-sm">
-                    {capabilitySupported ? (
-                      <>
-                        <dl className="flex flex-col gap-2.5 text-sm">
-                          <div className="flex items-center justify-between gap-3 border-b border-solid border-cb-line pb-2">
-                            <dt className="shrink-0 whitespace-nowrap text-cb-label">
-                              {t('workbench.authCard.platformLabel')}
+              <div className="cb-scroll min-h-0 flex-1 overflow-y-auto">
+                <div className="grid grid-cols-2 gap-cb p-cb-pad cb-compact:grid-cols-1">
+                  <Card className="border-cb-line bg-cb-surface shadow-none">
+                    <CardHeader>
+                      <CardTitle>{t('workbench.directoryCard.title')}</CardTitle>
+                      <CardDescription>
+                        {status === 'unconfigured'
+                          ? t('workbench.directoryCard.descUnconfigured')
+                          : status === 'ready'
+                            ? t('workbench.directoryCard.descReady')
+                            : status === 'loading'
+                              ? t('workbench.directoryCard.descLoading')
+                              : t('workbench.directoryCard.descError')}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {status === 'unconfigured' ? (
+                        <dl className="flex flex-col gap-3 text-sm">
+                          <div className="flex flex-col gap-1 border-b border-solid border-cb-line pb-2.5">
+                            <dt className="font-cb-heading text-cb-ink">
+                              {t('workbench.directoryCard.newDirectory')}
                             </dt>
-                            <dd className="text-right font-cb-mono text-cb-ink">
-                              {authState.capability.platform}
+                            <dd className="text-cb-text">
+                              {t('workbench.directoryCard.newDirectoryHint')}
+                            </dd>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <dt className="font-cb-heading text-cb-ink">
+                              {t('workbench.directoryCard.existingDirectory')}
+                            </dt>
+                            <dd className="text-cb-text">
+                              {t('workbench.directoryCard.existingDirectoryHint')}
+                            </dd>
+                          </div>
+                        </dl>
+                      ) : status === 'ready' ? (
+                        <dl className="flex flex-col gap-3 text-sm">
+                          <div className="flex items-center justify-between gap-3 border-b border-solid border-cb-line pb-2.5">
+                            <dt className="shrink-0 whitespace-nowrap text-cb-label">
+                              {t('workbench.directoryCard.currentDirLabel')}
+                            </dt>
+                            <dd className="truncate text-right font-cb-mono text-[12.5px] text-cb-accent">
+                              {directoryPath}
+                            </dd>
+                          </div>
+                          <div className="flex items-center justify-between gap-3 border-b border-solid border-cb-line pb-2.5">
+                            <dt className="shrink-0 whitespace-nowrap text-cb-label">
+                              {t('workbench.directoryCard.recordCountLabel')}
+                            </dt>
+                            <dd className="text-right text-cb-ink">
+                              {t('records.count', { count: recordCount })}
+                            </dd>
+                          </div>
+                          <div className="flex items-center justify-between gap-3 border-b border-solid border-cb-line pb-2.5">
+                            <dt className="shrink-0 whitespace-nowrap text-cb-label">
+                              {t('workbench.directoryCard.encryptedFieldsLabel')}
+                            </dt>
+                            <dd className="text-right text-cb-ink">
+                              {hasEncryptedData
+                                ? t('workbench.directoryCard.encryptedFieldsPresent')
+                                : t('workbench.directoryCard.encryptedFieldsNone')}
                             </dd>
                           </div>
                           <div className="flex items-center justify-between gap-3">
                             <dt className="shrink-0 whitespace-nowrap text-cb-label">
-                              {t('workbench.authCard.biometryLabel')}
+                              {t('workbench.directoryCard.deviceAuthLabel')}
                             </dt>
                             <dd className="text-right text-cb-ink">
-                              {t(BIOMETRY_KEYS[authState.capability.biometryType ?? 'unknown'])}
+                              {deviceAuthorized
+                                ? settings?.requireSystemAuth
+                                  ? viewVerified
+                                    ? t('workbench.directoryCard.deviceAuthAuthorizedVerified')
+                                    : t('workbench.directoryCard.deviceAuthAuthorizedNeedsVerify')
+                                  : t('workbench.directoryCard.deviceAuthAuthorized')
+                                : t('workbench.directoryCard.deviceAuthUnauthorized')}
                             </dd>
                           </div>
                         </dl>
-                        <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-1">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={testingAuth}
-                            onClick={() => {
-                              void handleTestAuth()
-                            }}
+                      ) : status === 'loading' ? (
+                        <p className="rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-[13px] text-cb-label">
+                          {t('workbench.directoryCard.checkingDir', { path: directoryPath ?? '' })}
+                        </p>
+                      ) : (
+                        <div className="flex flex-col gap-2.5">
+                          {directoryPath ? (
+                            <div className="flex items-center justify-between gap-3 text-xs text-cb-label">
+                              <span className="shrink-0 whitespace-nowrap">
+                                {t('workbench.directoryCard.targetDirLabel')}
+                              </span>
+                              <span className="truncate font-cb-mono text-cb-text">
+                                {directoryPath}
+                              </span>
+                            </div>
+                          ) : null}
+                          <p
+                            role="alert"
+                            className="rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2.5 text-[13px] text-cb-danger"
                           >
-                            {testingAuth
-                              ? t('workbench.authCard.testingButton')
-                              : t('workbench.authCard.testButton')}
-                          </Button>
-                          {outcomeBadge ? (
-                            <Badge
-                              variant={
-                                outcomeBadge.tone === 'good'
-                                  ? 'good'
-                                  : outcomeBadge.tone === 'warn'
-                                    ? 'warn'
-                                    : 'destructive'
-                              }
+                            {directoryError
+                              ? formatDirectoryError(t, directoryError)
+                              : t('workbench.directoryCard.mountFailedFallback')}
+                          </p>
+                          {directoryError?.code === 'unsupported-version' &&
+                          actions?.recheckDirectory ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                void actions.recheckDirectory?.()
+                              }}
                             >
-                              {outcomeBadge.label}
-                            </Badge>
+                              {t('workbench.records.recheckDirectory')}
+                            </Button>
                           ) : null}
                         </div>
-                      </>
-                    ) : (
-                      <>
-                        <p className="rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-[13px] text-cb-text">
-                          {t('workbench.authCard.unsupportedNotice')}
-                        </p>
-                        <div className="mt-auto flex items-center justify-between gap-3 text-xs text-cb-label">
-                          <span className="shrink-0 whitespace-nowrap">
-                            {t('workbench.authCard.probeLabel')}
-                          </span>
-                          <span className="text-right font-cb-mono text-cb-text">
-                            {authState.status === 'loading'
-                              ? t('workbench.authCard.probeLoading')
-                              : authState.status === 'error'
-                                ? t('workbench.authCard.probeFailed')
-                                : t('workbench.authCard.probeSummary', {
-                                    platform: authState.capability.platform,
-                                    reason: t(AUTH_REASON_KEYS[authState.capability.reason])
-                                  })}
-                          </span>
-                        </div>
-                      </>
-                    )}
-                  </CardContent>
-                </Card>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  <Card className="border-cb-line bg-cb-surface shadow-none">
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        {capabilitySupported ? (
+                          <ShieldCheck
+                            className="size-4 shrink-0 text-cb-good"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <ShieldAlert
+                            className="size-4 shrink-0 text-cb-warn"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {t('workbench.authCard.title')}
+                      </CardTitle>
+                      <CardDescription>
+                        {capabilitySupported
+                          ? t('workbench.authCard.descSupported')
+                          : t('workbench.authCard.descUnsupported')}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex flex-1 flex-col gap-3 text-sm">
+                      {capabilitySupported ? (
+                        <>
+                          <dl className="flex flex-col gap-2.5 text-sm">
+                            <div className="flex items-center justify-between gap-3 border-b border-solid border-cb-line pb-2">
+                              <dt className="shrink-0 whitespace-nowrap text-cb-label">
+                                {t('workbench.authCard.platformLabel')}
+                              </dt>
+                              <dd className="text-right font-cb-mono text-cb-ink">
+                                {authState.capability.platform}
+                              </dd>
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                              <dt className="shrink-0 whitespace-nowrap text-cb-label">
+                                {t('workbench.authCard.biometryLabel')}
+                              </dt>
+                              <dd className="text-right text-cb-ink">
+                                {t(BIOMETRY_KEYS[authState.capability.biometryType ?? 'unknown'])}
+                              </dd>
+                            </div>
+                          </dl>
+                          <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={testingAuth}
+                              onClick={() => {
+                                void handleTestAuth()
+                              }}
+                            >
+                              {testingAuth
+                                ? t('workbench.authCard.testingButton')
+                                : t('workbench.authCard.testButton')}
+                            </Button>
+                            {outcomeBadge ? (
+                              <Badge
+                                variant={
+                                  outcomeBadge.tone === 'good'
+                                    ? 'good'
+                                    : outcomeBadge.tone === 'warn'
+                                      ? 'warn'
+                                      : 'destructive'
+                                }
+                              >
+                                {outcomeBadge.label}
+                              </Badge>
+                            ) : null}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <p className="rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-[13px] text-cb-text">
+                            {t('workbench.authCard.unsupportedNotice')}
+                          </p>
+                          <div className="mt-auto flex items-center justify-between gap-3 text-xs text-cb-label">
+                            <span className="shrink-0 whitespace-nowrap">
+                              {t('workbench.authCard.probeLabel')}
+                            </span>
+                            <span className="text-right font-cb-mono text-cb-text">
+                              {authState.status === 'loading'
+                                ? t('workbench.authCard.probeLoading')
+                                : authState.status === 'error'
+                                  ? t('workbench.authCard.probeFailed')
+                                  : t('workbench.authCard.probeSummary', {
+                                      platform: authState.capability.platform,
+                                      reason: t(AUTH_REASON_KEYS[authState.capability.reason])
+                                    })}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
               </div>
             )}
           </section>
         </main>
 
+        {/* Narrow-pane Inspector Drawer (< 930px) */}
+        {isCompactLayout && status === 'ready' && schema ? (
+          <Drawer
+            open={narrowDetailOpen && activeItem !== null}
+            onOpenChange={(nextOpen) => {
+              if (!nextOpen) {
+                revealSeqRef.current += 1
+                fieldRequests.current.clear()
+                setRevealedValues({})
+              }
+              setNarrowDetailOpen(nextOpen)
+            }}
+          >
+            <DrawerContent
+              container={portalContainer ?? null}
+              closeLabel={t('actions.close')}
+              maxWidthClassName="max-w-[460px]"
+            >
+              {activeItem ? (
+                <>
+                  <DrawerHeader className="gap-2.5 bg-cb-surface">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <DrawerTitle className="line-clamp-2">
+                        {activeItem.summary.slice(0, 2).join(' · ') || activeItem.shortId}
+                      </DrawerTitle>
+                      <Badge variant="soft">
+                        {Object.hasOwn(schema.templates, activeItem.record.templateId)
+                          ? (schema.templates[activeItem.record.templateId]?.name ??
+                            activeItem.record.templateId)
+                          : activeItem.record.templateId}
+                      </Badge>
+                    </div>
+                    <DrawerDescription className="truncate font-cb-mono text-[11.5px]">
+                      {`${t('workbench.records.recordPathLabel')}: ${activeItem.record.path}`}
+                    </DrawerDescription>
+                    {renderDetailActions(activeItem.record)}
+                  </DrawerHeader>
+                  <DrawerBody className="cb-detail bg-cb-surface">
+                    {renderDetailFieldsBody()}
+                  </DrawerBody>
+                </>
+              ) : null}
+            </DrawerContent>
+          </Drawer>
+        ) : null}
+
         {status === 'ready' && schema && actions ? (
           <>
-            <ConfigManagerDialog
-              open={configDialogOpen}
-              onOpenChange={setConfigDialogOpen}
+            <ConfigManager
+              open={managing}
+              onOpenChange={(next) => {
+                setManaging(next)
+                if (!next) queueMicrotask(() => manageRef.current?.focus({ preventScroll: true }))
+              }}
               requestCloseRef={configCloseRequestRef}
               schema={schema}
               schemaRaw={schemaRaw}
@@ -3034,7 +3255,6 @@ function DirectoryWorkbench({
                 (() => Promise.resolve({ ok: false, reason: 'invalid-icon' }))
               }
               onOpenTemplateBuilder={(req) => {
-                setConfigDialogOpen(false)
                 openTemplateBuilder(req)
               }}
               onViewTemplateRecords={(tplId) => {
@@ -3147,7 +3367,7 @@ function DirectoryWorkbench({
                   if (visible) {
                     setSelectedRecordPath(created.path)
                     setSavedHiddenNotice(null)
-                    setPaneNotice({ tone: 'good', key: 'workbench.records.savedNotice' })
+                    pushGoodToast(t('workbench.records.savedNotice'))
                   } else {
                     setSavedHiddenNotice({
                       recordPath: created.path,
@@ -3169,7 +3389,7 @@ function DirectoryWorkbench({
                 }
                 const res = await actions.updateRecord(recordPath, snapshot, submission)
                 if (res.ok) {
-                  setPaneNotice({ tone: 'good', key: 'workbench.records.savedNotice' })
+                  pushGoodToast(t('workbench.records.savedNotice'))
                 }
                 return res
               }}
@@ -3274,7 +3494,8 @@ function DirectoryWorkbench({
             </AlertDialog>
           </>
         ) : null}
+        <CabinetToastViewport container={portalContainer ?? null} closeLabel={t('actions.close')} />
       </div>
-    </ReducedMotionConfig>
+    </ToastProvider>
   )
 }

@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowUp, Lock, Plus, Trash2 } from 'lucide-react'
+import { Collapsible } from '@animate-ui/react/primitives/base-ui/collapsible'
+import { ChevronDown, ArrowDown, ArrowUp, Lock, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject, SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,16 +14,18 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
+  Drawer,
+  DrawerBody,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle
+} from '@/components/ui/drawer'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 
 import { formatWorkbenchActionError, getCurrentDisplayLanguage } from './i18n'
@@ -63,8 +66,7 @@ const FIELD_KIND_ORDER: readonly FieldKind[] = [
   'totp'
 ]
 
-const SELECT_CLASS =
-  'h-[38px] w-full min-w-0 rounded-cb-control border border-solid border-cb-control-edge bg-cb-surface px-3 text-[13.5px] text-cb-ink shadow-cb-input transition-colors outline-none hover:border-cb-control-edge-hover focus-visible:border-cb-accent disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50'
+const SELECT_CLASS = 'w-full'
 
 const NEW_LIST_SENTINEL = '__new_list__'
 const PRESET_LIST_SENTINEL = '__preset_list__'
@@ -424,6 +426,7 @@ export function TemplateBuilderDialog({
   const baseSchemaRawRef = useRef<string | undefined>(schemaRaw ?? undefined)
   const keepEditingRef = useRef<HTMLButtonElement | null>(null)
   const lastFocusedRef = useRef<HTMLElement | null>(null)
+  const addFieldSectionRef = useRef<HTMLElement | null>(null)
   const [initialSnapshot, setInitialSnapshot] = useState('')
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false)
 
@@ -1085,7 +1088,7 @@ export function TemplateBuilderDialog({
 
   return (
     <>
-      <Dialog
+      <Drawer
         open={open}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
@@ -1095,13 +1098,13 @@ export function TemplateBuilderDialog({
           }
         }}
       >
-        <DialogContent
+        <DrawerContent
           container={portalContainer}
           closeLabel={t('actions.close')}
-          maxWidthClassName="max-w-[760px]"
+          maxWidthClassName="max-w-[720px]"
         >
-          <DialogHeader>
-            <DialogTitle>
+          <DrawerHeader>
+            <DrawerTitle>
               {mode === 'edit'
                 ? t('templateBuilder.editTitle')
                 : mode === 'clone'
@@ -1109,16 +1112,16 @@ export function TemplateBuilderDialog({
                   : mode === 'preset'
                     ? t('templateBuilder.presetTitle')
                     : t('templateBuilder.createTitle')}
-            </DialogTitle>
-            <DialogDescription>{t('templateBuilder.description')}</DialogDescription>
-          </DialogHeader>
+            </DrawerTitle>
+            <DrawerDescription>{t('templateBuilder.description')}</DrawerDescription>
+          </DrawerHeader>
 
           <form
             className="flex min-h-0 flex-1 flex-col"
             noValidate
             onSubmit={(evt) => void handleSubmit(evt)}
           >
-            <DialogBody className="flex flex-col gap-5">
+            <DrawerBody className="flex flex-col gap-5">
               {saveError ? (
                 <p
                   role="alert"
@@ -1159,16 +1162,33 @@ export function TemplateBuilderDialog({
               </div>
 
               <section className="flex flex-col gap-3">
-                <h3 className="text-[13.5px] font-cb-heading text-cb-ink">
-                  {t('templateBuilder.fieldsSectionTitle')}
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-[13.5px] font-cb-heading text-cb-ink">
+                    {t('templateBuilder.fieldsSectionTitle')}
+                  </h3>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="text-cb-label hover:text-cb-ink"
+                    onClick={() => {
+                      addFieldSectionRef.current?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                      })
+                    }}
+                  >
+                    <Plus data-icon="inline-start" aria-hidden="true" />
+                    {t('templateBuilder.jumpToAddField')}
+                  </Button>
+                </div>
 
                 {rows.length === 0 ? (
                   <p className="rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-3 text-[13px] text-cb-label">
                     {t('templateBuilder.fieldsEmpty')}
                   </p>
                 ) : (
-                  <div className="flex flex-col gap-3">
+                  <div className="flex flex-col">
                     {rows.map((row, idx) => {
                       const spec = FIELD_KIND_SPECS[row.kind]
                       const lists = compatibleLists(schema, spec.listKind)
@@ -1177,17 +1197,26 @@ export function TemplateBuilderDialog({
                           ? schema.lists[row.defaultListId]?.name
                           : undefined
                       const effectiveLabel = row.label.trim()
+                      const displayTitle = effectiveLabel || row.sharedName
+                      const kindLabel = t(FIELD_KIND_KEYS[row.kind])
+                      const showKindBadge =
+                        displayTitle.trim().toLowerCase() !== kindLabel.trim().toLowerCase()
                       return (
-                        <div
+                        <Collapsible.Root
                           key={row.rowKey}
-                          className="flex flex-col gap-3 rounded-cb-card border border-solid border-cb-line bg-cb-surface p-3.5"
+                          defaultOpen={idx === 0}
+                          className="border-b border-solid border-cb-line"
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 py-1">
+                            <Collapsible.Trigger className="group flex min-w-0 flex-1 basis-[180px] flex-wrap items-center gap-2 rounded-cb-item px-1 py-2 text-left hover:bg-cb-subtle">
+                              <ChevronDown
+                                className="size-4 shrink-0 -rotate-90 text-cb-label transition-transform duration-200 group-data-panel-open:rotate-0 motion-reduce:transition-none"
+                                aria-hidden="true"
+                              />
                               <span className="text-[13.5px] font-cb-heading text-cb-ink">
-                                {row.sharedName}
+                                {displayTitle}
                               </span>
-                              <Badge variant="neutral">{t(FIELD_KIND_KEYS[row.kind])}</Badge>
+                              {showKindBadge ? <Badge variant="neutral">{kindLabel}</Badge> : null}
                               <Badge variant={row.source === 'existing' ? 'soft' : 'good'}>
                                 {row.source === 'existing'
                                   ? t('templateBuilder.reusedBadge')
@@ -1201,8 +1230,18 @@ export function TemplateBuilderDialog({
                                   {row.property}
                                 </span>
                               ) : null}
-                            </div>
-
+                              {row.required ? (
+                                <span className="text-xs text-cb-label">
+                                  {t('recordEditor.requiredBadge')}
+                                </span>
+                              ) : null}
+                              {row.protection === 'encrypted' || spec.alwaysEncrypted ? (
+                                <Lock
+                                  className="size-3.5 text-cb-accent"
+                                  aria-label={t('templateBuilder.protectionEncrypted')}
+                                />
+                              ) : null}
+                            </Collapsible.Trigger>
                             <div className="flex items-center gap-1">
                               <Button
                                 type="button"
@@ -1224,10 +1263,12 @@ export function TemplateBuilderDialog({
                               >
                                 <ArrowDown aria-hidden="true" />
                               </Button>
+                              <span className="mx-0.5 h-3.5 w-px bg-cb-line" aria-hidden="true" />
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
+                                className="text-cb-label hover:bg-cb-danger-bg hover:text-cb-danger"
                                 aria-label={t('actions.remove')}
                                 onClick={() => removeRow(row.rowKey)}
                               >
@@ -1236,286 +1277,303 @@ export function TemplateBuilderDialog({
                             </div>
                           </div>
 
-                          {row.source === 'existing' ? (
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-cb-label">
-                              <span>{t('templateBuilder.propertyLockedHint')}</span>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {row.presetMatchIds && row.presetMatchIds.length > 0 ? (
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="xs"
-                                    onClick={() => handlePresetMatchToggle(row.rowKey, 'create')}
-                                  >
-                                    {t('templateBuilder.presetMatchCreateNew')}
-                                  </Button>
-                                ) : mode === 'clone' ? (
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="xs"
-                                    onClick={() => handleDetachToNewField(row.rowKey)}
-                                  >
-                                    {t('templateBuilder.replaceWithNewField')}
-                                  </Button>
-                                ) : null}
-                              </div>
-                            </div>
-                          ) : row.presetMatchIds && row.presetMatchIds.length > 0 ? (
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-cb-label">
-                              <span className="font-cb-mono text-cb-accent">{row.property}</span>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="xs"
-                                onClick={() => handlePresetMatchToggle(row.rowKey, 'reuse')}
-                              >
-                                {t('templateBuilder.presetMatchReuse')}
-                              </Button>
-                            </div>
-                          ) : null}
-
-                          <div className="grid gap-2.5 md:grid-cols-2">
-                            <div className="flex flex-col gap-1">
-                              <label
-                                htmlFor={`cb-row-label-${row.rowKey}`}
-                                className="text-[12px] text-cb-label"
-                              >
-                                {t('templateBuilder.aliasLabel')}
-                              </label>
-                              <Input
-                                id={`cb-row-label-${row.rowKey}`}
-                                value={row.label}
-                                placeholder={t('templateBuilder.aliasPlaceholder', {
-                                  name: row.sharedName
-                                })}
-                                onChange={(evt) =>
-                                  updateRow(row.rowKey, { label: evt.currentTarget.value })
-                                }
-                              />
-                              {effectiveLabel.length > 0 && effectiveLabel !== row.sharedName ? (
-                                <span className="text-[11.5px] text-cb-accent">
-                                  {t('templateBuilder.sharesColumnHint', { name: row.sharedName })}
-                                </span>
-                              ) : null}
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                              <label
-                                htmlFor={`cb-row-desc-${row.rowKey}`}
-                                className="text-[12px] text-cb-label"
-                              >
-                                {t('templateBuilder.fieldDescLabel')}
-                              </label>
-                              <Input
-                                id={`cb-row-desc-${row.rowKey}`}
-                                value={row.description}
-                                placeholder={t('templateBuilder.fieldDescPlaceholder')}
-                                onChange={(evt) =>
-                                  updateRow(row.rowKey, { description: evt.currentTarget.value })
-                                }
-                              />
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
-                            <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
-                              <input
-                                type="checkbox"
-                                checked={row.required}
-                                onChange={(evt) =>
-                                  updateRow(row.rowKey, { required: evt.currentTarget.checked })
-                                }
-                              />
-                              {t('templateBuilder.requiredLabel')}
-                            </label>
-
-                            {!spec.alwaysEncrypted ? (
-                              <label className="inline-flex items-center gap-1.5 text-cb-text">
-                                <span className="text-cb-label">
-                                  {t('templateBuilder.protectionLabel')}
-                                </span>
-                                <select
-                                  className="h-[30px] rounded-cb-control border border-solid border-cb-control-edge bg-cb-bg px-2 text-[12.5px] text-cb-ink outline-none focus-visible:border-cb-accent"
-                                  value={row.protection}
-                                  onChange={(evt) =>
-                                    updateRow(row.rowKey, {
-                                      protection:
-                                        evt.currentTarget.value === 'encrypted'
-                                          ? 'encrypted'
-                                          : 'public'
-                                    })
-                                  }
-                                >
-                                  <option value="public">
-                                    {t('templateBuilder.protectionPublic')}
-                                  </option>
-                                  <option value="encrypted">
-                                    {t('templateBuilder.protectionEncrypted')}
-                                  </option>
-                                </select>
-                              </label>
-                            ) : (
-                              <Badge variant="soft">
-                                {t('templateBuilder.protectionAlwaysEncrypted')}
-                              </Badge>
-                            )}
-
-                            {row.kind === 'text' || row.kind === 'password' ? (
-                              <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
-                                <input
-                                  type="checkbox"
-                                  checked={row.multiline}
-                                  onChange={(evt) =>
-                                    updateRow(row.rowKey, { multiline: evt.currentTarget.checked })
-                                  }
-                                />
-                                {t('templateBuilder.multilineLabel')}
-                              </label>
-                            ) : null}
-
-                            {row.kind === 'choice' ? (
-                              <>
-                                <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
-                                  <input
-                                    type="checkbox"
-                                    checked={row.multiple}
-                                    onChange={(evt) =>
-                                      updateRow(row.rowKey, { multiple: evt.currentTarget.checked })
-                                    }
-                                  />
-                                  {t('templateBuilder.multipleLabel')}
-                                </label>
-                                <label className="inline-flex items-center gap-1.5 text-cb-text">
-                                  <span className="text-cb-label">
-                                    {t('templateBuilder.uiLabel')}
+                          <Collapsible.Panel className="overflow-hidden">
+                            <div className="flex flex-col gap-3 bg-cb-surface p-3">
+                              {row.source === 'existing' ? (
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-cb-label">
+                                  <span>{t('templateBuilder.propertyLockedHint')}</span>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {row.presetMatchIds && row.presetMatchIds.length > 0 ? (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="xs"
+                                        onClick={() =>
+                                          handlePresetMatchToggle(row.rowKey, 'create')
+                                        }
+                                      >
+                                        {t('templateBuilder.presetMatchCreateNew')}
+                                      </Button>
+                                    ) : mode === 'clone' ? (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="xs"
+                                        onClick={() => handleDetachToNewField(row.rowKey)}
+                                      >
+                                        {t('templateBuilder.replaceWithNewField')}
+                                      </Button>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              ) : row.presetMatchIds && row.presetMatchIds.length > 0 ? (
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-cb-label">
+                                  <span className="font-cb-mono text-cb-accent">
+                                    {row.property}
                                   </span>
-                                  <select
-                                    className="h-[30px] rounded-cb-control border border-solid border-cb-control-edge bg-cb-bg px-2 text-[12.5px] text-cb-ink outline-none focus-visible:border-cb-accent"
-                                    value={row.ui}
-                                    onChange={(evt) =>
-                                      updateRow(row.rowKey, {
-                                        ui:
-                                          evt.currentTarget.value === 'select' ? 'select' : 'chips'
-                                      })
-                                    }
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
+                                    onClick={() => handlePresetMatchToggle(row.rowKey, 'reuse')}
                                   >
-                                    <option value="chips">{t('templateBuilder.uiChips')}</option>
-                                    <option value="select">{t('templateBuilder.uiSelect')}</option>
-                                  </select>
-                                </label>
-                              </>
-                            ) : null}
+                                    {t('templateBuilder.presetMatchReuse')}
+                                  </Button>
+                                </div>
+                              ) : null}
 
-                            {row.kind === 'choice' || row.kind === 'platform' ? (
-                              <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
-                                <input
-                                  type="checkbox"
-                                  checked={row.allowCustom}
-                                  onChange={(evt) =>
-                                    updateRow(row.rowKey, {
-                                      allowCustom: evt.currentTarget.checked
-                                    })
-                                  }
-                                />
-                                {t('templateBuilder.allowCustomLabel')}
-                              </label>
-                            ) : null}
-
-                            {row.kind === 'date' ? (
-                              <>
-                                <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
-                                  <input
-                                    type="checkbox"
-                                    checked={row.includeTime}
-                                    onChange={(evt) =>
-                                      updateRow(row.rowKey, {
-                                        includeTime: evt.currentTarget.checked,
-                                        ...(evt.currentTarget.checked
-                                          ? {}
-                                          : { includeTimezone: false })
-                                      })
-                                    }
-                                  />
-                                  {t('templateBuilder.includeTimeLabel')}
-                                </label>
-                                <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
-                                  <input
-                                    type="checkbox"
-                                    checked={row.includeTimezone}
-                                    onChange={(evt) =>
-                                      updateRow(row.rowKey, {
-                                        includeTimezone: evt.currentTarget.checked,
-                                        ...(evt.currentTarget.checked ? { includeTime: true } : {})
-                                      })
-                                    }
-                                  />
-                                  {t('templateBuilder.includeTimezoneLabel')}
-                                </label>
-                              </>
-                            ) : null}
-                          </div>
-
-                          {spec.listKind ? (
-                            <div className="flex flex-col gap-2">
-                              <label className="flex flex-col gap-1 text-[12px] text-cb-label">
-                                <span>{t('templateBuilder.listLabel')}</span>
-                                <select
-                                  className={SELECT_CLASS}
-                                  value={row.listChoice}
-                                  onChange={(evt) =>
-                                    updateRow(row.rowKey, { listChoice: evt.currentTarget.value })
-                                  }
-                                >
-                                  <option value="">
-                                    {row.source === 'existing' && defaultListName
-                                      ? t('templateBuilder.listFollowDefault', {
-                                          name: defaultListName
-                                        })
-                                      : t('templateBuilder.listNone')}
-                                  </option>
-                                  {row.presetSource?.list ? (
-                                    <option value={PRESET_LIST_SENTINEL}>
-                                      {row.presetSource.list.name}
-                                    </option>
-                                  ) : null}
-                                  {lists.map(([id, list]) => (
-                                    <option key={id} value={id}>
-                                      {list.name}
-                                    </option>
-                                  ))}
-                                  <option value={NEW_LIST_SENTINEL}>
-                                    {t('templateBuilder.listCreateNew')}
-                                  </option>
-                                </select>
-                              </label>
-
-                              {row.listChoice === NEW_LIST_SENTINEL ? (
-                                <div className="grid gap-2 rounded-cb-control border border-solid border-cb-line bg-cb-bg p-2.5 md:grid-cols-2">
+                              <div className="grid gap-2.5 md:grid-cols-2">
+                                <div className="flex flex-col gap-1">
+                                  <label
+                                    htmlFor={`cb-row-label-${row.rowKey}`}
+                                    className="text-[12px] text-cb-label"
+                                  >
+                                    {t('templateBuilder.aliasLabel')}
+                                  </label>
                                   <Input
-                                    value={row.newListName}
-                                    placeholder={t('templateBuilder.newListNamePlaceholder')}
+                                    id={`cb-row-label-${row.rowKey}`}
+                                    value={row.label}
+                                    placeholder={t('templateBuilder.aliasPlaceholder', {
+                                      name: row.sharedName
+                                    })}
                                     onChange={(evt) =>
-                                      updateRow(row.rowKey, {
-                                        newListName: evt.currentTarget.value
-                                      })
+                                      updateRow(row.rowKey, { label: evt.currentTarget.value })
                                     }
                                   />
-                                  <Textarea
-                                    className="min-h-[60px]"
-                                    value={row.newListItemsText}
-                                    placeholder={t('templateBuilder.newListItemsPlaceholder')}
+                                  {effectiveLabel.length > 0 &&
+                                  effectiveLabel !== row.sharedName ? (
+                                    <span className="text-[11.5px] text-cb-accent">
+                                      {t('templateBuilder.sharesColumnHint', {
+                                        name: row.sharedName
+                                      })}
+                                    </span>
+                                  ) : null}
+                                </div>
+
+                                <div className="flex flex-col gap-1">
+                                  <label
+                                    htmlFor={`cb-row-desc-${row.rowKey}`}
+                                    className="text-[12px] text-cb-label"
+                                  >
+                                    {t('templateBuilder.fieldDescLabel')}
+                                  </label>
+                                  <Input
+                                    id={`cb-row-desc-${row.rowKey}`}
+                                    value={row.description}
+                                    placeholder={t('templateBuilder.fieldDescPlaceholder')}
                                     onChange={(evt) =>
                                       updateRow(row.rowKey, {
-                                        newListItemsText: evt.currentTarget.value
+                                        description: evt.currentTarget.value
                                       })
                                     }
                                   />
                                 </div>
+                              </div>
+
+                              <div className="flex flex-col gap-2.5 text-[12.5px]">
+                                <div className="flex flex-wrap items-center gap-3">
+                                  {!spec.alwaysEncrypted ? (
+                                    <label className="inline-flex items-center gap-1.5 text-cb-text">
+                                      <span className="text-cb-label">
+                                        {t('templateBuilder.protectionLabel')}
+                                      </span>
+                                      <Select
+                                        className="h-[30px] text-[12.5px]"
+                                        value={row.protection}
+                                        onValueChange={(nextValue) =>
+                                          updateRow(row.rowKey, {
+                                            protection:
+                                              nextValue === 'encrypted' ? 'encrypted' : 'public'
+                                          })
+                                        }
+                                        items={[
+                                          {
+                                            value: 'public',
+                                            label: t('templateBuilder.protectionPublic')
+                                          },
+                                          {
+                                            value: 'encrypted',
+                                            label: t('templateBuilder.protectionEncrypted')
+                                          }
+                                        ]}
+                                      />
+                                    </label>
+                                  ) : (
+                                    <Badge variant="soft">
+                                      {t('templateBuilder.protectionAlwaysEncrypted')}
+                                    </Badge>
+                                  )}
+
+                                  {row.kind === 'choice' ? (
+                                    <label className="inline-flex items-center gap-1.5 text-cb-text">
+                                      <span className="text-cb-label">
+                                        {t('templateBuilder.uiLabel')}
+                                      </span>
+                                      <Select
+                                        className="h-[30px] text-[12.5px]"
+                                        value={row.ui}
+                                        onValueChange={(nextValue) =>
+                                          updateRow(row.rowKey, {
+                                            ui: nextValue === 'select' ? 'select' : 'chips'
+                                          })
+                                        }
+                                        items={[
+                                          { value: 'chips', label: t('templateBuilder.uiChips') },
+                                          { value: 'select', label: t('templateBuilder.uiSelect') }
+                                        ]}
+                                      />
+                                    </label>
+                                  ) : null}
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
+                                    <Checkbox
+                                      checked={row.required}
+                                      onCheckedChange={(checked) =>
+                                        updateRow(row.rowKey, { required: checked })
+                                      }
+                                    />
+                                    {t('templateBuilder.requiredLabel')}
+                                  </label>
+
+                                  {row.kind === 'text' || row.kind === 'password' ? (
+                                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
+                                      <Checkbox
+                                        checked={row.multiline}
+                                        onCheckedChange={(checked) =>
+                                          updateRow(row.rowKey, { multiline: checked })
+                                        }
+                                      />
+                                      {t('templateBuilder.multilineLabel')}
+                                    </label>
+                                  ) : null}
+
+                                  {row.kind === 'choice' ? (
+                                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
+                                      <Checkbox
+                                        checked={row.multiple}
+                                        onCheckedChange={(checked) =>
+                                          updateRow(row.rowKey, { multiple: checked })
+                                        }
+                                      />
+                                      {t('templateBuilder.multipleLabel')}
+                                    </label>
+                                  ) : null}
+
+                                  {row.kind === 'choice' || row.kind === 'platform' ? (
+                                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
+                                      <Checkbox
+                                        checked={row.allowCustom}
+                                        onCheckedChange={(checked) =>
+                                          updateRow(row.rowKey, {
+                                            allowCustom: checked
+                                          })
+                                        }
+                                      />
+                                      {t('templateBuilder.allowCustomLabel')}
+                                    </label>
+                                  ) : null}
+
+                                  {row.kind === 'date' ? (
+                                    <>
+                                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
+                                        <Checkbox
+                                          checked={row.includeTime}
+                                          onCheckedChange={(checked) =>
+                                            updateRow(row.rowKey, {
+                                              includeTime: checked,
+                                              ...(checked ? {} : { includeTimezone: false })
+                                            })
+                                          }
+                                        />
+                                        {t('templateBuilder.includeTimeLabel')}
+                                      </label>
+                                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
+                                        <Checkbox
+                                          checked={row.includeTimezone}
+                                          onCheckedChange={(checked) =>
+                                            updateRow(row.rowKey, {
+                                              includeTimezone: checked,
+                                              ...(checked ? { includeTime: true } : {})
+                                            })
+                                          }
+                                        />
+                                        {t('templateBuilder.includeTimezoneLabel')}
+                                      </label>
+                                    </>
+                                  ) : null}
+                                </div>
+                              </div>
+
+                              {spec.listKind ? (
+                                <div className="flex flex-col gap-2">
+                                  <label className="flex flex-col gap-1 text-[12px] text-cb-label">
+                                    <span>{t('templateBuilder.listLabel')}</span>
+                                    <Select
+                                      className={SELECT_CLASS}
+                                      value={row.listChoice}
+                                      onValueChange={(nextValue) =>
+                                        updateRow(row.rowKey, { listChoice: nextValue })
+                                      }
+                                      items={[
+                                        {
+                                          value: '',
+                                          label:
+                                            row.source === 'existing' && defaultListName
+                                              ? t('templateBuilder.listFollowDefault', {
+                                                  name: defaultListName
+                                                })
+                                              : t('templateBuilder.listNone')
+                                        },
+                                        ...(row.presetSource?.list
+                                          ? [
+                                              {
+                                                value: PRESET_LIST_SENTINEL,
+                                                label: row.presetSource.list.name
+                                              }
+                                            ]
+                                          : []),
+                                        ...lists.map(([value, list]) => ({
+                                          value,
+                                          label: list.name
+                                        })),
+                                        {
+                                          value: NEW_LIST_SENTINEL,
+                                          label: t('templateBuilder.listCreateNew')
+                                        }
+                                      ]}
+                                    />
+                                  </label>
+
+                                  {row.listChoice === NEW_LIST_SENTINEL ? (
+                                    <div className="grid gap-2 rounded-cb-control border border-solid border-cb-line bg-cb-bg p-2.5 md:grid-cols-2">
+                                      <Input
+                                        value={row.newListName}
+                                        placeholder={t('templateBuilder.newListNamePlaceholder')}
+                                        onChange={(evt) =>
+                                          updateRow(row.rowKey, {
+                                            newListName: evt.currentTarget.value
+                                          })
+                                        }
+                                      />
+                                      <Textarea
+                                        className="min-h-[60px]"
+                                        value={row.newListItemsText}
+                                        placeholder={t('templateBuilder.newListItemsPlaceholder')}
+                                        onChange={(evt) =>
+                                          updateRow(row.rowKey, {
+                                            newListItemsText: evt.currentTarget.value
+                                          })
+                                        }
+                                      />
+                                    </div>
+                                  ) : null}
+                                </div>
                               ) : null}
                             </div>
-                          ) : null}
-                        </div>
+                          </Collapsible.Panel>
+                        </Collapsible.Root>
                       )
                     })}
                   </div>
@@ -1533,19 +1591,24 @@ export function TemplateBuilderDialog({
                   </p>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
+                    <Select
                       aria-label={t('templateBuilder.reuseFieldTitle')}
                       className={`${SELECT_CLASS} flex-1`}
                       value={reuseFieldId}
-                      onChange={(evt) => setReuseFieldId(evt.currentTarget.value)}
-                    >
-                      <option value="">{t('templateBuilder.reuseFieldPlaceholder')}</option>
-                      {reusableFields.map(([id, field]) => (
-                        <option key={id} value={id}>
-                          {`${field.name} (${t(FIELD_KIND_KEYS[field.kind])}${field.property ? ` · ${field.property}` : ''})`}
-                        </option>
-                      ))}
-                    </select>
+                      onValueChange={(nextValue) => setReuseFieldId(nextValue)}
+                      items={[
+                        { value: '', label: t('templateBuilder.reuseFieldPlaceholder') },
+                        ...reusableFields.map(([value, field]) => ({
+                          value,
+                          label:
+                            field.name +
+                            ' (' +
+                            t(FIELD_KIND_KEYS[field.kind]) +
+                            (field.property ? ' · ' + field.property : '') +
+                            ')'
+                        }))
+                      ]}
+                    />
                     <Button
                       type="button"
                       variant="outline"
@@ -1559,7 +1622,10 @@ export function TemplateBuilderDialog({
               </section>
 
               {/* Add new shared field */}
-              <section className="flex flex-col gap-3 rounded-cb-card border border-solid border-cb-line bg-cb-subtle/60 p-3.5">
+              <section
+                ref={addFieldSectionRef}
+                className="flex flex-col gap-3 rounded-cb-card border border-solid border-cb-line bg-cb-subtle/60 p-3.5"
+              >
                 <h3 className="text-[13px] font-cb-heading text-cb-ink">
                   {t('templateBuilder.addNewFieldTitle')}
                 </h3>
@@ -1606,22 +1672,20 @@ export function TemplateBuilderDialog({
                     <label htmlFor="cb-new-field-kind" className="text-[12px] text-cb-label">
                       {t('templateBuilder.fieldKindLabel')}
                     </label>
-                    <select
+                    <Select
                       id="cb-new-field-kind"
                       className={SELECT_CLASS}
                       value={newKind}
-                      onChange={(evt) => {
-                        const chosen = evt.currentTarget.value
+                      onValueChange={(nextValue) => {
+                        const chosen = nextValue
                         const found = FIELD_KIND_ORDER.find((kind) => kind === chosen)
                         if (found) handleNewKindChange(found)
                       }}
-                    >
-                      {FIELD_KIND_ORDER.map((kind) => (
-                        <option key={kind} value={kind}>
-                          {t(FIELD_KIND_KEYS[kind])}
-                        </option>
-                      ))}
-                    </select>
+                      items={FIELD_KIND_ORDER.map((value) => ({
+                        value,
+                        label: t(FIELD_KIND_KEYS[value])
+                      }))}
+                    />
                   </div>
                   {!newFieldSpec.alwaysEncrypted ? (
                     <div className="flex flex-col gap-1">
@@ -1653,134 +1717,136 @@ export function TemplateBuilderDialog({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
-                    <input
-                      type="checkbox"
-                      checked={newRequired}
-                      onChange={(evt) => setNewRequired(evt.currentTarget.checked)}
-                    />
-                    {t('templateBuilder.requiredLabel')}
-                  </label>
+                <div className="flex flex-col gap-2.5 text-[12.5px]">
+                  {!newFieldSpec.alwaysEncrypted || newKind === 'choice' ? (
+                    <div className="flex flex-wrap items-center gap-3">
+                      {!newFieldSpec.alwaysEncrypted ? (
+                        <label className="inline-flex items-center gap-1.5 text-cb-text">
+                          <span className="text-cb-label">
+                            {t('templateBuilder.protectionLabel')}
+                          </span>
+                          <Select
+                            className="h-[30px] text-[12.5px]"
+                            value={newProtection}
+                            onValueChange={(nextValue) =>
+                              setNewProtection(nextValue === 'encrypted' ? 'encrypted' : 'public')
+                            }
+                            items={[
+                              { value: 'public', label: t('templateBuilder.protectionPublic') },
+                              {
+                                value: 'encrypted',
+                                label: t('templateBuilder.protectionEncrypted')
+                              }
+                            ]}
+                          />
+                        </label>
+                      ) : null}
 
-                  {!newFieldSpec.alwaysEncrypted ? (
-                    <label className="inline-flex items-center gap-1.5 text-cb-text">
-                      <span className="text-cb-label">{t('templateBuilder.protectionLabel')}</span>
-                      <select
-                        className="h-[30px] rounded-cb-control border border-solid border-cb-control-edge bg-cb-bg px-2 text-[12.5px] text-cb-ink outline-none focus-visible:border-cb-accent"
-                        value={newProtection}
-                        onChange={(evt) =>
-                          setNewProtection(
-                            evt.currentTarget.value === 'encrypted' ? 'encrypted' : 'public'
-                          )
-                        }
-                      >
-                        <option value="public">{t('templateBuilder.protectionPublic')}</option>
-                        <option value="encrypted">
-                          {t('templateBuilder.protectionEncrypted')}
-                        </option>
-                      </select>
-                    </label>
+                      {newKind === 'choice' ? (
+                        <label className="inline-flex items-center gap-1.5 text-cb-text">
+                          <span className="text-cb-label">{t('templateBuilder.uiLabel')}</span>
+                          <Select
+                            className="h-[30px] text-[12.5px]"
+                            value={newUi}
+                            onValueChange={(nextValue) =>
+                              setNewUi(nextValue === 'select' ? 'select' : 'chips')
+                            }
+                            items={[
+                              { value: 'chips', label: t('templateBuilder.uiChips') },
+                              { value: 'select', label: t('templateBuilder.uiSelect') }
+                            ]}
+                          />
+                        </label>
+                      ) : null}
+                    </div>
                   ) : null}
 
-                  {newKind === 'text' || newKind === 'password' ? (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
-                      <input
-                        type="checkbox"
-                        checked={newMultiline}
-                        onChange={(evt) => setNewMultiline(evt.currentTarget.checked)}
+                      <Checkbox
+                        checked={newRequired}
+                        onCheckedChange={(checked) => setNewRequired(checked)}
                       />
-                      {t('templateBuilder.multilineLabel')}
+                      {t('templateBuilder.requiredLabel')}
                     </label>
-                  ) : null}
 
-                  {newKind === 'choice' ? (
-                    <>
+                    {newKind === 'text' || newKind === 'password' ? (
                       <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
-                        <input
-                          type="checkbox"
+                        <Checkbox
+                          checked={newMultiline}
+                          onCheckedChange={(checked) => setNewMultiline(checked)}
+                        />
+                        {t('templateBuilder.multilineLabel')}
+                      </label>
+                    ) : null}
+
+                    {newKind === 'choice' ? (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
+                        <Checkbox
                           checked={newMultiple}
-                          onChange={(evt) => setNewMultiple(evt.currentTarget.checked)}
+                          onCheckedChange={(checked) => setNewMultiple(checked)}
                         />
                         {t('templateBuilder.multipleLabel')}
                       </label>
-                      <label className="inline-flex items-center gap-1.5 text-cb-text">
-                        <span className="text-cb-label">{t('templateBuilder.uiLabel')}</span>
-                        <select
-                          className="h-[30px] rounded-cb-control border border-solid border-cb-control-edge bg-cb-bg px-2 text-[12.5px] text-cb-ink outline-none focus-visible:border-cb-accent"
-                          value={newUi}
-                          onChange={(evt) =>
-                            setNewUi(evt.currentTarget.value === 'select' ? 'select' : 'chips')
-                          }
-                        >
-                          <option value="chips">{t('templateBuilder.uiChips')}</option>
-                          <option value="select">{t('templateBuilder.uiSelect')}</option>
-                        </select>
-                      </label>
-                    </>
-                  ) : null}
+                    ) : null}
 
-                  {newKind === 'choice' || newKind === 'platform' ? (
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
-                      <input
-                        type="checkbox"
-                        checked={newAllowCustom}
-                        onChange={(evt) => setNewAllowCustom(evt.currentTarget.checked)}
-                      />
-                      {t('templateBuilder.allowCustomLabel')}
-                    </label>
-                  ) : null}
+                    {newKind === 'choice' || newKind === 'platform' ? (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
+                        <Checkbox
+                          checked={newAllowCustom}
+                          onCheckedChange={(checked) => setNewAllowCustom(checked)}
+                        />
+                        {t('templateBuilder.allowCustomLabel')}
+                      </label>
+                    ) : null}
 
-                  {newKind === 'date' ? (
-                    <>
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
-                        <input
-                          type="checkbox"
-                          checked={newIncludeTime}
-                          onChange={(evt) => {
-                            setNewIncludeTime(evt.currentTarget.checked)
-                            if (!evt.currentTarget.checked) setNewIncludeTimezone(false)
-                          }}
-                        />
-                        {t('templateBuilder.includeTimeLabel')}
-                      </label>
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
-                        <input
-                          type="checkbox"
-                          checked={newIncludeTimezone}
-                          onChange={(evt) => {
-                            setNewIncludeTimezone(evt.currentTarget.checked)
-                            if (evt.currentTarget.checked) setNewIncludeTime(true)
-                          }}
-                        />
-                        {t('templateBuilder.includeTimezoneLabel')}
-                      </label>
-                    </>
-                  ) : null}
+                    {newKind === 'date' ? (
+                      <>
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
+                          <Checkbox
+                            checked={newIncludeTime}
+                            onCheckedChange={(checked) => {
+                              setNewIncludeTime(checked)
+                              if (!checked) setNewIncludeTimezone(false)
+                            }}
+                          />
+                          {t('templateBuilder.includeTimeLabel')}
+                        </label>
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
+                          <Checkbox
+                            checked={newIncludeTimezone}
+                            onCheckedChange={(checked) => {
+                              setNewIncludeTimezone(checked)
+                              if (checked) setNewIncludeTime(true)
+                            }}
+                          />
+                          {t('templateBuilder.includeTimezoneLabel')}
+                        </label>
+                      </>
+                    ) : null}
+                  </div>
                 </div>
 
                 {newFieldSpec.listKind ? (
                   <div className="flex flex-col gap-2">
                     <label className="flex flex-col gap-1 text-[12px] text-cb-label">
                       <span>{t('templateBuilder.listLabel')}</span>
-                      <select
+                      <Select
                         className={SELECT_CLASS}
                         value={newListChoice}
-                        onChange={(evt) => {
-                          setNewListChoice(evt.currentTarget.value)
+                        onValueChange={(nextValue) => {
+                          setNewListChoice(nextValue)
                           setAddFieldError(null)
                         }}
-                      >
-                        <option value="">{t('templateBuilder.listNone')}</option>
-                        {newCompatibleLists.map(([id, list]) => (
-                          <option key={id} value={id}>
-                            {list.name}
-                          </option>
-                        ))}
-                        <option value={NEW_LIST_SENTINEL}>
-                          {t('templateBuilder.listCreateNew')}
-                        </option>
-                      </select>
+                        items={[
+                          { value: '', label: t('templateBuilder.listNone') },
+                          ...newCompatibleLists.map(([value, list]) => ({
+                            value,
+                            label: list.name
+                          })),
+                          { value: NEW_LIST_SENTINEL, label: t('templateBuilder.listCreateNew') }
+                        ]}
+                      />
                     </label>
                     {newListChoice === NEW_LIST_SENTINEL ? (
                       <div className="grid gap-2 md:grid-cols-2">
@@ -1825,29 +1891,30 @@ export function TemplateBuilderDialog({
                   </Button>
                 </div>
               </section>
-            </DialogBody>
+            </DrawerBody>
 
-            <DialogFooter className="items-center justify-between gap-2">
+            <DrawerFooter className="items-center gap-2">
               {mode !== 'edit' && activeCustomViewName ? (
                 <label className="mr-auto inline-flex cursor-pointer items-center gap-2 text-[12.5px] text-cb-text">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={addToCurrentView}
-                    onChange={(evt) => setAddToCurrentView(evt.currentTarget.checked)}
+                    onCheckedChange={(checked) => setAddToCurrentView(checked)}
                   />
                   {t('templateBuilder.addToCurrentViewLabel', { name: activeCustomViewName })}
                 </label>
               ) : null}
-              <Button type="button" variant="outline" disabled={saving} onClick={requestClose}>
-                {t('actions.cancel')}
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? t('actions.saving') : t('actions.save')}
-              </Button>
-            </DialogFooter>
+              <div className="ml-auto flex items-center gap-2">
+                <Button type="button" variant="outline" disabled={saving} onClick={requestClose}>
+                  {t('actions.cancel')}
+                </Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? t('actions.saving') : t('actions.save')}
+                </Button>
+              </div>
+            </DrawerFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </DrawerContent>
+      </Drawer>
 
       <AlertDialog open={discardConfirmOpen} onOpenChange={setDiscardConfirmOpen}>
         <AlertDialogContent container={portalContainer ?? null} initialFocus={keepEditingRef}>

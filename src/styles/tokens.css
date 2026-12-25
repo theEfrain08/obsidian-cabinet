@@ -3,24 +3,24 @@
   accent-color: var(--cb-accent);
 
   /* Surface & neutral hierarchy */
-  --cb-canvas: light-dark(#f7f8fe, #111114);
+  --cb-canvas: light-dark(#f6f7fc, #111114);
   --cb-bg: light-dark(#ffffff, #19191e);
-  --cb-surface: light-dark(#fbfcff, #202026);
-  --cb-subtle: light-dark(#f4f6fc, #26262d);
-  --cb-soft: light-dark(#eeedff, #332e4c);
-  --cb-tag: light-dark(#eef0f7, #303037);
-  --cb-line: light-dark(#e6e9f4, #303038);
-  --cb-outline: light-dark(#dce0ee, #40404b);
+  --cb-surface: light-dark(#f9fafe, #1f1f26);
+  --cb-subtle: light-dark(#f2f4fa, #26262f);
+  --cb-soft: light-dark(#eeecff, #322c4c);
+  --cb-tag: light-dark(#eef0f7, #2f2f39);
+  --cb-line: light-dark(#e6e9f4, #31313c);
+  --cb-outline: light-dark(#d8dded, #434352);
 
   /* Ink levels */
   --cb-ink: light-dark(#151a3a, #f4f5ff);
-  --cb-text: light-dark(#363f57, #d7ddf0);
-  --cb-label: light-dark(#5a637b, #a7b1cc);
-  --cb-faint: light-dark(#626b83, #99a4c3);
+  --cb-text: light-dark(#363f57, #d9dff2);
+  --cb-label: light-dark(#555f78, #aeb7d1);
+  --cb-faint: light-dark(#626b83, #9aa4c2);
 
   /* Signature indigo/violet accent & action */
   --cb-accent: light-dark(#5132cf, #b5a7ff);
-  --cb-action: light-dark(#5328e5, #7054f5);
+  --cb-action: light-dark(#583ad6, #694bdd);
   --cb-button: light-dark(#2e4ee8, #3966ef);
   --cb-on: #ffffff;
   --cb-action-gradient: linear-gradient(115deg, var(--cb-action), var(--cb-button));
@@ -41,12 +41,11 @@
   --cb-star: light-dark(#e55b00, #ff9f2e);
 
   /* Controls, edges, shadows, focus and interactive states */
-  --cb-control-edge: light-dark(#d6dbe9, #3c3c46);
-  --cb-control-edge-hover: light-dark(#b8c0d8, #535361);
+  --cb-control-edge: light-dark(#cfd4e2, #41414f);
+  --cb-control-edge-hover: light-dark(#99a3bd, #59596c);
   --cb-scroll-thumb: light-dark(#78829e, #86869a);
   --cb-focus-ring: 2px solid var(--cb-accent);
   --cb-focus-offset: 2px;
-  --cb-focus-shadow: 0 0 0 3px color-mix(in srgb, var(--cb-accent) 16%, transparent);
   --cb-row-hover: color-mix(in srgb, var(--cb-soft) 48%, var(--cb-bg));
   --cb-card-hover-edge: color-mix(in srgb, var(--cb-accent) 34%, var(--cb-line));
   --cb-backdrop: light-dark(rgb(15 18 36 / 0.42), rgb(5 5 5 / 0.62));
@@ -62,15 +61,15 @@
   --cb-toast-shadow: 0 10px 28px -8px #18204d26, 0 2px 6px -2px #18204d12;
 
   /* Geometry, fluid spacing & typography */
-  --radius: 12px;
-  --cb-radius: 18px;
-  --cb-radius-card: 15px;
-  --cb-radius-inset: 13px;
-  --cb-radius-panel: 12px;
-  --cb-radius-btn: 11px;
-  --cb-radius-control: 10px;
-  --cb-radius-item: 8px;
-  --cb-radius-badge: 6px;
+  --radius: 10px;
+  --cb-radius: 12px;
+  --cb-radius-card: 12px;
+  --cb-radius-inset: 9px;
+  --cb-radius-panel: 10px;
+  --cb-radius-btn: 7px;
+  --cb-radius-control: 7px;
+  --cb-radius-item: 6px;
+  --cb-radius-badge: 5px;
   --cb-radius-compact: 9px;
   --cb-radius-tool: 7px;
   --cb-radius-pill: 999px;
@@ -82,7 +81,8 @@
   --cb-weight-body: 550;
   --cb-weight-heading: 650;
   --cb-font:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Microsoft Yahei', sans-serif;
+    var(--font-interface, -apple-system), -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+    'PingFang SC', 'Microsoft Yahei', sans-serif;
   --cb-mono: var(
     --font-monospace,
     ui-monospace,
@@ -95,7 +95,7 @@
 
   /* Host-aware z-index layers */
   --cb-z-dialog: calc(var(--layer-modal, 50) + 10);
-  --cb-z-popover: calc(var(--layer-menu, 65) + 10);
+  --cb-z-popover: max(calc(var(--cb-z-dialog) + 2), calc(var(--layer-menu, 65) + 10));
   --cb-z-toast: calc(var(--layer-menu, 65) + 30);
 
   /* shadcn semantic tokens (scoped to .cb-root) */

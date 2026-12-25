@@ -13,15 +13,16 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
+  Drawer,
+  DrawerBody,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle
+} from '@/components/ui/drawer'
 import { Input } from '@/components/ui/input'
 
 import { formatWorkbenchActionError } from './i18n'
@@ -263,7 +264,7 @@ export function ViewEditorDialog({
 
   return (
     <>
-      <Dialog
+      <Drawer
         open={open}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
@@ -273,24 +274,24 @@ export function ViewEditorDialog({
           }
         }}
       >
-        <DialogContent
+        <DrawerContent
           container={portalContainer ?? null}
           closeLabel={t('actions.close')}
           maxWidthClassName="max-w-[520px]"
         >
-          <DialogHeader>
-            <DialogTitle>
+          <DrawerHeader>
+            <DrawerTitle>
               {mode === 'edit' ? t('viewEditor.editTitle') : t('viewEditor.createTitle')}
-            </DialogTitle>
-            <DialogDescription>{t('viewEditor.description')}</DialogDescription>
-          </DialogHeader>
+            </DrawerTitle>
+            <DrawerDescription>{t('viewEditor.description')}</DrawerDescription>
+          </DrawerHeader>
 
           <form
             className="flex min-h-0 flex-1 flex-col"
             noValidate
             onSubmit={(evt) => void handleSubmit(evt)}
           >
-            <DialogBody className="flex flex-col gap-4">
+            <DrawerBody className="flex flex-col gap-4">
               {error ? (
                 <p
                   role="alert"
@@ -329,10 +330,9 @@ export function ViewEditorDialog({
                         className="flex cursor-pointer items-center justify-between gap-2 text-[13px] text-cb-ink"
                       >
                         <span className="inline-flex items-center gap-2">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={selectedTemplates.includes(tplId)}
-                            onChange={() => toggleTemplate(tplId)}
+                            onCheckedChange={() => toggleTemplate(tplId)}
                           />
                           <span>{tpl.name}</span>
                         </span>
@@ -348,10 +348,9 @@ export function ViewEditorDialog({
               </div>
 
               <label className="inline-flex cursor-pointer items-center gap-2 text-[12.5px] text-cb-text">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={setAsDefault}
-                  onChange={(evt) => setSetAsDefault(evt.currentTarget.checked)}
+                  onCheckedChange={(checked) => setSetAsDefault(checked)}
                 />
                 {t('viewEditor.defaultViewLabel')}
               </label>
@@ -393,19 +392,19 @@ export function ViewEditorDialog({
                   </Button>
                 </div>
               ) : null}
-            </DialogBody>
+            </DrawerBody>
 
-            <DialogFooter>
+            <DrawerFooter>
               <Button type="button" variant="outline" disabled={saving} onClick={requestClose}>
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" disabled={saving}>
                 {saving ? t('actions.saving') : t('actions.save')}
               </Button>
-            </DialogFooter>
+            </DrawerFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </DrawerContent>
+      </Drawer>
 
       <AlertDialog open={discardConfirmOpen} onOpenChange={setDiscardConfirmOpen}>
         <AlertDialogContent container={portalContainer ?? null} initialFocus={keepEditingRef}>

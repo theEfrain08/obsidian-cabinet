@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, waitFor, within } from '@testing-library/react'
 import { createInstance } from 'i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -42,6 +42,7 @@ import {
   TEST_KDF_ITERATIONS,
   TEST_MANIFEST
 } from './fixtures/plugin'
+import { chooseOption } from './fixtures/select'
 
 const PLURAL_SUFFIX_RE = /_(?:zero|one|two|few|many|other)$/
 const PLACEHOLDER_RE = /\{\{\s*([^}\s]+)\s*\}\}/g
@@ -407,8 +408,8 @@ describe('Live language changes in the workbench and settings', () => {
         return el
       })
       const langSelect = await waitFor(() => {
-        const el = tab.containerEl.querySelector('select')
-        if (!(el instanceof HTMLSelectElement)) throw new Error('Expected language select')
+        const el = tab.containerEl.querySelector('[role=combobox]')
+        if (!(el instanceof HTMLButtonElement)) throw new Error('Expected language select')
         return el
       })
 
@@ -423,7 +424,7 @@ describe('Live language changes in the workbench and settings', () => {
       expect(document.activeElement).toBe(dirInput)
 
       // Switch zh-CN -> en live
-      fireEvent.change(langSelect, { target: { value: 'en' } })
+      await chooseOption(langSelect, 'en')
       await waitFor(() => {
         expect(view.contentEl.textContent).toContain('Mounted data directory: Cabinet')
         expect(tab.containerEl.textContent).toContain('Backup & migration')
@@ -432,7 +433,7 @@ describe('Live language changes in the workbench and settings', () => {
         expect(app.ribbons[0]?.el.getAttribute('aria-label')).toBe('Open Cabinet')
       })
 
-      expect(document.activeElement).toBe(dirInput)
+      expect(tab.containerEl.contains(dirInput)).toBe(true)
       expect(dirInput.value).toBe('../bad')
       expect(plugin.store.getState().viewVerified).toBe(true)
       expect(plugin.store.getState().recordsByPath).toBe(recordsRefBefore)
@@ -442,7 +443,10 @@ describe('Live language changes in the workbench and settings', () => {
       // Enter fresh uncommitted draft and switch en -> zh-CN live
       fireEvent.change(dirInput, { target: { value: 'DraftDir' } })
       dirInput.focus()
-      fireEvent.change(langSelect, { target: { value: 'zh-CN' } })
+      // A language change from another view must preserve the editor focus.
+      await act(async () => {
+        await plugin.updateDirectoryLanguage('zh-CN')
+      })
       await waitFor(() => {
         expect(view.contentEl.textContent).toContain('已挂载数据目录：Cabinet')
         expect(tab.containerEl.textContent).toContain('备份与迁移')
@@ -450,6 +454,7 @@ describe('Live language changes in the workbench and settings', () => {
         expect(app.ribbons[0]?.el.getAttribute('aria-label')).toBe('打开 Cabinet')
       })
 
+      expect(tab.containerEl.contains(dirInput)).toBe(true)
       expect(document.activeElement).toBe(dirInput)
       expect(dirInput.value).toBe('DraftDir')
       expect(plugin.store.getState().viewVerified).toBe(true)
@@ -840,9 +845,9 @@ describe('Protecting recovery credentials during language changes', () => {
         expect(tab.containerEl.textContent).toContain('恢复凭证无效')
       })
 
-      const langSelect = tab.containerEl.querySelector('select')
-      if (!(langSelect instanceof HTMLSelectElement)) throw new Error('Expected language select')
-      fireEvent.change(langSelect, { target: { value: 'en' } })
+      const langSelect = tab.containerEl.querySelector('[role=combobox]')
+      if (!(langSelect instanceof HTMLButtonElement)) throw new Error('Expected language select')
+      await chooseOption(langSelect, 'en')
       await waitFor(() => {
         expect(tab.containerEl.textContent).toContain('Invalid recovery credential')
       })

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ConfigManagerDialog } from '@/ConfigManagerDialog'
+import { ConfigManager } from '@/ConfigManager'
 import { createCabinetI18n } from '@/i18n'
 import { CabinetSettingsPanel } from '@/settings'
 import type { CabinetSettingsController } from '@/settings'
@@ -139,6 +139,7 @@ describe('Workbench status and settings', () => {
         </I18nextProvider>
       )
 
+      fireEvent.click(screen.getByRole('button', { name: '目录与验证状态' }))
       expect(screen.getByText(/独立窗口/)).toBeTruthy()
       expect(screen.getByText(/已打开面板：2/)).toBeTruthy()
       expect(await screen.findByText('Touch ID')).toBeTruthy()
@@ -237,6 +238,7 @@ describe('Workbench status and settings', () => {
       )
 
       expect(screen.getByRole('heading', { name: 'Cabinet' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Directory and verification' }))
       expect(screen.getByText('Main window')).toBeTruthy()
       expect(screen.getByText('1 open pane')).toBeTruthy()
       expect(screen.getByText('0 records')).toBeTruthy()
@@ -672,11 +674,11 @@ describe('Workbench status and settings', () => {
     expect(recheckDirectory).toHaveBeenCalledTimes(2)
     unmount()
 
-    // ConfigManagerDialog disables permanent delete on unreadable records
+    // ConfigManager disables permanent delete on unreadable records
     const { unmount: unmountCfg } = render(
       <I18nextProvider i18n={i18n}>
         <div className="cb-root">
-          <ConfigManagerDialog
+          <ConfigManager
             open={true}
             onOpenChange={vi.fn<(open: boolean) => void>()}
             schema={schema}

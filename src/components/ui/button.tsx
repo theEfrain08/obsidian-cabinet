@@ -1,24 +1,23 @@
-import { Button as ButtonPrimitive } from '@base-ui/react/button'
+import { Button as ButtonPrimitive } from '@animate-ui/react/primitives/buttons/button'
+import type { ButtonProps } from '@animate-ui/react/primitives/buttons/button'
 import { cva } from 'class-variance-authority'
 import type { VariantProps } from 'class-variance-authority'
 
 import { cn } from '@/components/ui/cn'
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-cb-btn border border-solid border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-cb-btn border border-solid border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors outline-none select-none disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default:
-          'border-transparent bg-cb-action bg-cb-action-gradient text-cb-on shadow-cb-action hover:brightness-105',
+        default: 'border-transparent bg-cb-action text-cb-on hover:brightness-110',
         outline:
-          'border-cb-control-edge bg-cb-bg text-cb-text shadow-cb-secondary hover:border-cb-control-edge-hover hover:bg-cb-surface hover:text-cb-ink aria-expanded:bg-cb-surface aria-expanded:text-cb-ink',
+          'border-cb-control-edge bg-cb-bg text-cb-text hover:border-cb-control-edge-hover hover:bg-cb-surface hover:text-cb-ink aria-expanded:bg-cb-surface aria-expanded:text-cb-ink',
         secondary:
           'bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
         ghost:
           'hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
-        destructive:
-          'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20',
+        destructive: 'bg-destructive/10 text-destructive hover:bg-destructive/20',
         link: 'text-primary underline-offset-4 hover:underline'
       },
       size: {
@@ -47,10 +46,10 @@ function Button({
   variant = 'default',
   size = 'default',
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonProps & VariantProps<typeof buttonVariants>) {
   return (
     <ButtonPrimitive
-      data-slot="button"
+      type="button"
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

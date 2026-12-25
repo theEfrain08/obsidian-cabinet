@@ -12,7 +12,12 @@ import {
   ArrowUp,
   ArrowUpDown,
   Columns3,
+  Copy,
+  FileText,
+  Filter,
   Info,
+  MoreHorizontal,
+  Pencil,
   Plus,
   RotateCcw,
   Trash2,
@@ -25,7 +30,16 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/components/ui/cn'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Select } from '@/components/ui/select'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
 import { formatDisplayFieldValue, getCurrentDisplayLanguage } from './i18n'
@@ -54,7 +68,7 @@ import {
 import type { AvailableTableColumn, TableLayoutPatch } from './views'
 
 const VIRTUALIZE_THRESHOLD = 80
-const ROW_HEIGHT_ESTIMATE = 42
+const ROW_HEIGHT_ESTIMATE = 40
 const OVERSCAN_ROWS = 8
 const DEFAULT_VIEWPORT_HEIGHT = 340
 
@@ -63,8 +77,7 @@ const TABLE_FEATURES = tableFeatures({
   columnResizingFeature
 })
 
-const SELECT_CLASS =
-  'h-[28px] max-w-[160px] min-w-0 rounded-cb-control border border-solid border-cb-control-edge bg-cb-bg px-2 text-[12px] text-cb-ink shadow-cb-input transition-colors outline-none hover:border-cb-control-edge-hover focus-visible:border-cb-accent'
+const POPOVER_SELECT_CLASS = 'h-8 w-full text-[12.5px]'
 
 export interface IndexedTableRecord {
   readonly record: ParsedRecord
@@ -120,25 +133,43 @@ function decodeWidthsKey(key: string): Readonly<Record<string, number>> {
 
 function RecordIdCell({
   row,
+  isPrimary,
   isSelected,
   onSelectRecord
 }: {
   readonly row: IndexedTableRecord
+  readonly isPrimary: boolean
   readonly isSelected: boolean
   readonly onSelectRecord: (recordPath: string) => void
 }) {
+  if (!isPrimary) {
+    return (
+      <span
+        className={cn(
+          'block max-w-full truncate font-cb-mono text-[11.5px] text-cb-faint tabular-nums',
+          isSelected && 'text-cb-accent'
+        )}
+      >
+        {row.shortId}
+      </span>
+    )
+  }
   const ariaLabel =
     row.summary.length > 0 ? `${row.shortId} · ${row.summary.join(' · ')}` : row.shortId
   return (
     <button
       type="button"
+      data-slot="record-select-btn"
       aria-label={ariaLabel}
       aria-pressed={isSelected}
       className={cn(
-        'max-w-full truncate font-cb-mono text-[12px] font-cb-body text-cb-accent hover:underline',
-        isSelected && 'font-bold text-cb-ink'
+        'max-w-full truncate font-cb-mono text-[12px] font-normal text-cb-label tabular-nums hover:text-cb-accent hover:underline',
+        isSelected && 'font-cb-heading text-cb-accent'
       )}
-      onClick={() => onSelectRecord(row.record.path)}
+      onClick={(event) => {
+        event.stopPropagation()
+        onSelectRecord(row.record.path)
+      }}
     >
       {row.shortId}
     </button>
@@ -162,7 +193,8 @@ function RecordDataCell({
   emptyLabel,
   conflictLabel,
   pendingLabel,
-  encryptedMask
+  encryptedMask,
+  primaryButton
 }: {
   readonly schema: SchemaConfig
   readonly record: ParsedRecord
@@ -173,82 +205,117 @@ function RecordDataCell({
   readonly conflictLabel: string
   readonly pendingLabel: string
   readonly encryptedMask: string
+  readonly primaryButton?: {
+    readonly row: IndexedTableRecord
+    readonly isSelected: boolean
+    readonly onSelectRecord: (recordPath: string) => void
+  }
 }) {
   const cell = getTableCellValue(schema, record, col.fieldId)
-  if (!cell || cell.status === 'empty') {
-    return <span className="text-cb-faint">{emptyLabel}</span>
-  }
-  if (cell.status === 'conflict') {
-    return (
-      <Badge variant="destructive" className="h-[20px] px-1.5 text-[10.5px]">
-        {conflictLabel}
-      </Badge>
-    )
-  }
-  if (cell.status === 'pending-encryption') {
-    return (
-      <span className="inline-flex items-center gap-1.5">
-        <span className="font-cb-mono text-cb-label">{encryptedMask}</span>
-        <Badge variant="warn" className="h-[20px] px-1.5 text-[10.5px]">
-          {pendingLabel}
+
+  const renderContent = () => {
+    if (!cell || cell.status === 'empty') {
+      return <span className="text-cb-faint">{emptyLabel}</span>
+    }
+    if (cell.status === 'conflict') {
+      return (
+        <Badge variant="destructive" className="h-[20px] px-1.5 text-[10.5px]">
+          {conflictLabel}
         </Badge>
+      )
+    }
+    if (cell.status === 'pending-encryption') {
+      return (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="font-cb-mono text-cb-label">{encryptedMask}</span>
+          <Badge variant="warn" className="h-[20px] px-1.5 text-[10.5px]">
+            {pendingLabel}
+          </Badge>
+        </span>
+      )
+    }
+    if (cell.status === 'encrypted') {
+      return <span className="font-cb-mono text-cb-label">{encryptedMask}</span>
+    }
+    if (cell.value === undefined) {
+      return <span className="text-cb-faint">{emptyLabel}</span>
+    }
+    if (col.kind === 'choice' && isStringList(cell.value)) {
+      return (
+        <div className="flex items-center gap-1 overflow-hidden">
+          {cell.value.map((val) => {
+            const matched = findMatchingOption(schema, col.listId, val)
+            return (
+              <Badge
+                key={val}
+                variant="soft"
+                className={cn(
+                  'h-[20px] px-1.5 text-[10.5px]',
+                  matched?.color ? OPTION_COLOR_BADGE_CLASSES[matched.color] : undefined
+                )}
+              >
+                {matched?.icon ? (
+                  <OptionIconView
+                    icon={matched.icon}
+                    iconAssetsById={iconAssetsById}
+                    fallbackText={val}
+                    className="mr-0.5 size-3.5"
+                  />
+                ) : null}
+                {val}
+              </Badge>
+            )
+          })}
+        </div>
+      )
+    }
+    const displayText = formatDisplayFieldValue(col.kind, cell.value, displayLanguage)
+    if (col.kind === 'platform') {
+      const matched = findMatchingOption(schema, col.listId, displayText)
+      return (
+        <span className="inline-flex max-w-full min-w-0 items-center gap-1.5">
+          <OptionIconView
+            icon={matched?.icon}
+            iconAssetsById={iconAssetsById}
+            fallbackText={displayText}
+            className="size-4"
+          />
+          <span className="truncate">{displayText}</span>
+        </span>
+      )
+    }
+    return (
+      <span className={cn('block truncate', col.kind === 'number' && 'font-cb-mono tabular-nums')}>
+        {displayText}
       </span>
     )
   }
-  if (cell.status === 'encrypted') {
-    return <span className="font-cb-mono text-cb-label">{encryptedMask}</span>
+
+  if (!primaryButton) {
+    return renderContent()
   }
-  if (cell.value === undefined) {
-    return <span className="text-cb-faint">{emptyLabel}</span>
-  }
-  if (col.kind === 'choice' && isStringList(cell.value)) {
-    return (
-      <div className="flex flex-wrap items-center gap-1">
-        {cell.value.map((val) => {
-          const matched = findMatchingOption(schema, col.listId, val)
-          return (
-            <Badge
-              key={val}
-              variant="soft"
-              className={cn(
-                'h-[20px] px-1.5 text-[10.5px]',
-                matched?.color ? OPTION_COLOR_BADGE_CLASSES[matched.color] : undefined
-              )}
-            >
-              {matched?.icon ? (
-                <OptionIconView
-                  icon={matched.icon}
-                  iconAssetsById={iconAssetsById}
-                  fallbackText={val}
-                  className="mr-0.5 size-3.5"
-                />
-              ) : null}
-              {val}
-            </Badge>
-          )
-        })}
-      </div>
-    )
-  }
-  const displayText = formatDisplayFieldValue(col.kind, cell.value, displayLanguage)
-  if (col.kind === 'platform') {
-    const matched = findMatchingOption(schema, col.listId, displayText)
-    return (
-      <span className="inline-flex min-w-0 items-center gap-1.5">
-        <OptionIconView
-          icon={matched?.icon}
-          iconAssetsById={iconAssetsById}
-          fallbackText={displayText}
-          className="size-4"
-        />
-        <span className="truncate">{displayText}</span>
-      </span>
-    )
-  }
+
+  const { row, isSelected, onSelectRecord } = primaryButton
+  const ariaLabel =
+    row.summary.length > 0 ? `${row.shortId} · ${row.summary.join(' · ')}` : row.shortId
+
   return (
-    <span className={cn('block truncate', col.kind === 'number' && 'font-cb-mono')}>
-      {displayText}
-    </span>
+    <button
+      type="button"
+      data-slot="record-select-btn"
+      aria-label={ariaLabel}
+      aria-pressed={isSelected}
+      className={cn(
+        'inline-flex max-w-full min-w-0 items-center gap-1.5 text-left text-[13px] font-cb-body text-cb-ink transition-colors hover:text-cb-accent',
+        isSelected && 'font-cb-heading text-cb-accent'
+      )}
+      onClick={(event) => {
+        event.stopPropagation()
+        onSelectRecord(row.record.path)
+      }}
+    >
+      {renderContent()}
+    </button>
   )
 }
 
@@ -351,6 +418,11 @@ export interface RecordsDataTableProps {
   readonly onRemoveTemplate?: () => void
   readonly onQuickCreate?: () => void
   readonly onSelectRecord: (recordPath: string) => void
+  readonly onCopyPrimaryValue?: (record: ParsedRecord) => void
+  readonly onEditRecord?: (recordPath: string) => void
+  readonly onOpenRecordNote?: (recordPath: string) => void
+  readonly onDeleteRecord?: (recordPath: string) => void
+  readonly canWriteRecord?: (record: ParsedRecord) => boolean
   readonly onColumnFiltersChange: (nextFilters: Readonly<Record<string, string>>) => void
   readonly onCommitLayout: (nextLayout: TableLayoutConfig) => void
   readonly onCommitLayoutPatch?: (patch: TableLayoutPatch) => void
@@ -375,6 +447,11 @@ export function RecordsDataTable({
   onRemoveTemplate,
   onQuickCreate,
   onSelectRecord,
+  onCopyPrimaryValue,
+  onEditRecord,
+  onOpenRecordNote,
+  onDeleteRecord,
+  canWriteRecord,
   onColumnFiltersChange,
   onCommitLayout,
   onCommitLayoutPatch
@@ -385,6 +462,7 @@ export function RecordsDataTable({
   const [selectedFilterField, setSelectedFilterField] = useState('')
   const [sortAnnouncement, setSortAnnouncement] = useState('')
   const [addSortField, setAddSortField] = useState('')
+  const [contextRow, setContextRow] = useState<IndexedTableRecord | null>(null)
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null)
   const scrollTargetRef = useRef<HTMLElement | null>(null)
   const [scrollTop, setScrollTop] = useState(0)
@@ -616,8 +694,8 @@ export function RecordsDataTable({
 
   const persistedSizing = useMemo<ColumnSizingState>(() => {
     const map: ColumnSizingState = {
-      [SYSTEM_COL_ID]: 136,
-      ...(showTemplateColumn ? { [SYSTEM_COL_TEMPLATE]: 116 } : {})
+      [SYSTEM_COL_ID]: 112,
+      ...(showTemplateColumn ? { [SYSTEM_COL_TEMPLATE]: 112 } : {})
     }
     for (const [colId, width] of Object.entries(stableWidths)) {
       map[colId] = width
@@ -647,40 +725,16 @@ export function RecordsDataTable({
     const pendingLabel = t('workbench.records.pendingEncryptionBadge')
     const encryptedMask = t('workbench.records.encryptedMask')
 
-    const defs: Array<ColumnDef<typeof TABLE_FEATURES, IndexedTableRecord>> = [
-      columnHelper.display({
-        id: SYSTEM_COL_ID,
-        header: t('workbench.table.idColumn'),
-        size: 136,
-        minSize: 100,
-        maxSize: 220,
-        enableResizing: false,
-        cell: (ctx) =>
-          RecordIdCell({
-            row: ctx.row.original,
-            isSelected: ctx.row.original.record.path === selectedRecordPath,
-            onSelectRecord
-          })
-      })
-    ]
-
-    if (showTemplateColumn) {
-      defs.push(
-        columnHelper.display({
-          id: SYSTEM_COL_TEMPLATE,
-          header: t('workbench.table.templateColumn'),
-          size: 116,
-          minSize: 80,
-          maxSize: 200,
-          enableResizing: false,
-          cell: (ctx) => RecordTemplateCell({ name: ctx.row.original.templateName })
-        })
-      )
-    }
-
+    const visibleDataCols: AvailableTableColumn[] = []
     for (const colId of model.visibleColumnIds) {
       const col = columnById.get(colId)
-      if (!col) continue
+      if (col) visibleDataCols.push(col)
+    }
+
+    const defs: Array<ColumnDef<typeof TABLE_FEATURES, IndexedTableRecord>> = []
+
+    visibleDataCols.forEach((col, index) => {
+      const isPrimary = index === 0
       defs.push(
         columnHelper.display({
           id: col.fieldId,
@@ -699,11 +753,52 @@ export function RecordsDataTable({
               emptyLabel,
               conflictLabel,
               pendingLabel,
-              encryptedMask
+              encryptedMask,
+              ...(isPrimary
+                ? {
+                    primaryButton: {
+                      row: ctx.row.original,
+                      isSelected: ctx.row.original.record.path === selectedRecordPath,
+                      onSelectRecord
+                    }
+                  }
+                : {})
             })
         })
       )
+    })
+
+    if (showTemplateColumn) {
+      defs.push(
+        columnHelper.display({
+          id: SYSTEM_COL_TEMPLATE,
+          header: t('workbench.table.templateColumn'),
+          size: 112,
+          minSize: 80,
+          maxSize: 200,
+          enableResizing: false,
+          cell: (ctx) => RecordTemplateCell({ name: ctx.row.original.templateName })
+        })
+      )
     }
+
+    defs.push(
+      columnHelper.display({
+        id: SYSTEM_COL_ID,
+        header: t('workbench.table.idColumn'),
+        size: 112,
+        minSize: 96,
+        maxSize: 180,
+        enableResizing: false,
+        cell: (ctx) =>
+          RecordIdCell({
+            row: ctx.row.original,
+            isPrimary: visibleDataCols.length === 0,
+            isSelected: ctx.row.original.record.path === selectedRecordPath,
+            onSelectRecord
+          })
+      })
+    )
 
     return defs
   }, [
@@ -978,121 +1073,152 @@ export function RecordsDataTable({
       ? (columnFilters[activeFilterFieldId] ?? '')
       : ''
 
+  const activeFilterCol = activeFilterFieldId ? columnById.get(activeFilterFieldId) : undefined
+  const hasRowContextMenu = Boolean(
+    onEditRecord || onOpenRecordNote || onDeleteRecord || onCopyPrimaryValue
+  )
+  const contextWritable = contextRow ? (canWriteRecord?.(contextRow.record) ?? true) : false
+
   return (
     <TooltipProvider delay={150}>
       <section
         data-table-key={tableKey}
         className="flex min-w-0 flex-col border-b border-solid border-cb-line last:border-b-0"
       >
-        {/* Table header toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-cb-subtle/40 px-cb-pad py-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[13px] font-cb-heading text-cb-ink">
+        {/* Slim, uniform table section bar */}
+        <div className="flex min-h-[38px] flex-wrap items-center justify-between gap-x-2 gap-y-1.5 bg-cb-surface/70 px-cb-pad py-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h2 className="truncate text-[12.5px] font-cb-heading text-cb-ink tabular-nums">
               {t('workbench.table.tableCount', { name: title, count: visibleRows.length })}
             </h2>
             {onQuickCreate ? (
-              <Button type="button" variant="outline" size="xs" onClick={onQuickCreate}>
+              <Button type="button" variant="ghost" size="xs" onClick={onQuickCreate}>
                 <Plus data-icon="inline-start" aria-hidden="true" />
                 {t('workbench.table.addRecordForTemplate')}
               </Button>
             ) : null}
-            {canRemoveTemplate && onRemoveTemplate ? (
-              <Button type="button" variant="ghost" size="xs" onClick={onRemoveTemplate}>
-                <Trash2 data-icon="inline-start" aria-hidden="true" />
-                {t('actions.removeFromView')}
-              </Button>
-            ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1">
             {filterableColumns.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <select
-                  aria-label={t('workbench.table.filterFieldAria')}
-                  className={SELECT_CLASS}
-                  value={activeFilterFieldId}
-                  onChange={(evt) => setSelectedFilterField(evt.currentTarget.value)}
-                >
-                  {filterableColumns.map((col) => (
-                    <option key={col.fieldId} value={col.fieldId}>
-                      {merged ? col.disambiguatedLabel : col.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label={t('workbench.table.filterValueAria')}
+              <Popover>
+                <PopoverTrigger
                   className={cn(
-                    SELECT_CLASS,
-                    currentFilterValue.length > 0 && 'border-cb-accent/40 bg-cb-soft text-cb-accent'
+                    buttonVariants({ variant: 'ghost', size: 'xs' }),
+                    'text-cb-label hover:text-cb-ink',
+                    activeFilterEntries.length > 0 && 'bg-cb-soft text-cb-accent hover:bg-cb-soft'
                   )}
-                  value={currentFilterValue}
-                  onChange={(evt) => {
-                    if (!activeFilterFieldId) return
-                    const nextVal = evt.currentTarget.value
-                    const next = { ...columnFilters }
-                    if (nextVal.length === 0) {
-                      delete next[activeFilterFieldId]
-                    } else {
-                      next[activeFilterFieldId] = nextVal
-                    }
-                    onColumnFiltersChange(next)
-                  }}
                 >
-                  <option value="">{t('workbench.table.filterAllValues')}</option>
-                  {filterOptions.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-
-            {activeFilterEntries.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-1">
-                {activeFilterEntries.map(([fieldId, val]) => {
-                  const colLabel =
-                    columnById.get(fieldId)?.label ?? schema.fields[fieldId]?.name ?? fieldId
-                  return (
-                    <Button
-                      key={fieldId}
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      className="border-cb-accent/30 bg-cb-soft text-cb-accent"
-                      onClick={() => {
-                        const next = { ...columnFilters }
-                        delete next[fieldId]
-                        onColumnFiltersChange(next)
-                      }}
-                    >
-                      {`${colLabel}: ${val}`}
-                      <X data-icon="inline-end" aria-hidden="true" />
-                    </Button>
-                  )
-                })}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => onColumnFiltersChange({})}
-                >
-                  {t('actions.clearFilters')}
-                </Button>
-              </div>
+                  <Filter className="size-3" aria-hidden="true" />
+                  {t('actions.filter')}
+                  {activeFilterEntries.length > 0 ? (
+                    <Badge variant="soft" className="ml-0.5 h-[16px] px-1 text-[10px] tabular-nums">
+                      {activeFilterEntries.length}
+                    </Badge>
+                  ) : null}
+                </PopoverTrigger>
+                <PopoverContent container={portalContainer ?? null} className="w-[272px]">
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] font-cb-heading text-cb-ink">
+                        {t('workbench.table.filterTitle')}
+                      </span>
+                      {activeFilterEntries.length > 0 ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => onColumnFiltersChange({})}
+                        >
+                          {t('actions.clearFilters')}
+                        </Button>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <div className="flex flex-col gap-1 text-[11.5px] text-cb-label">
+                        <span aria-hidden="true">{t('workbench.table.filterFieldAria')}</span>
+                        <Select
+                          aria-label={t('workbench.table.filterFieldAria')}
+                          className={POPOVER_SELECT_CLASS}
+                          value={activeFilterFieldId}
+                          onValueChange={(nextValue) => setSelectedFilterField(nextValue)}
+                          items={filterableColumns.map((col) => ({
+                            value: col.fieldId,
+                            label: merged ? col.disambiguatedLabel : col.label
+                          }))}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1 text-[11.5px] text-cb-label">
+                        <span aria-hidden="true">{t('workbench.table.filterValueAria')}</span>
+                        <Select
+                          aria-label={t('workbench.table.filterValueAria')}
+                          className={cn(
+                            POPOVER_SELECT_CLASS,
+                            currentFilterValue.length > 0 &&
+                              'border-cb-accent/50 bg-cb-soft/60 text-cb-accent'
+                          )}
+                          value={currentFilterValue}
+                          onValueChange={(nextValue) => {
+                            if (!activeFilterFieldId) return
+                            const next = { ...columnFilters }
+                            if (nextValue.length === 0) {
+                              delete next[activeFilterFieldId]
+                            } else {
+                              next[activeFilterFieldId] = nextValue
+                            }
+                            onColumnFiltersChange(next)
+                          }}
+                          items={[
+                            { value: '', label: t('workbench.table.filterAllValues') },
+                            ...filterOptions.map((value) => {
+                              const matched =
+                                activeFilterCol &&
+                                (activeFilterCol.kind === 'platform' ||
+                                  activeFilterCol.kind === 'choice')
+                                  ? findMatchingOption(schema, activeFilterCol.listId, value)
+                                  : undefined
+                              if (activeFilterCol?.kind === 'platform') {
+                                return {
+                                  value,
+                                  label: value,
+                                  leading: (
+                                    <OptionIconView
+                                      icon={matched?.icon}
+                                      iconAssetsById={iconAssetsById}
+                                      fallbackText={value}
+                                      className="size-4"
+                                    />
+                                  )
+                                }
+                              }
+                              return { value, label: value }
+                            })
+                          ]}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
             ) : null}
 
             <Popover>
-              <PopoverTrigger className={buttonVariants({ variant: 'outline', size: 'xs' })}>
+              <PopoverTrigger
+                className={cn(
+                  buttonVariants({ variant: 'ghost', size: 'xs' }),
+                  'text-cb-label hover:text-cb-ink',
+                  activeSortRules.length > 0 && 'bg-cb-soft text-cb-accent hover:bg-cb-soft'
+                )}
+              >
                 <ArrowUpDown className="size-3" aria-hidden="true" />
                 {t('workbench.table.sortButton')}
                 {activeSortRules.length > 0 ? (
-                  <Badge variant="soft" className="ml-1 h-[16px] px-1 text-[10px]">
+                  <Badge variant="soft" className="ml-0.5 h-[16px] px-1 text-[10px] tabular-nums">
                     {activeSortRules.length}
                   </Badge>
                 ) : null}
               </PopoverTrigger>
-              <PopoverContent container={portalContainer ?? null} className="w-[290px]">
+              <PopoverContent container={portalContainer ?? null} className="w-[296px]">
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[12px] font-cb-heading text-cb-ink">
@@ -1118,7 +1244,7 @@ export function RecordsDataTable({
                           <Badge
                             variant="neutral"
                             aria-label={t('workbench.table.sortPriorityAria', { index: idx + 1 })}
-                            className="h-[20px] px-1.5 font-cb-mono text-[10.5px]"
+                            className="h-[20px] px-1.5 font-cb-mono text-[10.5px] tabular-nums"
                           >
                             {idx + 1}
                           </Badge>
@@ -1170,23 +1296,21 @@ export function RecordsDataTable({
                     </div>
                   )}
                   {unusedSortableColumns.length > 0 ? (
-                    <div className="flex items-center gap-1.5 border-t border-solid border-cb-line pt-2">
-                      <select
+                    <div className="flex items-center gap-1.5 border-t border-solid border-cb-line pt-2.5">
+                      <Select
                         aria-label={t('workbench.table.sortAddPlaceholder')}
-                        className={cn(SELECT_CLASS, 'flex-1')}
+                        className="h-7 min-w-0 flex-1 text-xs"
                         value={
                           unusedSortableColumns.some((c) => c.fieldId === addSortField)
                             ? addSortField
                             : (unusedSortableColumns[0]?.fieldId ?? '')
                         }
-                        onChange={(evt) => setAddSortField(evt.currentTarget.value)}
-                      >
-                        {unusedSortableColumns.map((col) => (
-                          <option key={col.fieldId} value={col.fieldId}>
-                            {col.label}
-                          </option>
-                        ))}
-                      </select>
+                        onValueChange={(nextValue) => setAddSortField(nextValue)}
+                        items={unusedSortableColumns.map((col) => ({
+                          value: col.fieldId,
+                          label: col.label
+                        }))}
+                      />
                       <Button
                         type="button"
                         variant="outline"
@@ -1212,7 +1336,12 @@ export function RecordsDataTable({
             </Popover>
 
             <Popover>
-              <PopoverTrigger className={buttonVariants({ variant: 'outline', size: 'xs' })}>
+              <PopoverTrigger
+                className={cn(
+                  buttonVariants({ variant: 'ghost', size: 'xs' }),
+                  'text-cb-label hover:text-cb-ink'
+                )}
+              >
                 <Columns3 className="size-3" aria-hidden="true" />
                 {t('workbench.table.columnsButton')}
               </PopoverTrigger>
@@ -1281,10 +1410,65 @@ export function RecordsDataTable({
                 </div>
               </PopoverContent>
             </Popover>
+
+            {canRemoveTemplate && onRemoveTemplate ? (
+              <Menu>
+                <MenuTrigger
+                  aria-label={t('workbench.table.tableActionsAria')}
+                  className={cn(
+                    buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
+                    'text-cb-label hover:text-cb-ink'
+                  )}
+                >
+                  <MoreHorizontal className="size-3.5" aria-hidden="true" />
+                </MenuTrigger>
+                <MenuContent container={portalContainer ?? null}>
+                  <MenuItem variant="destructive" onClick={onRemoveTemplate}>
+                    <X aria-hidden="true" />
+                    {t('actions.removeFromView')}
+                  </MenuItem>
+                </MenuContent>
+              </Menu>
+            ) : null}
           </div>
         </div>
 
-        <output className="cb-sr-only">{sortAnnouncement}</output>
+        {/* Active filter chips bar (only shown when filters are active) */}
+        {activeFilterEntries.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-solid border-cb-line/60 bg-cb-bg px-cb-pad py-1.5">
+            {activeFilterEntries.map(([fieldId, val]) => {
+              const colLabel =
+                columnById.get(fieldId)?.label ?? schema.fields[fieldId]?.name ?? fieldId
+              return (
+                <Button
+                  key={fieldId}
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  className="rounded-cb-pill border-cb-accent/30 bg-cb-soft text-cb-accent hover:bg-cb-soft"
+                  onClick={() => {
+                    const next = { ...columnFilters }
+                    delete next[fieldId]
+                    onColumnFiltersChange(next)
+                  }}
+                >
+                  {`${colLabel}: ${val}`}
+                  <X data-icon="inline-end" aria-hidden="true" />
+                </Button>
+              )
+            })}
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => onColumnFiltersChange({})}
+            >
+              {t('actions.clearFilters')}
+            </Button>
+          </div>
+        ) : null}
+
+        <output className="sr-only">{sortAnnouncement}</output>
 
         <section
           ref={(node) => {
@@ -1294,14 +1478,14 @@ export function RecordsDataTable({
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
           aria-labelledby={captionId}
-          className="cb-scroll max-h-[340px] w-full overflow-auto"
+          className="cb-scroll cb-scroll-stable max-h-[360px] w-full overflow-auto"
         >
           <table
             aria-rowcount={visibleRows.length + 1}
             className="w-full table-fixed"
             style={{ minWidth: table.getTotalSize() }}
           >
-            <caption id={captionId} className="cb-sr-only">
+            <caption id={captionId} className="sr-only">
               {title}
             </caption>
             <thead className="sticky top-0 z-1 bg-cb-subtle">
@@ -1342,15 +1526,18 @@ export function RecordsDataTable({
                               : undefined
                         }
                         style={{ width: liveWidth }}
-                        className="relative border-t border-b border-solid border-cb-line text-left text-[12px] font-cb-body text-cb-label select-none"
+                        className="relative border-t border-b border-solid border-cb-line text-left text-[11.5px] font-cb-body text-cb-label select-none"
                       >
-                        <div className="flex min-h-[34px] items-center gap-1 pr-2.5 pl-3">
+                        <div className="flex min-h-[32px] items-center gap-1 pr-2.5 pl-3">
                           {isSortable ? (
                             <button
                               type="button"
                               // oxlint-disable-next-line jsx-a11y/role-supports-aria-props
                               aria-description={t('workbench.table.sortableDescription')}
-                              className="inline-flex min-w-0 flex-1 items-center gap-1 truncate py-1.5 text-left text-[12px] font-cb-body text-cb-label hover:text-cb-ink"
+                              className={cn(
+                                'inline-flex min-w-0 flex-1 items-center gap-1 truncate py-1 text-left text-[11.5px] font-cb-body text-cb-label transition-colors hover:text-cb-ink',
+                                sortDir !== null && 'font-cb-heading text-cb-ink'
+                              )}
                               onClick={(evt) => handleToggleSort(colId, colLabel, evt.shiftKey)}
                             >
                               <span className="truncate">{colLabel}</span>
@@ -1366,7 +1553,7 @@ export function RecordsDataTable({
                                 />
                               ) : (
                                 <ArrowUpDown
-                                  className="size-3 shrink-0 opacity-45"
+                                  className="cb-sort-idle-icon size-3 shrink-0"
                                   aria-hidden="true"
                                 />
                               )}
@@ -1375,14 +1562,14 @@ export function RecordsDataTable({
                                   aria-label={t('workbench.table.sortPriorityAria', {
                                     index: sortIdx + 1
                                   })}
-                                  className="inline-flex h-[15px] min-w-[15px] shrink-0 items-center justify-center rounded-cb-pill bg-cb-soft px-1 font-cb-mono text-[10px] text-cb-accent"
+                                  className="inline-flex h-[15px] min-w-[15px] shrink-0 items-center justify-center rounded-cb-pill bg-cb-soft px-1 font-cb-mono text-[10px] text-cb-accent tabular-nums"
                                 >
                                   {sortIdx + 1}
                                 </span>
                               ) : null}
                             </button>
                           ) : (
-                            <span className="min-w-0 flex-1 truncate py-1.5">{colLabel}</span>
+                            <span className="min-w-0 flex-1 truncate py-1">{colLabel}</span>
                           )}
 
                           {merged && colMeta ? (
@@ -1431,78 +1618,221 @@ export function RecordsDataTable({
                 </tr>
               ))}
             </thead>
-            <tbody>
-              {visibleRows.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                    className="px-3 py-6 text-center text-[12.5px] text-cb-label"
-                  >
-                    {t('workbench.table.emptyTable')}
-                  </td>
-                </tr>
-              ) : (
-                <>
-                  {topSpacerHeight > 0 ? (
-                    <tr aria-hidden="true" style={{ height: topSpacerHeight }}>
-                      <td
-                        colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                        style={{
-                          height: topSpacerHeight,
-                          padding: 0,
-                          border: 0,
-                          fontSize: 0,
-                          lineHeight: 0
-                        }}
-                      >
-                        {'\u00a0'}
-                      </td>
-                    </tr>
-                  ) : null}
-                  {table.getRowModel().rows.map((row, localIdx) => {
-                    const isSelected = row.original.record.path === selectedRecordPath
-                    return (
-                      <tr
-                        key={row.id}
-                        aria-rowindex={startIndex + localIdx + 2}
-                        data-record-path={row.original.record.path}
-                        data-selected={isSelected ? 'true' : undefined}
-                        className={cn(
-                          'transition-colors hover:bg-cb-row-hover',
-                          isSelected && 'bg-cb-soft/60'
-                        )}
-                      >
-                        {row.getAllCells().map((cell) => (
-                          // oxlint-disable-next-line jsx-a11y/control-has-associated-label
+            {hasRowContextMenu ? (
+              <ContextMenu>
+                <ContextMenuTrigger
+                  render={
+                    <tbody>
+                      {visibleRows.length === 0 ? (
+                        <tr onContextMenu={(evt) => evt.stopPropagation()}>
                           <td
-                            key={cell.id}
-                            className="border-b border-solid border-cb-line px-3 py-2 text-[13px] text-cb-ink"
+                            colSpan={Math.max(1, table.getAllLeafColumns().length)}
+                            className="px-3 py-8 text-center text-[12.5px] text-cb-label"
                           >
-                            <table.FlexRender cell={cell} />
+                            {searchQuery.trim() || hasColumnFilters
+                              ? t('workbench.table.emptyTable')
+                              : t('workbench.records.noRecordsTitle')}
                           </td>
-                        ))}
-                      </tr>
-                    )
-                  })}
-                  {bottomSpacerHeight > 0 ? (
-                    <tr aria-hidden="true" style={{ height: bottomSpacerHeight }}>
-                      <td
-                        colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                        style={{
-                          height: bottomSpacerHeight,
-                          padding: 0,
-                          border: 0,
-                          fontSize: 0,
-                          lineHeight: 0
-                        }}
+                        </tr>
+                      ) : (
+                        <>
+                          {topSpacerHeight > 0 ? (
+                            <tr aria-hidden="true" style={{ height: topSpacerHeight }}>
+                              <td
+                                colSpan={Math.max(1, table.getAllLeafColumns().length)}
+                                style={{
+                                  height: topSpacerHeight,
+                                  padding: 0,
+                                  border: 0,
+                                  fontSize: 0,
+                                  lineHeight: 0
+                                }}
+                              >
+                                {'\u00a0'}
+                              </td>
+                            </tr>
+                          ) : null}
+                          {table.getRowModel().rows.map((row, localIdx) => {
+                            const isSelected = row.original.record.path === selectedRecordPath
+                            return (
+                              <tr
+                                key={row.id}
+                                aria-rowindex={startIndex + localIdx + 2}
+                                onContextMenu={() => {
+                                  setContextRow(row.original)
+                                  onSelectRecord(row.original.record.path)
+                                }}
+                                onClick={(event) => {
+                                  if (
+                                    event.currentTarget.ownerDocument.getSelection()
+                                      ?.isCollapsed === false
+                                  )
+                                    return
+                                  onSelectRecord(row.original.record.path)
+                                }}
+                                data-record-path={row.original.record.path}
+                                data-selected={isSelected ? 'true' : undefined}
+                                className={cn(
+                                  'cursor-pointer transition-colors hover:bg-cb-row-hover',
+                                  isSelected && 'bg-cb-soft/70'
+                                )}
+                              >
+                                {row.getAllCells().map((cell) => (
+                                  // oxlint-disable-next-line jsx-a11y/control-has-associated-label
+                                  <td
+                                    key={cell.id}
+                                    className="h-[40px] overflow-hidden border-b border-solid border-cb-line/80 px-3 py-1.5 text-[13px] text-cb-ink"
+                                  >
+                                    <table.FlexRender cell={cell} />
+                                  </td>
+                                ))}
+                              </tr>
+                            )
+                          })}
+                          {bottomSpacerHeight > 0 ? (
+                            <tr aria-hidden="true" style={{ height: bottomSpacerHeight }}>
+                              <td
+                                colSpan={Math.max(1, table.getAllLeafColumns().length)}
+                                style={{
+                                  height: bottomSpacerHeight,
+                                  padding: 0,
+                                  border: 0,
+                                  fontSize: 0,
+                                  lineHeight: 0
+                                }}
+                              >
+                                {'\u00a0'}
+                              </td>
+                            </tr>
+                          ) : null}
+                        </>
+                      )}
+                    </tbody>
+                  }
+                />
+                {contextRow ? (
+                  <ContextMenuContent container={portalContainer ?? null}>
+                    {onCopyPrimaryValue && contextRow.summary.length > 0 ? (
+                      <ContextMenuItem onClick={() => onCopyPrimaryValue(contextRow.record)}>
+                        <Copy aria-hidden="true" />
+                        {t('workbench.records.contextMenuCopyPrimary')}
+                      </ContextMenuItem>
+                    ) : null}
+                    {onEditRecord ? (
+                      <ContextMenuItem
+                        disabled={!contextWritable}
+                        onClick={() => onEditRecord(contextRow.record.path)}
                       >
-                        {'\u00a0'}
-                      </td>
-                    </tr>
-                  ) : null}
-                </>
-              )}
-            </tbody>
+                        <Pencil aria-hidden="true" />
+                        {t('actions.edit')}
+                      </ContextMenuItem>
+                    ) : null}
+                    {onOpenRecordNote ? (
+                      <ContextMenuItem onClick={() => onOpenRecordNote(contextRow.record.path)}>
+                        <FileText aria-hidden="true" />
+                        {t('actions.openNote')}
+                      </ContextMenuItem>
+                    ) : null}
+                    {onDeleteRecord ? (
+                      <>
+                        <ContextMenuSeparator />
+                        <ContextMenuItem
+                          variant="destructive"
+                          disabled={!contextWritable}
+                          onClick={() => onDeleteRecord(contextRow.record.path)}
+                        >
+                          <Trash2 aria-hidden="true" />
+                          {t('actions.delete')}
+                        </ContextMenuItem>
+                      </>
+                    ) : null}
+                  </ContextMenuContent>
+                ) : null}
+              </ContextMenu>
+            ) : (
+              <tbody>
+                {visibleRows.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={Math.max(1, table.getAllLeafColumns().length)}
+                      className="px-3 py-8 text-center text-[12.5px] text-cb-label"
+                    >
+                      {searchQuery.trim() || hasColumnFilters
+                        ? t('workbench.table.emptyTable')
+                        : t('workbench.records.noRecordsTitle')}
+                    </td>
+                  </tr>
+                ) : (
+                  <>
+                    {topSpacerHeight > 0 ? (
+                      <tr aria-hidden="true" style={{ height: topSpacerHeight }}>
+                        <td
+                          colSpan={Math.max(1, table.getAllLeafColumns().length)}
+                          style={{
+                            height: topSpacerHeight,
+                            padding: 0,
+                            border: 0,
+                            fontSize: 0,
+                            lineHeight: 0
+                          }}
+                        >
+                          {'\u00a0'}
+                        </td>
+                      </tr>
+                    ) : null}
+                    {table.getRowModel().rows.map((row, localIdx) => {
+                      const isSelected = row.original.record.path === selectedRecordPath
+                      return (
+                        <tr
+                          key={row.id}
+                          aria-rowindex={startIndex + localIdx + 2}
+                          onClick={(event) => {
+                            if (
+                              event.currentTarget.ownerDocument.getSelection()?.isCollapsed ===
+                              false
+                            )
+                              return
+                            onSelectRecord(row.original.record.path)
+                          }}
+                          data-record-path={row.original.record.path}
+                          data-selected={isSelected ? 'true' : undefined}
+                          className={cn(
+                            'cursor-pointer transition-colors hover:bg-cb-row-hover',
+                            isSelected && 'bg-cb-soft/70'
+                          )}
+                        >
+                          {row.getAllCells().map((cell) => (
+                            // oxlint-disable-next-line jsx-a11y/control-has-associated-label
+                            <td
+                              key={cell.id}
+                              className="h-[40px] overflow-hidden border-b border-solid border-cb-line/80 px-3 py-1.5 text-[13px] text-cb-ink"
+                            >
+                              <table.FlexRender cell={cell} />
+                            </td>
+                          ))}
+                        </tr>
+                      )
+                    })}
+                    {bottomSpacerHeight > 0 ? (
+                      <tr aria-hidden="true" style={{ height: bottomSpacerHeight }}>
+                        <td
+                          colSpan={Math.max(1, table.getAllLeafColumns().length)}
+                          style={{
+                            height: bottomSpacerHeight,
+                            padding: 0,
+                            border: 0,
+                            fontSize: 0,
+                            lineHeight: 0
+                          }}
+                        >
+                          {'\u00a0'}
+                        </td>
+                      </tr>
+                    ) : null}
+                  </>
+                )}
+              </tbody>
+            )}
           </table>
         </section>
       </section>

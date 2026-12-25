@@ -19,6 +19,7 @@ import {
   TEST_KDF_ITERATIONS,
   TEST_MANIFEST
 } from '../fixtures/plugin'
+import { chooseOption } from '../fixtures/select'
 import { cleanupWorkbench, openWorkbench } from './fixtures'
 
 afterEach(cleanupWorkbench)
@@ -40,7 +41,7 @@ async function addBuilderField(
   fireEvent.change(nameInput, { target: { value: opts.name } })
 
   const kindSelect = within(dialog).getByLabelText('字段类型')
-  fireEvent.change(kindSelect, { target: { value: opts.kind } })
+  await chooseOption(kindSelect, opts.kind)
 
   if (opts.property !== undefined) {
     const propInput = within(dialog).getByLabelText('YAML 属性名')
@@ -51,17 +52,25 @@ async function addBuilderField(
   if (!addSection) throw new Error('Expected add field section')
 
   if (opts.required) {
-    fireEvent.click(within(addSection).getByLabelText('新建时必填'))
+    fireEvent.click(
+      within(addSection).getByLabelText('新建时必填', { selector: 'input[type="checkbox"]' })
+    )
   }
   if (opts.multiline) {
-    fireEvent.click(within(addSection).getByLabelText('多行输入'))
+    fireEvent.click(
+      within(addSection).getByLabelText('多行输入', { selector: 'input[type="checkbox"]' })
+    )
   }
   if (opts.multiple) {
-    fireEvent.click(within(addSection).getByLabelText('允许多选'))
+    fireEvent.click(
+      within(addSection).getByLabelText('允许多选', { selector: 'input[type="checkbox"]' })
+    )
   }
   if (opts.listName && opts.listItems) {
-    const listSelect = within(addSection).getByLabelText('选项列表')
-    fireEvent.change(listSelect, { target: { value: '__new_list__' } })
+    const listSelect = within(addSection).getByLabelText('选项列表', {
+      selector: '[role=combobox]'
+    })
+    await chooseOption(listSelect, '__new_list__')
     fireEvent.change(within(addSection).getByLabelText('新列表名称'), {
       target: { value: opts.listName }
     })
@@ -192,9 +201,7 @@ describe('Creating and editing records', () => {
       // Open New Record dialog
       fireEvent.click(within(document.body).getAllByRole('button', { name: '新建记录' })[0]!)
       const recDialog = await within(document.body).findByRole('dialog')
-      fireEvent.change(within(recDialog).getByLabelText('平台'), {
-        target: { value: '阿里云' }
-      })
+      await chooseOption(within(recDialog).getByLabelText('平台'), '阿里云')
       fireEvent.change(within(recDialog).getByLabelText('AccessKeyId'), {
         target: { value: 'DEMO-001' }
       })
@@ -366,14 +373,15 @@ describe('Creating and editing records', () => {
       })
       await openWorkbench(app)
 
-      fireEvent.click(within(document.body).getByRole('button', { name: '新建模板' }))
+      fireEvent.keyDown(within(document.body).getByRole('button', { name: '模板操作' }), {
+        key: 'ArrowDown'
+      })
+      fireEvent.click(await within(document.body).findByRole('menuitem', { name: '新建模板' }))
       const dialog = await within(document.body).findByRole('dialog')
       fireEvent.change(within(dialog).getByLabelText('模板名称'), {
         target: { value: '软件许可证' }
       })
-      fireEvent.change(within(dialog).getByLabelText('复用已有公共字段'), {
-        target: { value: 'p7' }
-      })
+      await chooseOption(within(dialog).getByLabelText('复用已有公共字段'), 'p7')
       fireEvent.click(within(dialog).getByRole('button', { name: '复用' }))
 
       expect(within(dialog).getByText('首次保存后，字段类型与属性名永久只读。')).toBeTruthy()
@@ -809,27 +817,29 @@ describe('Encrypted field drafts and policy changes', () => {
       const dialog = await within(document.body).findByRole('dialog')
       fireEvent.change(within(dialog).getByLabelText(/Title/), { target: { value: 'TypedEnc' } })
 
-      // Encrypted boolean MUST render a <select> allowing boolean false
-      const flagSelect = within(dialog).getByLabelText<HTMLSelectElement>(/Required Flag/, {
-        selector: 'select'
+      // Encrypted boolean MUST offer a picker allowing boolean false
+      const flagSelect = within(dialog).getByLabelText<HTMLButtonElement>(/Required Flag/, {
+        selector: '[role=combobox]'
       })
-      fireEvent.change(flagSelect, { target: { value: 'false' } })
+      await chooseOption(flagSelect, 'false')
 
       // Encrypted choice MUST render typed chip toggles preserving click order
       fireEvent.click(within(dialog).getByRole('button', { name: 'Stage' }))
       fireEvent.click(within(dialog).getByRole('button', { name: 'Prod' }))
 
-      // Add encrypted local boolean field -> must render a <select>
+      // Add encrypted local boolean field -> must offer a picker
       fireEvent.click(within(dialog).getByRole('button', { name: 'Add extra field' }))
       fireEvent.change(within(dialog).getByLabelText('Field name'), {
         target: { value: 'LocalFlag' }
       })
-      fireEvent.change(within(dialog).getByLabelText('Type'), { target: { value: 'boolean' } })
-      fireEvent.click(within(dialog).getByLabelText('Encrypt this field'))
-      const localFlagSelect = within(dialog).getByLabelText<HTMLSelectElement>('Value', {
-        selector: 'select'
+      await chooseOption(within(dialog).getByLabelText('Type'), 'boolean')
+      fireEvent.click(
+        within(dialog).getByLabelText('Encrypt this field', { selector: 'input[type="checkbox"]' })
+      )
+      const localFlagSelect = within(dialog).getByLabelText<HTMLButtonElement>('Value', {
+        selector: '[role=combobox]'
       })
-      fireEvent.change(localFlagSelect, { target: { value: 'false' } })
+      await chooseOption(localFlagSelect, 'false')
 
       fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
@@ -866,10 +876,10 @@ describe('Encrypted field drafts and policy changes', () => {
       // Editing Title only preserves both existing encrypted values untouched
       fireEvent.click(within(document.body).getByRole('button', { name: 'Edit' }))
       const editDialog = await within(document.body).findByRole('dialog')
-      const editFlagSelect = within(editDialog).getByLabelText<HTMLSelectElement>(/Required Flag/, {
-        selector: 'select'
+      const editFlagSelect = within(editDialog).getByLabelText<HTMLButtonElement>(/Required Flag/, {
+        selector: '[role=combobox]'
       })
-      expect(editFlagSelect.value).toBe('')
+      expect(editFlagSelect.textContent).toContain('Keep existing (unchanged)')
       fireEvent.change(within(editDialog).getByLabelText(/Title/), {
         target: { value: 'TypedEncUpdated' }
       })
@@ -1253,7 +1263,9 @@ describe('Sensitive choice and local field drafts', () => {
       expect((await within(document.body).findAllByText('Alpha')).length).toBeGreaterThan(0)
       fireEvent.click(within(document.body).getByRole('button', { name: 'Edit' }))
       const dialog = await within(document.body).findByRole('dialog')
-      fireEvent.click(within(dialog).getByLabelText('Encrypt this field'))
+      fireEvent.click(
+        within(dialog).getByLabelText('Encrypt this field', { selector: 'input[type="checkbox"]' })
+      )
       fireEvent.change(within(dialog).getByLabelText(/Title/), { target: { value: 'Updated' } })
       act(() => {
         plugin.handleWindowBlur()
@@ -1400,7 +1412,9 @@ describe('Sensitive choice and local field drafts', () => {
       // 1. Toggle ONLY encrypt checkbox -> Cancel MUST prompt discard confirm
       fireEvent.click(within(document.body).getByRole('button', { name: 'Edit' }))
       let dialog = await within(document.body).findByRole('dialog')
-      fireEvent.click(within(dialog).getByLabelText('Encrypt this field'))
+      fireEvent.click(
+        within(dialog).getByLabelText('Encrypt this field', { selector: 'input[type="checkbox"]' })
+      )
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
       const alertDialog = await within(document.body).findByRole('alertdialog')
       fireEvent.click(within(alertDialog).getByRole('button', { name: 'Discard changes' }))
@@ -1414,7 +1428,9 @@ describe('Sensitive choice and local field drafts', () => {
       fireEvent.change(nameInputs[nameInputs.length - 1]!, {
         target: { value: 'NewToken' }
       })
-      const checkboxes = within(dialog).getAllByLabelText('Encrypt this field')
+      const checkboxes = within(dialog).getAllByLabelText('Encrypt this field', {
+        selector: 'input[type="checkbox"]'
+      })
       fireEvent.click(checkboxes[checkboxes.length - 1]!)
       const secretInputs = within(dialog).getAllByLabelText<HTMLInputElement>('Value')
       fireEvent.change(secretInputs[secretInputs.length - 1]!, { target: { value: 'TEMP-99' } })
@@ -1575,8 +1591,8 @@ describe('Pending record operations and editor lifetime', () => {
       await entered.promise
 
       // While Save A is in flight, switch template to t_next and type SecondDraft
-      const select = within(dialog).getByLabelText<HTMLSelectElement>(/Template/i)
-      fireEvent.change(select, { target: { value: 't_next' } })
+      const select = within(dialog).getByLabelText<HTMLButtonElement>(/Template/i)
+      await chooseOption(select, 't_next')
       fireEvent.change(within(dialog).getByLabelText(/Title/), {
         target: { value: 'SecondDraft' }
       })
@@ -1591,9 +1607,10 @@ describe('Pending record operations and editor lifetime', () => {
 
       const openDialog = within(document.body).queryByRole('dialog')
       expect(openDialog).toBeTruthy()
-      expect(within(openDialog!).getByLabelText<HTMLSelectElement>(/Template/i).value).toBe(
-        't_next'
-      )
+      expect(
+        within(openDialog!).getByLabelText<HTMLButtonElement>(/Template/i).firstElementChild
+          ?.textContent
+      ).toBe('Next')
       expect(within(openDialog!).getByLabelText<HTMLInputElement>(/Title/).value).toBe(
         'SecondDraft'
       )
@@ -1656,9 +1673,7 @@ describe('Pending record operations and editor lifetime', () => {
       await enteredFail.promise
 
       // Switch to t_next and type SecondDraft while failing Save A is in flight
-      fireEvent.change(within(dialog).getByLabelText<HTMLSelectElement>(/Template/i), {
-        target: { value: 't_next' }
-      })
+      await chooseOption(within(dialog).getByLabelText<HTMLButtonElement>(/Template/i), 't_next')
       fireEvent.change(within(dialog).getByLabelText(/Title/), {
         target: { value: 'CleanB' }
       })
@@ -1722,7 +1737,7 @@ describe('Pending record operations and editor lifetime', () => {
       act(() => plugin.lockViewingSession())
       await waitFor(() => expect(candidate().value.length).toBe(0))
       expect(dialog.getByLabelText<HTMLInputElement>(/Title/).value).toBe('ABC')
-      fireEvent.change(dialog.getByLabelText(/Template/i), { target: { value: 't_next' } })
+      await chooseOption(dialog.getByLabelText(/Template/i), 't_next')
       fireEvent.change(dialog.getByLabelText(/Title/), { target: { value: 'Switched' } })
       fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(within(document.body).queryByRole('dialog') === null).toBe(true))

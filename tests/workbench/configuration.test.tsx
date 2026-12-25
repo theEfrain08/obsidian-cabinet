@@ -39,6 +39,56 @@ const VALID_PNG = Uint8Array.from([
 ])
 
 describe('Presets, templates and portable icons', () => {
+  it('guards dirty field edits across navigation and returns to the same record search', async () => {
+    setStubLanguage('en')
+    const app = createInMemoryApp()
+    const io = createObsidianVaultIO(asObsidianVault(app.vault))
+    const init = await initializeDataDirectory(io, 'Cabinet', app.secretStorage, {
+      language: 'auto',
+      includeStarterPresets: true,
+      displayLanguage: 'en',
+      kdfIterations: TEST_KDF_ITERATIONS
+    })
+    app.initialData = {
+      activeDirectory: 'Cabinet',
+      knownVaultKeys: { Cabinet: init.inspection.vaultKey.keyId }
+    }
+
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      await openWorkbench(app)
+
+      const page = within(document.body)
+      const schema = plugin.store.getState().schema
+      fireEvent.change(page.getByLabelText('Search records'), { target: { value: 'river' } })
+      fireEvent.click(page.getByRole('button', { name: 'Manage config' }))
+      const manager = within(await page.findByRole('main', { name: 'Configuration manager' }))
+      expect(page.queryByRole('dialog')).toBeNull()
+      expect(document.querySelector('select')).toBeNull()
+      fireEvent.click(manager.getByRole('tab', { name: 'Field library' }))
+      fireEvent.change(manager.getByLabelText('Search by name or property'), {
+        target: { value: 'platform' }
+      })
+      fireEvent.click(await manager.findByRole('button', { name: 'Edit' }))
+      const draft = manager.getByLabelText<HTMLInputElement>('Shared name')
+      fireEvent.change(draft, { target: { value: 'Unsaved' } })
+      fireEvent.click(manager.getByRole('button', { name: 'Back to records' }))
+      fireEvent.click(await page.findByRole('button', { name: 'Keep editing' }))
+      await waitFor(() => expect(page.queryByRole('alertdialog')).toBeNull())
+      expect(manager.getByLabelText<HTMLInputElement>('Shared name').value).toBe('Unsaved')
+      fireEvent.click(manager.getByRole('tab', { name: 'Option lists' }))
+      fireEvent.click(await page.findByRole('button', { name: 'Discard changes' }))
+      await manager.findByLabelText('List name')
+      fireEvent.click(manager.getByRole('button', { name: 'Back to records' }))
+      expect(page.getByLabelText<HTMLInputElement>('Search records').value).toBe('river')
+      expect(plugin.store.getState().schema).toBe(schema)
+    } finally {
+      plugin.onunload()
+    }
+  })
+
   it('applies starter presets in zh-CN, keeps user text unchanged on language switch to en, and creates preset reusing existing platform in en', async () => {
     setStubLanguage('zh-CN')
     const app = createInMemoryApp()
@@ -71,11 +121,11 @@ describe('Presets, templates and portable icons', () => {
 
       // Open Config Manager -> Create from preset (Access Key in English)
       fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
-      const cfgDialog = await within(document.body).findByRole('dialog')
-      fireEvent.change(within(cfgDialog).getByLabelText('Select a preset…'), {
-        target: { value: 'access-key' }
+      const cfgDialog = await within(document.body).findByRole('main', {
+        name: 'Configuration manager'
       })
       fireEvent.click(within(cfgDialog).getByRole('button', { name: 'New from preset' }))
+      fireEvent.click(await within(document.body).findByRole('menuitem', { name: /Access Key/ }))
 
       const tplDialog = await within(document.body).findByRole('dialog')
       const nameInput = within(tplDialog).getByLabelText<HTMLInputElement>('Template name')
@@ -96,9 +146,11 @@ describe('Presets, templates and portable icons', () => {
         )
       ).toHaveLength(1)
 
-      // Clone template and detach first reused field into an independent field
-      fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
-      const cfgCloneDialog = await within(document.body).findByRole('dialog')
+      // The template drawer returns to the same configuration page.
+      await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
+      const cfgCloneDialog = await within(document.body).findByRole('main', {
+        name: 'Configuration manager'
+      })
       const cloneButtons = within(cfgCloneDialog).getAllByRole('button', { name: 'Clone' })
       fireEvent.click(cloneButtons[0]!)
 
@@ -433,7 +485,9 @@ describe('Presets, templates and portable icons', () => {
 
       // 2. Bulk starter presets MUST also be hidden in Config Manager with non-destructive hint
       fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
-      const cfgDialog = await within(document.body).findByRole('dialog')
+      const cfgDialog = await within(document.body).findByRole('main', {
+        name: 'Configuration manager'
+      })
       expect(within(cfgDialog).queryByRole('button', { name: /Load starter presets/i })).toBeNull()
       expect(within(cfgDialog).getByText(/without overwriting existing config/i)).toBeTruthy()
 
@@ -444,10 +498,8 @@ describe('Presets, templates and portable icons', () => {
       expect(app.vault.getFileText('Cabinet/_config/views.json')).toBe(viewsBefore)
 
       // 4. Single-template preset preserves reused field original name & property
-      fireEvent.change(within(cfgDialog).getByLabelText('Select a preset…'), {
-        target: { value: 'access-key' }
-      })
       fireEvent.click(within(cfgDialog).getByRole('button', { name: 'New from preset' }))
+      fireEvent.click(await within(document.body).findByRole('menuitem', { name: /Access Key/ }))
       const builderDialog = await within(document.body).findByRole('dialog')
       fireEvent.click(within(builderDialog).getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
@@ -490,7 +542,9 @@ describe('Presets, templates and portable icons', () => {
       await openWorkbench(app)
 
       fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
-      const cfgDialog = await within(document.body).findByRole('dialog')
+      const cfgDialog = await within(document.body).findByRole('main', {
+        name: 'Configuration manager'
+      })
       fireEvent.click(within(cfgDialog).getByRole('button', { name: /Load starter presets/i }))
 
       await waitFor(() => {
@@ -552,7 +606,9 @@ describe('Concurrent template edits', () => {
       await openWorkbench(app)
 
       fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
-      const cfgDialog = await within(document.body).findByRole('dialog')
+      const cfgDialog = await within(document.body).findByRole('main', {
+        name: 'Configuration manager'
+      })
       fireEvent.click(within(cfgDialog).getByRole('button', { name: 'Edit' }))
       const tplDialog = await waitFor(() => {
         const dialogs = within(document.body).getAllByRole('dialog')
@@ -649,7 +705,9 @@ describe('Concurrent template edits', () => {
 
       // 1. Rename concurrently while external tightens f_title -> encrypted: old plaintext becomes pending-encryption & excluded from search
       fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
-      const cfgDialog = await within(document.body).findByRole('dialog')
+      const cfgDialog = await within(document.body).findByRole('main', {
+        name: 'Configuration manager'
+      })
       fireEvent.click(within(cfgDialog).getByRole('button', { name: 'Edit' }))
       let tplDialog = await waitFor(() => {
         const found = within(document.body)
@@ -683,6 +741,7 @@ describe('Concurrent template edits', () => {
       await waitFor(() =>
         expect(within(document.body).queryByLabelText(/Template name/)).toBeNull()
       )
+      fireEvent.click(within(cfgDialog).getByRole('button', { name: 'Back to records' }))
       const searchInput = within(document.body).getByLabelText('Search records')
       fireEvent.change(searchInput, { target: { value: 'OLD-PLAIN-TOKEN' } })
       await waitFor(() =>
@@ -692,7 +751,9 @@ describe('Concurrent template edits', () => {
 
       // 2. Concurrent template deletion refuses resurrection and keeps dialog open
       fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
-      const cfgDialog2 = await within(document.body).findByRole('dialog')
+      const cfgDialog2 = await within(document.body).findByRole('main', {
+        name: 'Configuration manager'
+      })
       fireEvent.click(within(cfgDialog2).getByRole('button', { name: 'Edit' }))
       tplDialog = await waitFor(() => {
         const found = within(document.body)

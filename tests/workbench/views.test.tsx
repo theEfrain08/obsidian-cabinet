@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -27,6 +27,7 @@ import {
   TEST_KDF_ITERATIONS,
   TEST_MANIFEST
 } from '../fixtures/plugin'
+import { chooseOption } from '../fixtures/select'
 import { cleanupWorkbench, openWorkbench } from './fixtures'
 
 afterEach(cleanupWorkbench)
@@ -148,6 +149,14 @@ async function seedCloudApp() {
   return { app, io, schema, views }
 }
 
+async function findOpenPopoverLabel(label: string) {
+  return waitFor(() => {
+    const pop = document.body.querySelector<HTMLElement>('[data-slot="popover-content"][data-open]')
+    expect(pop).toBeTruthy()
+    return within(pop!).getByLabelText(label)
+  })
+}
+
 describe('Multi-template views in the workbench', () => {
   it('supports Cloud Services split -> filter -> merge (2 -> 3) -> alias tooltip -> search -> resize width -> reopen reset', async () => {
     const { app } = await seedCloudApp()
@@ -165,8 +174,20 @@ describe('Multi-template views in the workbench', () => {
       expect(within(splitT2).getByText('访问密钥 · 2')).toBeTruthy()
 
       // Filter both split tables to 阿里云 -> 1 + 1 = 2 records; views.json untouched
-      fireEvent.change(within(splitT1).getByLabelText('筛选值'), { target: { value: '阿里云' } })
-      fireEvent.change(within(splitT2).getByLabelText('筛选值'), { target: { value: '阿里云' } })
+      const filterBtn1 = within(splitT1).getByRole('button', { name: /^筛选/ })
+      fireEvent.click(filterBtn1)
+      await chooseOption(await findOpenPopoverLabel('筛选值'), '阿里云')
+      fireEvent.click(filterBtn1)
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="popover-content"][data-open]')).toBeNull()
+      )
+      const filterBtn2 = within(splitT2).getByRole('button', { name: /^筛选/ })
+      fireEvent.click(filterBtn2)
+      await chooseOption(await findOpenPopoverLabel('筛选值'), '阿里云')
+      fireEvent.click(filterBtn2)
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="popover-content"][data-open]')).toBeNull()
+      )
       await waitFor(() => {
         expect(within(splitT1).getByText('登录账号 · 1')).toBeTruthy()
         expect(within(splitT2).getByText('访问密钥 · 1')).toBeTruthy()
@@ -348,7 +369,9 @@ describe('Multi-template views in the workbench', () => {
       fireEvent.change(within(viewDialog).getByLabelText('视图名称'), {
         target: { value: '只看密钥' }
       })
-      fireEvent.click(within(viewDialog).getByLabelText('访问密钥'))
+      fireEvent.click(
+        within(viewDialog).getByLabelText('访问密钥', { selector: 'input[type="checkbox"]' })
+      )
       fireEvent.click(within(viewDialog).getByRole('button', { name: '保存' }))
       await waitFor(() => {
         expect(within(view.contentEl).getByRole('tab', { name: '只看密钥' })).toBeTruthy()
@@ -356,10 +379,13 @@ describe('Multi-template views in the workbench', () => {
 
       // Filter split:t2 by 腾讯云, then create an 阿里云 record -> saved-hidden notice + jump
       const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
-      fireEvent.change(within(splitT2).getByLabelText('筛选值'), { target: { value: '腾讯云' } })
-      fireEvent.click(within(splitT2).getByRole('button', { name: '新增' }))
+      const splitT2FilterBtn = within(splitT2).getByRole('button', { name: /^筛选/ })
+      fireEvent.click(splitT2FilterBtn)
+      await chooseOption(await within(document.body).findByLabelText('筛选值'), '腾讯云')
+      fireEvent.click(splitT2FilterBtn)
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: '新建记录' }))
       const recDialog = await within(document.body).findByRole('dialog')
-      fireEvent.change(within(recDialog).getByLabelText('云平台'), { target: { value: '阿里云' } })
+      await chooseOption(within(recDialog).getByLabelText('云平台'), '阿里云')
       fireEvent.change(within(recDialog).getByLabelText('访问标识'), {
         target: { value: 'DEMO-HIDDEN' }
       })
@@ -377,7 +403,10 @@ describe('Multi-template views in the workbench', () => {
       })
 
       // Apply filter on 平台, then remove 平台 from t2 -> filter prunes with notice
-      fireEvent.change(within(splitT2).getByLabelText('筛选值'), { target: { value: '阿里云' } })
+      const splitT2FilterBtn2 = within(splitT2).getByRole('button', { name: /^筛选/ })
+      fireEvent.click(splitT2FilterBtn2)
+      await chooseOption(await within(document.body).findByLabelText('筛选值'), '阿里云')
+      fireEvent.click(splitT2FilterBtn2)
       const actions = plugin.createWorkbenchActions()
       const nextSchema: SchemaConfig = {
         ...schema,
@@ -395,7 +424,8 @@ describe('Multi-template views in the workbench', () => {
       })
 
       // Remove template from view -> records still exist in 全部记录
-      fireEvent.click(within(view.contentEl).getByRole('button', { name: '从视图移除' }))
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: '更多表格操作' }))
+      fireEvent.click(await within(document.body).findByRole('menuitem', { name: '从视图移除' }))
       await waitFor(() => {
         expect(within(view.contentEl).getByText('此视图尚未选择模板')).toBeTruthy()
       })
@@ -939,14 +969,14 @@ describe('Multi-template views in the workbench', () => {
       })
 
       // Add p7, then n1
-      fireEvent.change(within(popover).getByLabelText('添加排序列…'), { target: { value: 'p7' } })
+      await chooseOption(within(popover).getByLabelText('添加排序列…'), 'p7')
       fireEvent.click(within(popover).getByRole('button', { name: '添加' }))
       await waitFor(() =>
         expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
           { field: 'p7', direction: 'asc' }
         ])
       )
-      fireEvent.change(within(popover).getByLabelText('添加排序列…'), { target: { value: 'n1' } })
+      await chooseOption(within(popover).getByLabelText('添加排序列…'), 'n1')
       fireEvent.click(within(popover).getByRole('button', { name: '添加' }))
       await waitFor(() =>
         expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
@@ -1096,10 +1126,15 @@ describe('Saving view layouts and revisions', () => {
           return run()
         }
         const allRecords = within(view.contentEl).getByRole('tab', { name: '全部记录' })
-        fireEvent.click(within(view.contentEl).getByRole('button', { name: '新建模板' }))
+        fireEvent.keyDown(within(view.contentEl).getByRole('button', { name: '模板操作' }), {
+          key: 'ArrowDown'
+        })
+        fireEvent.click(await within(document.body).findByRole('menuitem', { name: '新建模板' }))
         const dialog = within(await within(document.body).findByRole('dialog'))
         fireEvent.change(dialog.getByLabelText(/模板名称/), { target: { value: 'TestNew' } })
-        fireEvent.click(dialog.getByLabelText(/加入「云服务」视图/))
+        fireEvent.click(
+          dialog.getByLabelText(/加入「云服务」视图/, { selector: 'input[type="checkbox"]' })
+        )
         fireEvent.click(allRecords)
         expect(allRecords.getAttribute('aria-selected')).toBe('true')
         fireEvent.click(dialog.getByRole('button', { name: '保存' }))
@@ -1293,5 +1328,105 @@ describe('Saving view layouts and revisions', () => {
     app.vault.setExternalFile(viewsPath, ambiguous)
     await expect(saveDirectoryViews(io, 'Cabinet', next, ambiguous)).rejects.toThrow(/duplicate/i)
     expect(app.vault.getFileText(viewsPath)).toBe(ambiguous)
+  })
+
+  it('places ID column last, shows removable filter chips, opens inspector drawer on narrow panes, and surfaces toast status', async () => {
+    const { app } = await seedCloudApp()
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const { view } = await openWorkbench(app)
+
+      const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
+      const headerTexts = Array.from(splitT2.querySelectorAll('thead th')).map((th) =>
+        (th.textContent ?? '').trim()
+      )
+      expect(headerTexts.at(-1)).toContain('编号')
+      expect(headerTexts[0]).toContain('云平台')
+      const firstRowBtn = splitT2.querySelector<HTMLButtonElement>(
+        'tbody tr td:first-child button[data-slot="record-select-btn"]'
+      )
+      expect(firstRowBtn).toBeTruthy()
+
+      // Filter popover produces removable chip strip
+      const filterBtn = within(splitT2).getByRole('button', { name: /^筛选/ })
+      fireEvent.click(filterBtn)
+      await chooseOption(await findOpenPopoverLabel('筛选值'), '阿里云')
+      fireEvent.click(filterBtn)
+      await waitFor(() => expect(within(splitT2).getByText('访问密钥 · 1')).toBeTruthy())
+      const filterChip = within(splitT2).getByRole('button', { name: '云平台: 阿里云' })
+      fireEvent.click(filterChip)
+      await waitFor(() => expect(within(splitT2).getByText('访问密钥 · 2')).toBeTruthy())
+
+      // Copy primary value via toast-backed action -> renders inside toast viewport without role="dialog"
+      const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText }
+      })
+      const detailAside = view.contentEl.querySelector<HTMLElement>('.cb-detail')!
+      fireEvent.click(within(detailAside).getAllByRole('button', { name: '复制' })[0]!)
+      await waitFor(() => {
+        const viewport = document.querySelector('[data-slot="toast-viewport"]')
+        expect(viewport?.textContent).toContain('已复制')
+      })
+      expect(document.querySelector('[data-slot="toast-viewport"] [role="dialog"]')).toBeNull()
+
+      // Narrow pane (< 930px): hides inline detail pane and opens Inspector Drawer on row click
+      const OriginalRO = window.ResizeObserver
+      const observers: {
+        readonly observer: ResizeObserver
+        readonly cb: ResizeObserverCallback
+      }[] = []
+      class MockRO implements ResizeObserver {
+        constructor(cb: ResizeObserverCallback) {
+          observers.push({ observer: this, cb })
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+      // Trigger compact switch via fresh leaf mount under narrow width
+      window.ResizeObserver = MockRO
+      try {
+        const leaf2 = app.workspace.getLeaf('tab')
+        await leaf2.setViewState({ type: 'cabinet-workbench', active: true })
+        document.body.appendChild(leaf2.view!.contentEl)
+        const narrowMain = await waitFor(() => {
+          const el = leaf2.view!.contentEl.querySelector<HTMLElement>('main.cb-records')
+          expect(el).toBeTruthy()
+          return el!
+        })
+        Object.defineProperty(narrowMain.parentElement!, 'clientWidth', {
+          configurable: true,
+          value: 640
+        })
+        act(() => {
+          for (const entry of observers) entry.cb([], entry.observer)
+        })
+        await waitFor(() => expect(leaf2.view!.contentEl.querySelector('.cb-detail')).toBeNull())
+        const narrowRowBtn = leaf2.view!.contentEl.querySelector<HTMLButtonElement>(
+          'tbody tr td:first-child button[data-slot="record-select-btn"]'
+        )!
+        fireEvent.click(narrowRowBtn)
+        const inspectorDrawer = await waitFor(() => {
+          const el = document.body.querySelector<HTMLElement>(
+            '[data-slot="drawer-content"][data-open]'
+          )
+          expect(el).toBeTruthy()
+          return el!
+        })
+        expect(within(inspectorDrawer).getByRole('button', { name: '编辑' })).toBeTruthy()
+        fireEvent.click(within(inspectorDrawer).getByRole('button', { name: '关闭' }))
+        await waitFor(() =>
+          expect(document.body.querySelector('[data-slot="drawer-content"][data-open]')).toBeNull()
+        )
+      } finally {
+        window.ResizeObserver = OriginalRO
+      }
+    } finally {
+      plugin.onunload()
+    }
   })
 })

@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, Lock, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { RefObject, SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -14,17 +14,19 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/components/ui/cn'
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
+  Drawer,
+  DrawerBody,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle
+} from '@/components/ui/drawer'
 import { Input } from '@/components/ui/input'
+import { ChoiceSelect, Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
@@ -130,8 +132,7 @@ const FIELD_KIND_KEYS = {
   totp: 'fieldKinds.totp'
 } as const satisfies Record<FieldKind, string>
 
-const SELECT_CLASS =
-  'h-[38px] w-full min-w-0 rounded-cb-control border border-solid border-cb-control-edge bg-cb-surface px-3 text-[13.5px] text-cb-ink shadow-cb-input transition-colors outline-none hover:border-cb-control-edge-hover focus-visible:border-cb-accent disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20'
+const SELECT_CLASS = 'w-full'
 
 const DATE_TIMEZONE_OFFSETS: readonly string[] = [
   'Z',
@@ -485,6 +486,7 @@ export function RecordEditorDialog({
     readonly includeTimezone?: boolean
     readonly listId?: string
     readonly existingValue?: FieldValue
+    readonly descriptionId?: string
   }) => {
     const {
       fieldId,
@@ -500,13 +502,16 @@ export function RecordEditorDialog({
       includeTime,
       includeTimezone,
       listId,
-      existingValue
+      existingValue,
+      descriptionId
     } = params
     const edit = Object.hasOwn(state.fieldEdits, fieldId) ? state.fieldEdits[fieldId] : undefined
     const isCleared = edit?.op === 'clear'
     const errorKey = `field:${fieldId}`
     const fieldError = Object.hasOwn(state.errors, errorKey) ? state.errors[errorKey] : undefined
     const errorId = `cb-err-${fieldId}`
+    const describedBy =
+      [descriptionId, fieldError ? errorId : null].filter(Boolean).join(' ') || undefined
     const inputId = `cb-field-${fieldId}`
     const rawValue = isExistingEncrypted
       ? edit?.op === 'set'
@@ -543,15 +548,16 @@ export function RecordEditorDialog({
       const boolValue = rawValue === true ? 'true' : rawValue === false ? 'false' : ''
       return (
         <div className="flex flex-col gap-1.5">
-          <select
+          <Select
             ref={setControlRef(errorKey)}
             id={inputId}
             className={SELECT_CLASS}
             value={boolValue}
+            sensitive={isSensitive}
             aria-invalid={fieldError ? true : undefined}
-            aria-describedby={fieldError ? errorId : undefined}
-            onChange={(evt) => {
-              const val = evt.currentTarget.value
+            aria-describedby={describedBy}
+            onValueChange={(nextValue) => {
+              const val = nextValue
               if (val === '' && isExistingEncrypted) {
                 dispatch({ type: 'revert-field', fieldId })
                 setSubmitError(null)
@@ -560,15 +566,17 @@ export function RecordEditorDialog({
               const next: FieldDraftRawValue = val === 'true' ? true : val === 'false' ? false : ''
               dispatchSetField(fieldId, next, isExistingEncrypted)
             }}
-          >
-            <option value="">
-              {isExistingEncrypted
-                ? t('recordEditor.encryptedBooleanKeepOption')
-                : t('recordEditor.booleanUnset')}
-            </option>
-            <option value="true">{t('recordEditor.booleanYes')}</option>
-            <option value="false">{t('recordEditor.booleanNo')}</option>
-          </select>
+            items={[
+              {
+                value: '',
+                label: isExistingEncrypted
+                  ? t('recordEditor.encryptedBooleanKeepOption')
+                  : t('recordEditor.booleanUnset')
+              },
+              { value: 'true', label: t('recordEditor.booleanYes') },
+              { value: 'false', label: t('recordEditor.booleanNo') }
+            ]}
+          />
           {isPendingEncryption ? (
             <p className="text-[12px] text-cb-warn">{t('recordEditor.encryptedPendingHint')}</p>
           ) : isExistingEncrypted ? (
@@ -659,36 +667,37 @@ export function RecordEditorDialog({
               ))}
             </ToggleGroup>
           ) : (
-            <select
+            <ChoiceSelect
+              sensitive={isSensitive}
               ref={setControlRef(errorKey)}
               id={inputId}
               className={SELECT_CLASS}
               multiple={multiple}
-              value={multiple ? [...selected] : (selected[0] ?? '')}
+              value={selected}
               aria-invalid={fieldError ? true : undefined}
-              aria-describedby={fieldError ? errorId : undefined}
-              onChange={(evt) => {
-                if (multiple) {
-                  const chosen = [...evt.currentTarget.selectedOptions].map((o) => o.value)
-                  dispatchSetField(fieldId, chosen, isExistingEncrypted)
-                } else {
-                  const val = evt.currentTarget.value
-                  dispatchSetField(fieldId, val ? [val] : [], isExistingEncrypted)
-                }
-              }}
-            >
-              {!multiple ? <option value="">{t('common.none')}</option> : null}
-              {options.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.value}
-                </option>
-              ))}
-              {historicalItems.map((val) => (
-                <option key={`hist-${val}`} value={val}>
-                  {val}
-                </option>
-              ))}
-            </select>
+              aria-describedby={describedBy}
+              onValueChange={(chosen) => dispatchSetField(fieldId, chosen, isExistingEncrypted)}
+              items={[
+                ...(!multiple ? [{ value: '', label: t('common.none') }] : []),
+                ...options.map((opt) =>
+                  opt.icon
+                    ? {
+                        value: opt.value,
+                        label: opt.value,
+                        leading: (
+                          <OptionIconView
+                            icon={opt.icon}
+                            iconAssetsById={iconAssetsById}
+                            fallbackText={opt.value}
+                            className="size-4"
+                          />
+                        )
+                      }
+                    : { value: opt.value, label: opt.value }
+                ),
+                ...historicalItems.map((value) => ({ value, label: value }))
+              ]}
+            />
           )}
           {allowCustom ? (
             <div className="flex items-center gap-2">
@@ -772,7 +781,7 @@ export function RecordEditorDialog({
       }
       return (
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-start gap-2">
+          <div className="relative">
             {multiline ? (
               <Textarea
                 ref={setControlRef(errorKey)}
@@ -780,11 +789,11 @@ export function RecordEditorDialog({
                 data-masked={isRevealed ? 'false' : 'true'}
                 spellCheck={false}
                 autoComplete="off"
-                className={cn(!isRevealed && 'cb-secret-masked', 'flex-1')}
+                className={cn(!isRevealed && 'cb-secret-masked', 'w-full pr-10')}
                 value={typeof rawValue === 'string' ? rawValue : ''}
                 placeholder={placeholder}
                 aria-invalid={fieldError ? true : undefined}
-                aria-describedby={fieldError ? errorId : undefined}
+                aria-describedby={describedBy}
                 onCopy={blockWhileMasked}
                 onCut={blockWhileMasked}
                 onChange={(evt) => {
@@ -799,11 +808,11 @@ export function RecordEditorDialog({
                 data-masked={isRevealed ? 'false' : 'true'}
                 spellCheck={false}
                 autoComplete="off"
-                className="flex-1"
+                className="w-full pr-9"
                 value={typeof rawValue === 'string' ? rawValue : ''}
                 placeholder={placeholder}
                 aria-invalid={fieldError ? true : undefined}
-                aria-describedby={fieldError ? errorId : undefined}
+                aria-describedby={describedBy}
                 onCopy={blockWhileMasked}
                 onCut={blockWhileMasked}
                 onChange={(evt) => {
@@ -813,8 +822,12 @@ export function RecordEditorDialog({
             )}
             <Button
               type="button"
-              variant="outline"
-              size="icon"
+              variant="ghost"
+              size="icon-xs"
+              className={cn(
+                'absolute text-cb-label hover:text-cb-ink',
+                multiline ? 'top-2 right-2' : 'top-1/2 right-1.5 -translate-y-1/2'
+              )}
               aria-pressed={isRevealed}
               aria-label={
                 isRevealed
@@ -854,31 +867,39 @@ export function RecordEditorDialog({
         <div className="flex flex-col gap-2">
           {options.length > 0 ? (
             <div className="flex items-center gap-2">
-              {strVal.trim().length > 0 ? (
+              {!inList && strVal.trim().length > 0 ? (
                 <OptionIconView
                   icon={matchedOpt?.icon}
                   iconAssetsById={iconAssetsById}
                   fallbackText={strVal}
                 />
               ) : null}
-              <select
+              <Select
                 ref={setControlRef(errorKey)}
                 id={inputId}
                 className={cn(SELECT_CLASS, 'flex-1')}
                 value={inList ? strVal : ''}
                 aria-invalid={fieldError ? true : undefined}
-                aria-describedby={fieldError ? errorId : undefined}
-                onChange={(evt) => {
-                  dispatchSetField(fieldId, evt.currentTarget.value)
+                aria-describedby={describedBy}
+                onValueChange={(nextValue) => {
+                  dispatchSetField(fieldId, nextValue)
                 }}
-              >
-                <option value="">{t('recordEditor.platformSelectPlaceholder')}</option>
-                {options.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.value}
-                  </option>
-                ))}
-              </select>
+                items={[
+                  { value: '', label: t('recordEditor.platformSelectPlaceholder') },
+                  ...options.map((opt) => ({
+                    value: opt.value,
+                    label: opt.value,
+                    leading: (
+                      <OptionIconView
+                        icon={opt.icon}
+                        iconAssetsById={iconAssetsById}
+                        fallbackText={opt.value}
+                        className="size-4"
+                      />
+                    )
+                  }))
+                ]}
+              />
             </div>
           ) : null}
           {allowCustom || options.length === 0 ? (
@@ -888,7 +909,7 @@ export function RecordEditorDialog({
               value={strVal}
               placeholder={t('recordEditor.platformCustomPlaceholder')}
               aria-invalid={fieldError ? true : undefined}
-              aria-describedby={fieldError ? errorId : undefined}
+              aria-describedby={describedBy}
               onChange={(evt) => {
                 dispatchSetField(fieldId, evt.currentTarget.value)
               }}
@@ -910,7 +931,7 @@ export function RecordEditorDialog({
           value={strVal}
           placeholder={t('recordEditor.numberPlaceholder')}
           aria-invalid={fieldError ? true : undefined}
-          aria-describedby={fieldError ? errorId : undefined}
+          aria-describedby={describedBy}
           onChange={(evt) => {
             dispatchSetField(fieldId, evt.currentTarget.value)
           }}
@@ -934,33 +955,33 @@ export function RecordEditorDialog({
               value={strVal}
               placeholder={includeTime ? 'YYYY-MM-DD HH:mm' : t('recordEditor.datePlaceholder')}
               aria-invalid={fieldError ? true : undefined}
-              aria-describedby={fieldError ? errorId : undefined}
+              aria-describedby={describedBy}
               onChange={(evt) => {
                 dispatchSetField(fieldId, evt.currentTarget.value)
               }}
               onBlur={handleBlurValidate}
             />
             {includeTimezone ? (
-              <select
+              <Select
                 aria-label={t('date.timezoneLabel')}
                 className={cn(SELECT_CLASS, 'w-[140px]')}
                 value={currentTz}
-                onChange={(evt) => {
-                  const nextTz = evt.currentTarget.value
+                onValueChange={(nextValue) => {
+                  const nextTz = nextValue
                   if (strVal.trim().length === 0) return
                   dispatchSetField(fieldId, applyDateTimezone(strVal, nextTz))
                 }}
-              >
-                <option value="">{t('date.timezoneNone')}</option>
-                {DATE_TIMEZONE_OFFSETS.map((tz) => (
-                  <option key={tz} value={tz}>
-                    {tz === 'Z' ? 'UTC' : tz}
-                  </option>
-                ))}
-                {currentTz && !DATE_TIMEZONE_OFFSETS.includes(currentTz) ? (
-                  <option value={currentTz}>{currentTz}</option>
-                ) : null}
-              </select>
+                items={[
+                  { value: '', label: t('date.timezoneNone') },
+                  ...DATE_TIMEZONE_OFFSETS.map((value) => ({
+                    value,
+                    label: value === 'Z' ? 'UTC' : value
+                  })),
+                  ...(currentTz && !DATE_TIMEZONE_OFFSETS.includes(currentTz)
+                    ? [{ value: currentTz, label: currentTz }]
+                    : [])
+                ]}
+              />
             ) : null}
           </div>
           {includeTime ? (
@@ -983,24 +1004,21 @@ export function RecordEditorDialog({
       return (
         <div className="flex flex-wrap items-center gap-2">
           {areaCodes.length > 0 ? (
-            <select
+            <Select
               aria-label={t('phone.areaCodeLabel')}
               className={cn(SELECT_CLASS, 'w-[130px]')}
               value={split.areaCode}
-              onChange={(evt) => {
-                const chosen = evt.currentTarget.value
+              onValueChange={(nextValue) => {
+                const chosen = nextValue
                 const base = split.areaCode ? split.rest : strVal.trimStart()
                 const next = chosen ? (base.length > 0 ? `${chosen} ${base}` : chosen) : base
                 dispatchSetField(fieldId, next)
               }}
-            >
-              <option value="">{t('phone.areaCodeNone')}</option>
-              {areaCodes.map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </select>
+              items={[
+                { value: '', label: t('phone.areaCodeNone') },
+                ...areaCodes.map((value) => ({ value, label: value }))
+              ]}
+            />
           ) : null}
           <Input
             ref={setControlRef(errorKey)}
@@ -1009,7 +1027,7 @@ export function RecordEditorDialog({
             className="min-w-[180px] flex-1"
             value={strVal}
             aria-invalid={fieldError ? true : undefined}
-            aria-describedby={fieldError ? errorId : undefined}
+            aria-describedby={describedBy}
             onChange={(evt) => {
               dispatchSetField(fieldId, evt.currentTarget.value)
             }}
@@ -1027,7 +1045,7 @@ export function RecordEditorDialog({
           id={inputId}
           value={strVal}
           aria-invalid={fieldError ? true : undefined}
-          aria-describedby={fieldError ? errorId : undefined}
+          aria-describedby={describedBy}
           onChange={(evt) => {
             dispatchSetField(fieldId, evt.currentTarget.value)
           }}
@@ -1042,7 +1060,7 @@ export function RecordEditorDialog({
         type={kind === 'email' ? 'email' : kind === 'url' ? 'url' : 'text'}
         value={strVal}
         aria-invalid={fieldError ? true : undefined}
-        aria-describedby={fieldError ? errorId : undefined}
+        aria-describedby={describedBy}
         onChange={(evt) => {
           dispatchSetField(fieldId, evt.currentTarget.value)
         }}
@@ -1194,7 +1212,7 @@ export function RecordEditorDialog({
 
   return (
     <>
-      <Dialog
+      <Drawer
         open={open}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
@@ -1204,30 +1222,30 @@ export function RecordEditorDialog({
           }
         }}
       >
-        <DialogContent
+        <DrawerContent
           container={portalContainer}
           closeLabel={t('actions.close')}
-          maxWidthClassName="max-w-[680px]"
+          maxWidthClassName="max-w-[560px]"
         >
-          <DialogHeader>
-            <DialogTitle>
+          <DrawerHeader>
+            <DrawerTitle>
               {mode === 'edit' && record
                 ? t('recordEditor.editTitle', { id: deriveRecordShortId(record) })
                 : t('recordEditor.createTitle')}
-            </DialogTitle>
-            <DialogDescription>
+            </DrawerTitle>
+            <DrawerDescription>
               {mode === 'edit'
                 ? t('recordEditor.editDescription')
                 : t('recordEditor.createDescription')}
-            </DialogDescription>
-          </DialogHeader>
+            </DrawerDescription>
+          </DrawerHeader>
 
           <form
             className="flex min-h-0 flex-1 flex-col"
             noValidate
             onSubmit={(evt) => void handleSubmit(evt)}
           >
-            <DialogBody className="flex flex-col gap-5">
+            <DrawerBody className="flex flex-col gap-5">
               {submitError ? (
                 <div
                   role="alert"
@@ -1314,12 +1332,12 @@ export function RecordEditorDialog({
                   >
                     {t('recordEditor.templateSelectLabel')}
                   </label>
-                  <select
+                  <Select
                     id="cb-record-template"
                     className={SELECT_CLASS}
                     value={state.templateId}
-                    onChange={(evt) => {
-                      const nextTemplateId = evt.currentTarget.value
+                    onValueChange={(nextValue) => {
+                      const nextTemplateId = nextValue
                       editSessionIdRef.current += 1
                       setSaving(false)
                       dispatch({
@@ -1331,13 +1349,8 @@ export function RecordEditorDialog({
                       setLocalChoiceInputs({})
                       setSubmitError(null)
                     }}
-                  >
-                    {enabledTemplates.map(([id, tpl]) => (
-                      <option key={id} value={id}>
-                        {tpl.name}
-                      </option>
-                    ))}
-                  </select>
+                    items={enabledTemplates.map(([value, tpl]) => ({ value, label: tpl.name }))}
+                  />
                 </div>
               ) : (
                 <p className="text-[12.5px] font-cb-body text-cb-label">
@@ -1347,87 +1360,125 @@ export function RecordEditorDialog({
 
               {/* Template fields */}
               <fieldset disabled={saving} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-                {formView.templateFields.map((field) => {
-                  const errorKey = `field:${field.fieldId}`
-                  const fieldError = Object.hasOwn(state.errors, errorKey)
-                    ? state.errors[errorKey]
-                    : undefined
-                  const startedPolicy = Object.hasOwn(state.startedFieldPolicies, field.fieldId)
-                    ? state.startedFieldPolicies[field.fieldId]
-                    : undefined
-                  const isCurrentlySensitive =
-                    FIELD_KIND_SPECS[field.kind].alwaysEncrypted ||
-                    field.protection === 'encrypted' ||
-                    field.status === 'encrypted'
-                  const effectiveSensitive =
-                    isCurrentlySensitive || startedPolicy?.sensitiveAtStart === true
-                  const isExistingEncrypted = mode === 'edit' && field.status === 'encrypted'
-                  const isPendingEncryption =
-                    mode === 'edit' && field.status === 'pending-encryption'
+                {(() => {
+                  const isSensitiveField = (field: (typeof formView.templateFields)[number]) => {
+                    const startedPolicy = Object.hasOwn(state.startedFieldPolicies, field.fieldId)
+                      ? state.startedFieldPolicies[field.fieldId]
+                      : undefined
+                    return (
+                      FIELD_KIND_SPECS[field.kind].alwaysEncrypted ||
+                      field.protection === 'encrypted' ||
+                      field.status === 'encrypted' ||
+                      startedPolicy?.sensitiveAtStart === true
+                    )
+                  }
 
-                  return (
-                    <div key={field.fieldId} className="flex flex-col gap-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <label
-                          htmlFor={`cb-field-${field.fieldId}`}
-                          className="text-[13px] font-cb-body text-cb-ink"
-                        >
-                          {field.label}
-                          {field.required ? (
-                            <span className="ml-1 text-cb-danger" aria-hidden="true">
-                              *
-                            </span>
+                  const renderTemplateField = (field: (typeof formView.templateFields)[number]) => {
+                    const errorKey = `field:${field.fieldId}`
+                    const fieldError = Object.hasOwn(state.errors, errorKey)
+                      ? state.errors[errorKey]
+                      : undefined
+                    const effectiveSensitive = isSensitiveField(field)
+                    const isExistingEncrypted = mode === 'edit' && field.status === 'encrypted'
+                    const isPendingEncryption =
+                      mode === 'edit' && field.status === 'pending-encryption'
+                    const descId = field.description ? `cb-desc-${field.fieldId}` : undefined
+
+                    return (
+                      <div key={field.fieldId} className="flex flex-col gap-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label
+                            htmlFor={`cb-field-${field.fieldId}`}
+                            className="text-[13px] font-cb-body text-cb-ink"
+                          >
+                            {field.label}
+                            {field.required ? (
+                              <span
+                                className="ml-1 text-cb-danger"
+                                title={t('recordEditor.requiredBadge')}
+                                aria-hidden="true"
+                              >
+                                *
+                              </span>
+                            ) : null}
+                          </label>
+                          {isPendingEncryption ? (
+                            <Badge variant="warn" className="h-[20px] px-2 text-[11px]">
+                              {t('workbench.records.pendingEncryptionBadge')}
+                            </Badge>
+                          ) : isExistingEncrypted ? (
+                            <Badge variant="soft" className="h-[20px] px-2 text-[11px]">
+                              {t('workbench.records.encryptedBadge')}
+                            </Badge>
                           ) : null}
-                        </label>
-                        {field.required ? (
-                          <Badge variant="neutral" className="h-[20px] px-2 text-[11px]">
-                            {t('recordEditor.requiredBadge')}
-                          </Badge>
+                        </div>
+                        {field.description ? (
+                          <p id={descId} className="text-[12px] text-cb-label">
+                            {field.description}
+                          </p>
                         ) : null}
-                        {isPendingEncryption ? (
-                          <Badge variant="warn" className="h-[20px] px-2 text-[11px]">
-                            {t('workbench.records.pendingEncryptionBadge')}
-                          </Badge>
-                        ) : isExistingEncrypted ? (
-                          <Badge variant="soft" className="h-[20px] px-2 text-[11px]">
-                            {t('workbench.records.encryptedBadge')}
-                          </Badge>
+                        {renderFieldInput({
+                          fieldId: field.fieldId,
+                          label: field.label,
+                          kind: field.kind,
+                          isSensitive: effectiveSensitive,
+                          isExistingEncrypted,
+                          isPendingEncryption,
+                          multiline: field.multiline,
+                          multiple: field.multiple,
+                          allowCustom: field.allowCustom,
+                          ui: field.ui === 'select' ? 'select' : 'chips',
+                          includeTime: field.includeTime,
+                          includeTimezone: field.includeTimezone,
+                          ...(descId ? { descriptionId: descId } : {}),
+                          ...(field.listId ? { listId: field.listId } : {}),
+                          ...(mode === 'edit' && field.value !== undefined
+                            ? { existingValue: field.value }
+                            : {})
+                        })}
+                        {renderPolicyConflictAlert(field.fieldId)}
+                        {fieldError ? (
+                          <p
+                            id={`cb-err-${field.fieldId}`}
+                            role="alert"
+                            className="text-[12px] text-cb-danger"
+                          >
+                            {translateFormError(fieldError)}
+                          </p>
                         ) : null}
                       </div>
-                      {field.description ? (
-                        <p className="text-[12px] text-cb-label">{field.description}</p>
-                      ) : null}
-                      {renderFieldInput({
-                        fieldId: field.fieldId,
-                        label: field.label,
-                        kind: field.kind,
-                        isSensitive: effectiveSensitive,
-                        isExistingEncrypted,
-                        isPendingEncryption,
-                        multiline: field.multiline,
-                        multiple: field.multiple,
-                        allowCustom: field.allowCustom,
-                        ui: field.ui === 'select' ? 'select' : 'chips',
-                        includeTime: field.includeTime,
-                        includeTimezone: field.includeTimezone,
-                        ...(field.listId ? { listId: field.listId } : {}),
-                        ...(mode === 'edit' && field.value !== undefined
-                          ? { existingValue: field.value }
-                          : {})
-                      })}
-                      {renderPolicyConflictAlert(field.fieldId)}
-                      {fieldError ? (
-                        <p
-                          id={`cb-err-${field.fieldId}`}
-                          role="alert"
-                          className="text-[12px] text-cb-danger"
-                        >
-                          {translateFormError(fieldError)}
-                        </p>
-                      ) : null}
-                    </div>
+                    )
+                  }
+
+                  const publicFields = formView.templateFields.filter(
+                    (field) => !isSensitiveField(field)
                   )
-                })}
+                  const protectedFields = formView.templateFields.filter((field) =>
+                    isSensitiveField(field)
+                  )
+
+                  if (publicFields.length > 0 && protectedFields.length > 0) {
+                    return (
+                      <>
+                        <div className="flex flex-col gap-3.5">
+                          <h3 className="text-[11.5px] font-cb-heading tracking-wide text-cb-label uppercase">
+                            {t('recordEditor.sectionDetails')}
+                          </h3>
+                          {publicFields.map(renderTemplateField)}
+                        </div>
+                        <div className="flex flex-col gap-3.5 rounded-cb-card border border-solid border-cb-line bg-cb-subtle/35 p-3.5">
+                          <h3 className="flex items-center gap-1.5 text-[11.5px] font-cb-heading tracking-wide text-cb-label uppercase">
+                            <Lock className="size-3.5 text-cb-accent" aria-hidden="true" />
+                            {t('recordEditor.sectionProtected')}
+                          </h3>
+                          {protectedFields.map(renderTemplateField)}
+                        </div>
+                      </>
+                    )
+                  }
+
+                  return formView.templateFields.map(renderTemplateField)
+                })()}
               </fieldset>
 
               {/* Extra fields: removed historical fields + local fields */}
@@ -1575,15 +1626,13 @@ export function RecordEditorDialog({
                                 setSubmitError(null)
                               }}
                             />
-                            <select
+                            <Select
                               aria-label={t('recordEditor.localKindLabel')}
                               className={SELECT_CLASS}
                               value={draft.kind}
                               disabled={draft.originalEncrypted}
-                              onChange={(evt) => {
-                                const nextKind = FIELD_KIND_ORDER.find(
-                                  (kind) => kind === evt.currentTarget.value
-                                )
+                              onValueChange={(nextValue) => {
+                                const nextKind = FIELD_KIND_ORDER.find((kind) => kind === nextValue)
                                 if (nextKind) {
                                   dispatch({
                                     type: 'update-local',
@@ -1593,13 +1642,11 @@ export function RecordEditorDialog({
                                   setSubmitError(null)
                                 }
                               }}
-                            >
-                              {FIELD_KIND_ORDER.map((kind) => (
-                                <option key={kind} value={kind}>
-                                  {t(FIELD_KIND_KEYS[kind])}
-                                </option>
-                              ))}
-                            </select>
+                              items={FIELD_KIND_ORDER.map((value) => ({
+                                value,
+                                label: t(FIELD_KIND_KEYS[value])
+                              }))}
+                            />
                             <Button
                               type="button"
                               variant="ghost"
@@ -1624,17 +1671,18 @@ export function RecordEditorDialog({
                             </p>
                           ) : null}
 
-                          <div className="flex items-center gap-2">
+                          <div className="relative">
                             {draft.kind === 'boolean' ? (
-                              <select
+                              <Select
+                                sensitive={masked}
                                 ref={setControlRef(valErrKey)}
                                 aria-label={t('recordEditor.localValueLabel')}
                                 className={SELECT_CLASS}
                                 value={
                                   draft.raw === true ? 'true' : draft.raw === false ? 'false' : ''
                                 }
-                                onChange={(evt) => {
-                                  const v = evt.currentTarget.value
+                                onValueChange={(nextValue) => {
+                                  const v = nextValue
                                   dispatch({
                                     type: 'update-local',
                                     id: draft.id,
@@ -1642,15 +1690,17 @@ export function RecordEditorDialog({
                                   })
                                   setSubmitError(null)
                                 }}
-                              >
-                                <option value="">
-                                  {draft.originalEncrypted
-                                    ? t('recordEditor.encryptedBooleanKeepOption')
-                                    : t('recordEditor.booleanUnset')}
-                                </option>
-                                <option value="true">{t('recordEditor.booleanYes')}</option>
-                                <option value="false">{t('recordEditor.booleanNo')}</option>
-                              </select>
+                                items={[
+                                  {
+                                    value: '',
+                                    label: draft.originalEncrypted
+                                      ? t('recordEditor.encryptedBooleanKeepOption')
+                                      : t('recordEditor.booleanUnset')
+                                  },
+                                  { value: 'true', label: t('recordEditor.booleanYes') },
+                                  { value: 'false', label: t('recordEditor.booleanNo') }
+                                ]}
+                              />
                             ) : draft.kind === 'choice' ? (
                               <Input
                                 ref={setControlRef(valErrKey)}
@@ -1658,6 +1708,7 @@ export function RecordEditorDialog({
                                 data-masked={masked ? (revealed ? 'false' : 'true') : undefined}
                                 spellCheck={false}
                                 autoComplete="off"
+                                className={cn('w-full', masked && 'pr-9')}
                                 aria-label={t('recordEditor.localValueLabel')}
                                 value={
                                   Object.hasOwn(localChoiceInputs, draft.id)
@@ -1704,6 +1755,7 @@ export function RecordEditorDialog({
                                 data-masked={masked ? (revealed ? 'false' : 'true') : undefined}
                                 spellCheck={false}
                                 autoComplete="off"
+                                className={cn('w-full', masked && 'pr-9')}
                                 inputMode={
                                   draft.kind === 'number' && !masked ? 'decimal' : undefined
                                 }
@@ -1740,8 +1792,9 @@ export function RecordEditorDialog({
                             {masked && draft.kind !== 'boolean' ? (
                               <Button
                                 type="button"
-                                variant="outline"
-                                size="icon"
+                                variant="ghost"
+                                size="icon-xs"
+                                className="absolute top-1/2 right-1.5 -translate-y-1/2 text-cb-label hover:text-cb-ink"
                                 aria-pressed={revealed}
                                 aria-label={
                                   revealed
@@ -1775,14 +1828,13 @@ export function RecordEditorDialog({
 
                           {!alwaysEnc && !draft.originalEncrypted ? (
                             <label className="inline-flex w-fit cursor-pointer items-center gap-1.5 text-[12px] text-cb-label">
-                              <input
-                                type="checkbox"
+                              <Checkbox
                                 checked={draft.encrypt}
-                                onChange={(evt) =>
+                                onCheckedChange={(checked) =>
                                   dispatch({
                                     type: 'update-local',
                                     id: draft.id,
-                                    patch: { encrypt: evt.currentTarget.checked }
+                                    patch: { encrypt: checked }
                                   })
                                 }
                               />
@@ -1795,19 +1847,19 @@ export function RecordEditorDialog({
                   )}
                 </div>
               </fieldset>
-            </DialogBody>
+            </DrawerBody>
 
-            <DialogFooter>
+            <DrawerFooter>
               <Button type="button" variant="outline" disabled={saving} onClick={requestClose}>
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" disabled={saving}>
                 {saving ? t('actions.saving') : t('actions.save')}
               </Button>
-            </DialogFooter>
+            </DrawerFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </DrawerContent>
+      </Drawer>
 
       <AlertDialog open={discardConfirmOpen} onOpenChange={setDiscardConfirmOpen}>
         <AlertDialogContent container={portalContainer ?? null} initialFocus={keepEditingRef}>

@@ -1,4 +1,6 @@
+import { Collapsible } from '@animate-ui/react/primitives/base-ui/collapsible'
 import type { i18n as I18nInstance, TFunction } from 'i18next'
+import { ChevronDown } from 'lucide-react'
 import { PluginSettingTab } from 'obsidian'
 import type { App, Plugin } from 'obsidian'
 import { createElement as h, useEffect, useId, useState } from 'react'
@@ -8,9 +10,14 @@ import { I18nextProvider, useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { cn } from '@/components/ui/cn'
+import { SecureCopyButton } from '@/components/ui/copy-action'
 import { Input } from '@/components/ui/input'
+import { CabinetMotionProvider } from '@/components/ui/motion-provider'
+import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 
 import { captureAuthFocus } from './auth-focus'
@@ -701,8 +708,8 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
     }
   }
 
-  const handleCopyCredential = async () => {
-    if (recoveryBusy || !deviceAuthorized) return
+  const handleCopyCredential = async (): Promise<boolean> => {
+    if (recoveryBusy || !deviceAuthorized) return false
     const capturedState = store.getState()
     const focus = captureAuthFocus(store, panelEl)
     const capturedSeq = revealTracker.captureSeq()
@@ -723,29 +730,31 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
       let credential = revealedCredential
       if (credential === null) {
         const result = await controller.revealRecoveryCredential(isStillValid, focus)
-        if (!isStillValid()) return
+        if (!isStillValid()) return false
         if (!result.ok) {
           setRecoveryMessage({
             tone: result.reason === 'cancelled' ? 'warn' : 'danger',
             kind: 'protection',
             reason: result.reason
           })
-          return
+          return false
         }
         credential = result.credential
       }
-      if (!isStillValid()) return
+      if (!isStillValid()) return false
       const clipboard = globalThis.navigator?.clipboard
       if (!clipboard || typeof clipboard.writeText !== 'function') {
         setRecoveryMessage({ tone: 'warn', kind: 'recovery-clipboard-unsupported' })
-        return
+        return false
       }
       await clipboard.writeText(credential)
-      if (!isStillValid()) return
+      if (!isStillValid()) return false
       setRecoveryMessage({ tone: 'good', kind: 'recovery-copied' })
+      return true
     } catch {
-      if (!isStillValid()) return
+      if (!isStillValid()) return false
       setRecoveryMessage({ tone: 'danger', kind: 'recovery-copy-failed' })
+      return false
     } finally {
       if (stillActive()) {
         setRecoveryBusy(false)
@@ -806,545 +815,277 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
       : t('settings.language.options.en')
 
   return h(
-    'div',
-    { ref: setPanelEl, className: 'flex flex-col gap-cb bg-cb-canvas p-cb-pad text-cb-text' },
+    CabinetMotionProvider,
+    null,
     h(
-      'header',
-      { className: 'flex flex-wrap items-center justify-between gap-3' },
+      'div',
+      { ref: setPanelEl, className: 'flex flex-col gap-cb bg-cb-canvas p-cb-pad text-cb-text' },
       h(
-        'div',
-        { className: 'flex flex-col gap-1' },
-        h(
-          'h2',
-          { className: 'text-[18px] font-bold tracking-[-0.02em] text-cb-ink' },
-          t('settings.header.title')
-        ),
-        h('p', { className: 'text-[13px] text-cb-label' }, t('settings.header.description'))
-      ),
-      status === 'ready' && directoryPath
-        ? h(
-            Badge,
-            { variant: deviceAuthorized ? 'good' : 'warn' },
-            deviceAuthorized ? t('settings.header.authorized') : t('settings.header.unauthorized')
-          )
-        : h(Badge, { variant: 'neutral' }, t('settings.header.unmounted'))
-    ),
-
-    // Section 1: Data directory
-    h(
-      Card,
-      { className: 'border-cb-line bg-cb-surface shadow-none' },
-      h(
-        CardHeader,
-        null,
-        h(CardTitle, null, t('settings.directory.title')),
-        h(CardDescription, null, t('settings.directory.description'))
-      ),
-      h(
-        CardContent,
-        { className: 'flex flex-col gap-3' },
-        h(
-          'label',
-          { htmlFor: dirInputId, className: 'text-[12.5px] font-cb-body text-cb-label' },
-          t('settings.directory.pathLabel')
-        ),
+        'header',
+        { className: 'flex flex-wrap items-center justify-between gap-3' },
         h(
           'div',
-          { className: 'flex flex-wrap items-center gap-2.5' },
-          h(Input, {
-            id: dirInputId,
-            className: 'flex-1',
-            value: directoryInput,
-            placeholder: t('settings.directory.pathPlaceholder'),
-            disabled: dirBusy,
-            onChange: (evt) => {
-              setDirectoryInput(evt.currentTarget.value)
-              setPendingCandidate(null)
-              setDirectoryMessage(null)
-            }
-          }),
+          { className: 'flex flex-col gap-1' },
           h(
-            Button,
-            {
-              type: 'button',
-              disabled: dirBusy,
-              onClick: () => {
-                void handleConfirmDirectory()
-              }
-            },
-            dirBusy ? t('settings.directory.checkingButton') : t('settings.directory.confirmButton')
-          )
+            'h2',
+            { className: 'text-[18px] font-bold tracking-[-0.02em] text-cb-ink' },
+            t('settings.header.title')
+          ),
+          h('p', { className: 'text-[13px] text-cb-label' }, t('settings.header.description'))
         ),
-        renderBanner(t, directoryMessage),
-        pendingCandidate?.kind === 'empty'
+        status === 'ready' && directoryPath
           ? h(
-              'div',
-              {
-                className:
-                  'flex flex-col gap-3 rounded-cb-control border border-solid border-cb-control-edge bg-cb-bg p-3.5'
-              },
-              h(
-                'p',
-                { className: 'text-[13px] text-cb-ink' },
-                t('settings.directory.initPrompt', { path: pendingCandidate.rootDir })
-              ),
-              h(
-                'label',
-                {
-                  className:
-                    'inline-flex cursor-pointer items-center gap-2 text-[12.5px] text-cb-text'
-                },
-                h('input', {
-                  type: 'checkbox',
-                  checked: initWithPresets,
-                  onChange: (evt: { currentTarget: { checked: boolean } }) => {
-                    setInitWithPresets(evt.currentTarget.checked)
-                  }
-                }),
-                t('settings.directory.initWithPresetsLabel')
-              ),
-              h(
-                'div',
-                { className: 'flex flex-wrap items-center gap-2' },
-                h(
-                  Button,
-                  {
-                    type: 'button',
-                    disabled: dirBusy,
-                    onClick: () => {
-                      void handleInitializeDirectory(pendingCandidate.rootDir)
-                    }
-                  },
-                  t('settings.directory.initButton')
-                ),
-                h(
-                  Button,
-                  {
-                    type: 'button',
-                    variant: 'outline',
-                    disabled: dirBusy,
-                    onClick: () => {
-                      setPendingCandidate(null)
-                      setInitWithPresets(false)
-                      setDirectoryMessage(null)
-                    }
-                  },
-                  t('actions.cancel')
-                )
-              )
+              Badge,
+              { variant: deviceAuthorized ? 'good' : 'warn' },
+              deviceAuthorized ? t('settings.header.authorized') : t('settings.header.unauthorized')
             )
-          : null,
-        status === 'ready' && needsRecoveryPrompt && !deviceAuthorized
-          ? h(
-              'div',
-              {
-                className:
-                  'flex flex-col gap-3 rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg p-3.5 text-cb-warn'
-              },
-              h('p', { className: 'text-[13px]' }, t('settings.directory.recoveryPrompt')),
-              h(
-                'div',
-                { className: 'flex flex-wrap items-center gap-2' },
-                h(
-                  Button,
-                  {
-                    type: 'button',
-                    size: 'sm',
-                    onClick: (evt) => {
-                      focusRecoveryInput(evt.currentTarget.ownerDocument)
-                    }
-                  },
-                  t('settings.directory.recoverAction')
-                ),
-                h(
-                  Button,
-                  {
-                    type: 'button',
-                    variant: 'outline',
-                    size: 'sm',
-                    onClick: () => {
-                      controller.dismissRecoveryPrompt()
-                    }
-                  },
-                  t('actions.later')
-                )
-              )
-            )
-          : null
-      )
-    ),
-
-    // Section 2: Language
-    h(
-      Card,
-      { className: 'border-cb-line bg-cb-surface shadow-none' },
-      h(
-        CardHeader,
-        null,
-        h(CardTitle, null, t('settings.language.title')),
-        h(CardDescription, null, t('settings.language.description'))
+          : h(Badge, { variant: 'neutral' }, t('settings.header.unmounted'))
       ),
+
+      // Section 1: Data directory
       h(
-        CardContent,
-        { className: 'flex flex-col gap-3' },
+        Card,
+        { className: 'border-cb-line bg-cb-surface shadow-none' },
         h(
-          'div',
-          {
-            className:
-              'flex flex-wrap items-center justify-between gap-4 rounded-cb-control border border-solid border-cb-line bg-cb-bg px-3.5 py-3'
-          },
+          CardHeader,
+          null,
+          h(CardTitle, null, t('settings.directory.title')),
+          h(CardDescription, null, t('settings.directory.description'))
+        ),
+        h(
+          CardContent,
+          { className: 'flex flex-col gap-3' },
           h(
-            'div',
-            { className: 'flex min-w-0 flex-col gap-0.5' },
-            h(
-              'label',
-              {
-                htmlFor: languageSelectId,
-                className: 'text-[13.5px] font-cb-body text-cb-ink'
-              },
-              t('settings.language.label')
-            ),
-            h(
-              'span',
-              { className: 'text-[12px] text-cb-label' },
-              status === 'ready'
-                ? t('settings.language.activeDisplay', { language: activeLanguageLabel })
-                : t('settings.language.unmountedHint')
-            )
+            'label',
+            { htmlFor: dirInputId, className: 'text-[12.5px] font-cb-body text-cb-label' },
+            t('settings.directory.pathLabel')
           ),
           h(
-            'select',
-            {
-              id: languageSelectId,
-              value: status === 'ready' ? (settings?.language ?? 'auto') : 'auto',
-              disabled: status !== 'ready' || langBusy,
-              className:
-                'h-[38px] min-w-[160px] rounded-cb-control border border-solid border-cb-control-edge bg-cb-bg px-3 text-[13.5px] text-cb-ink shadow-cb-input transition-colors outline-none hover:border-cb-control-edge-hover focus-visible:border-cb-accent disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
+            'div',
+            { className: 'flex flex-wrap items-center gap-2.5' },
+            h(Input, {
+              id: dirInputId,
+              className: 'flex-1',
+              value: directoryInput,
+              placeholder: t('settings.directory.pathPlaceholder'),
+              disabled: dirBusy,
               onChange: (evt) => {
-                if (evt.currentTarget instanceof HTMLSelectElement) {
-                  void handleLanguageChange(evt.currentTarget.value)
-                }
+                setDirectoryInput(evt.currentTarget.value)
+                setPendingCandidate(null)
+                setDirectoryMessage(null)
               }
-            },
-            h('option', { value: 'auto' }, t('settings.language.options.auto')),
-            h('option', { value: 'zh-CN' }, t('settings.language.options.zhCN')),
-            h('option', { value: 'en' }, t('settings.language.options.en'))
-          )
-        ),
-        renderBanner(t, languageMessage)
-      )
-    ),
-
-    // Section 3: Require system authentication
-    h(
-      Card,
-      { className: 'border-cb-line bg-cb-surface shadow-none' },
-      h(
-        CardHeader,
-        null,
-        h(CardTitle, null, t('settings.systemAuth.title')),
-        h(CardDescription, null, t('settings.systemAuth.description'))
-      ),
-      h(
-        CardContent,
-        { className: 'flex flex-col gap-3' },
-        capabilitySupported
-          ? h(
-              'div',
+            }),
+            h(
+              Button,
               {
-                className:
-                  'flex items-center justify-between gap-4 rounded-cb-control border border-solid border-cb-line bg-cb-bg px-3.5 py-3'
-              },
-              h(
-                'div',
-                { className: 'flex min-w-0 flex-col gap-0.5' },
-                h(
-                  'label',
-                  {
-                    htmlFor: authSwitchId,
-                    className: 'text-[13.5px] font-cb-body text-cb-ink'
-                  },
-                  t('settings.systemAuth.switchLabel')
-                ),
-                h(
-                  'span',
-                  { className: 'text-[12px] text-cb-label' },
-                  status === 'ready'
-                    ? t('settings.systemAuth.hintReady')
-                    : t('settings.systemAuth.hintUnmounted')
-                )
-              ),
-              h(Switch, {
-                id: authSwitchId,
-                checked: requireSystemAuth,
-                disabled: authBusy || status !== 'ready',
-                onCheckedChange: (checked) => {
-                  void handleToggleRequireSystemAuth(checked)
+                type: 'button',
+                disabled: dirBusy,
+                onClick: () => {
+                  void handleConfirmDirectory()
                 }
-              })
-            )
-          : h(
-              'p',
-              {
-                className:
-                  'rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-[13px] text-cb-label'
               },
-              capState.status === 'loading'
-                ? t('settings.systemAuth.probing')
-                : t('settings.systemAuth.unsupportedNotice')
-            ),
-        status === 'ready' &&
-          deviceAuthorized &&
-          requireSystemAuth &&
-          capState.status === 'ready' &&
-          isExplicitlyUnsupportedSystemAuth(capState.capability) &&
-          unsupportedOsRecoveryEligible
-          ? h(
-              'div',
-              {
-                className:
-                  'flex flex-col gap-3 rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg p-3.5 text-cb-warn'
-              },
-              h(
-                'p',
-                { className: 'text-[13px] font-cb-body' },
-                t('settings.systemAuth.unsupportedOsTitle')
-              ),
-              h(
-                'p',
-                { className: 'text-[13px]' },
-                t('settings.systemAuth.unsupportedOsDisableWarning')
-              ),
-              h(
-                'div',
-                { className: 'flex flex-wrap items-center gap-2' },
-                h(
-                  Button,
-                  {
-                    type: 'button',
-                    variant: 'outline',
-                    size: 'sm',
-                    disabled: authBusy,
-                    onClick: handleKeepAuthAfterRecovery
-                  },
-                  t('settings.systemAuth.keepButton')
-                ),
-                h(
-                  Button,
-                  {
-                    type: 'button',
-                    variant: 'destructive',
-                    size: 'sm',
-                    disabled: authBusy,
-                    onClick: () => {
-                      void handleDisableAfterRecovery()
-                    }
-                  },
-                  t('settings.systemAuth.disableButton')
-                )
-              )
+              dirBusy
+                ? t('settings.directory.checkingButton')
+                : t('settings.directory.confirmButton')
             )
-          : status === 'ready' &&
-              deviceAuthorized &&
-              requireSystemAuth &&
-              capState.status === 'ready' &&
-              isExplicitlyUnsupportedSystemAuth(capState.capability) &&
-              !unsupportedOsRecoveryEligible
+          ),
+          renderBanner(t, directoryMessage),
+          pendingCandidate?.kind === 'empty'
             ? h(
                 'div',
                 {
                   className:
-                    'flex flex-col gap-2.5 rounded-cb-control border border-solid border-cb-line bg-cb-bg p-3.5'
+                    'flex flex-col gap-3 rounded-cb-control border border-solid border-cb-control-edge bg-cb-bg p-3.5'
                 },
                 h(
                   'p',
-                  { className: 'text-[12.5px] text-cb-label' },
-                  t('settings.systemAuth.unsupportedOsReverifyHint')
+                  { className: 'text-[13px] text-cb-ink' },
+                  t('settings.directory.initPrompt', { path: pendingCandidate.rootDir })
+                ),
+                h(
+                  'label',
+                  {
+                    className:
+                      'inline-flex cursor-pointer items-center gap-2 text-[12.5px] text-cb-text'
+                  },
+                  h(Checkbox, { checked: initWithPresets, onCheckedChange: setInitWithPresets }),
+                  t('settings.directory.initWithPresetsLabel')
                 ),
                 h(
                   'div',
                   { className: 'flex flex-wrap items-center gap-2' },
-                  h(Input, {
-                    type: 'password',
-                    value: reverifyInput,
-                    placeholder: t('settings.recovery.inputPlaceholder', {
-                      prefix: RECOVERY_PREFIX
-                    }),
-                    'aria-label': t('settings.recovery.inputLabel'),
-                    className: 'min-w-[200px] flex-1',
-                    onChange: (evt) => {
-                      if (evt.currentTarget instanceof HTMLInputElement) {
-                        setReverifyInput(evt.currentTarget.value)
+                  h(
+                    Button,
+                    {
+                      type: 'button',
+                      disabled: dirBusy,
+                      onClick: () => {
+                        void handleInitializeDirectory(pendingCandidate.rootDir)
                       }
-                    }
-                  }),
+                    },
+                    t('settings.directory.initButton')
+                  ),
+                  h(
+                    Button,
+                    {
+                      type: 'button',
+                      variant: 'outline',
+                      disabled: dirBusy,
+                      onClick: () => {
+                        setPendingCandidate(null)
+                        setInitWithPresets(false)
+                        setDirectoryMessage(null)
+                      }
+                    },
+                    t('actions.cancel')
+                  )
+                )
+              )
+            : null,
+          status === 'ready' && needsRecoveryPrompt && !deviceAuthorized
+            ? h(
+                'div',
+                {
+                  className:
+                    'flex flex-col gap-3 rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg p-3.5 text-cb-warn'
+                },
+                h('p', { className: 'text-[13px]' }, t('settings.directory.recoveryPrompt')),
+                h(
+                  'div',
+                  { className: 'flex flex-wrap items-center gap-2' },
+                  h(
+                    Button,
+                    {
+                      type: 'button',
+                      size: 'sm',
+                      onClick: (evt) => {
+                        focusRecoveryInput(evt.currentTarget.ownerDocument)
+                      }
+                    },
+                    t('settings.directory.recoverAction')
+                  ),
                   h(
                     Button,
                     {
                       type: 'button',
                       variant: 'outline',
                       size: 'sm',
-                      disabled: authBusy || recoveryBusy,
                       onClick: () => {
-                        void handleReverifyUnsupportedOs()
+                        controller.dismissRecoveryPrompt()
                       }
                     },
-                    t('settings.systemAuth.unsupportedOsReverifyButton')
+                    t('actions.later')
                   )
                 )
               )
-            : null,
-        renderBanner(t, authMessage)
-      )
-    ),
-
-    // Section 4: Backup, migration & recovery credential
-    h(
-      Card,
-      { className: 'border-cb-line bg-cb-surface shadow-none' },
-      h(
-        CardHeader,
-        null,
-        h(CardTitle, null, t('settings.recovery.title')),
-        h(CardDescription, null, t('settings.recovery.description'))
+            : null
+        )
       ),
+
+      // Section 2: Language
       h(
-        CardContent,
-        { className: 'flex flex-col gap-3' },
-        status === 'ready' && deviceAuthorized
-          ? h(
+        Card,
+        { className: 'border-cb-line bg-cb-surface shadow-none' },
+        h(
+          CardHeader,
+          null,
+          h(CardTitle, null, t('settings.language.title')),
+          h(CardDescription, null, t('settings.language.description'))
+        ),
+        h(
+          CardContent,
+          { className: 'flex flex-col gap-3' },
+          h(
+            'div',
+            {
+              className:
+                'flex flex-wrap items-center justify-between gap-4 rounded-cb-control border border-solid border-cb-line bg-cb-bg px-3.5 py-3'
+            },
+            h(
               'div',
-              { className: 'flex flex-col gap-3' },
+              { className: 'flex min-w-0 flex-col gap-0.5' },
               h(
-                'dl',
-                { className: 'flex flex-col gap-2.5 text-[13px]' },
-                h(
-                  'div',
-                  {
-                    className:
-                      'flex items-center justify-between gap-3 border-b border-solid border-cb-line pb-2'
-                  },
-                  h(
-                    'dt',
-                    { className: 'shrink-0 whitespace-nowrap text-cb-label' },
-                    t('settings.recovery.currentDirLabel')
-                  ),
-                  h('dd', { className: 'text-right font-cb-mono text-cb-ink' }, directoryPath ?? '')
-                ),
-                h(
-                  'div',
-                  { className: 'flex items-center justify-between gap-3' },
-                  h(
-                    'dt',
-                    { className: 'shrink-0 whitespace-nowrap text-cb-label' },
-                    t('settings.recovery.credentialLabel')
-                  ),
-                  h(
-                    'dd',
-                    {
-                      className: 'text-right font-cb-mono break-all text-cb-ink',
-                      'data-testid': 'recovery-credential-value'
-                    },
-                    revealedCredential ?? MASKED_RECOVERY_PLACEHOLDER
-                  )
-                )
+                'label',
+                {
+                  htmlFor: languageSelectId,
+                  className: 'text-[13.5px] font-cb-body text-cb-ink'
+                },
+                t('settings.language.label')
               ),
               h(
-                'div',
-                { className: 'flex flex-wrap items-center gap-2' },
-                revealedCredential === null
-                  ? h(
-                      Button,
-                      {
-                        type: 'button',
-                        variant: 'outline',
-                        size: 'sm',
-                        disabled: recoveryBusy,
-                        onClick: () => {
-                          void handleRevealCredential()
-                        }
-                      },
-                      t('settings.recovery.revealButton')
-                    )
-                  : h(
-                      Button,
-                      {
-                        type: 'button',
-                        variant: 'outline',
-                        size: 'sm',
-                        onClick: () => {
-                          setRevealedState(null)
-                        }
-                      },
-                      t('settings.recovery.hideButton')
-                    ),
-                h(
-                  Button,
-                  {
-                    type: 'button',
-                    variant: 'outline',
-                    size: 'sm',
-                    disabled: recoveryBusy,
-                    onClick: () => {
-                      void handleCopyCredential()
-                    }
-                  },
-                  t('settings.recovery.copyButton')
-                )
+                'span',
+                { className: 'text-[12px] text-cb-label' },
+                status === 'ready'
+                  ? t('settings.language.activeDisplay', { language: activeLanguageLabel })
+                  : t('settings.language.unmountedHint')
               )
-            )
-          : status === 'ready'
+            ),
+            h(Select, {
+              id: languageSelectId,
+              value: status === 'ready' ? (settings?.language ?? 'auto') : 'auto',
+              disabled: status !== 'ready' || langBusy,
+              className: 'min-w-[160px]',
+              onValueChange: (value: string) => {
+                void handleLanguageChange(value)
+              },
+              items: [
+                { value: 'auto', label: t('settings.language.options.auto') },
+                { value: 'zh-CN', label: t('settings.language.options.zhCN') },
+                { value: 'en', label: t('settings.language.options.en') }
+              ]
+            })
+          ),
+          renderBanner(t, languageMessage)
+        )
+      ),
+
+      // Section 3: Require system authentication
+      h(
+        Card,
+        { className: 'border-cb-line bg-cb-surface shadow-none' },
+        h(
+          CardHeader,
+          null,
+          h(CardTitle, null, t('settings.systemAuth.title')),
+          h(CardDescription, null, t('settings.systemAuth.description'))
+        ),
+        h(
+          CardContent,
+          { className: 'flex flex-col gap-3' },
+          capabilitySupported
             ? h(
                 'div',
-                { className: 'flex flex-col gap-3' },
+                {
+                  className:
+                    'flex items-center justify-between gap-4 rounded-cb-control border border-solid border-cb-line bg-cb-bg px-3.5 py-3'
+                },
                 h(
                   'div',
-                  { className: 'flex items-center justify-between gap-3 text-[13px]' },
+                  { className: 'flex min-w-0 flex-col gap-0.5' },
+                  h(
+                    'label',
+                    {
+                      htmlFor: authSwitchId,
+                      className: 'text-[13.5px] font-cb-body text-cb-ink'
+                    },
+                    t('settings.systemAuth.switchLabel')
+                  ),
                   h(
                     'span',
-                    { className: 'text-cb-label' },
-                    t('settings.recovery.unauthorizedLabel')
-                  ),
-                  h(Badge, { variant: 'warn' }, t('settings.header.unauthorized'))
-                ),
-                h(
-                  'label',
-                  {
-                    htmlFor: recoveryInputId,
-                    className: 'text-[12.5px] font-cb-body text-cb-label'
-                  },
-                  t('settings.recovery.inputLabel')
-                ),
-                h(
-                  'div',
-                  { className: 'flex flex-wrap items-center gap-2.5' },
-                  h(Input, {
-                    id: recoveryInputId,
-                    type: 'password',
-                    className: 'flex-1 font-cb-mono',
-                    value: recoveryInput,
-                    placeholder: t('settings.recovery.inputPlaceholder', {
-                      prefix: RECOVERY_PREFIX
-                    }),
-                    disabled: recoveryBusy,
-                    onChange: (evt) => {
-                      setRecoveryInput(evt.currentTarget.value)
-                    }
-                  }),
-                  h(
-                    Button,
-                    {
-                      type: 'button',
-                      disabled: recoveryBusy,
-                      onClick: () => {
-                        void handleRecoverSubmit()
-                      }
-                    },
-                    recoveryBusy
-                      ? t('settings.recovery.verifyingButton')
-                      : t('settings.recovery.recoverButton')
+                    { className: 'text-[12px] text-cb-label' },
+                    status === 'ready'
+                      ? t('settings.systemAuth.hintReady')
+                      : t('settings.systemAuth.hintUnmounted')
                   )
-                )
+                ),
+                h(Switch, {
+                  id: authSwitchId,
+                  checked: requireSystemAuth,
+                  disabled: authBusy || status !== 'ready',
+                  onCheckedChange: (checked) => {
+                    void handleToggleRequireSystemAuth(checked)
+                  }
+                })
               )
             : h(
                 'p',
@@ -1352,26 +1093,294 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                   className:
                     'rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-[13px] text-cb-label'
                 },
-                t('settings.recovery.unmountedHint')
+                capState.status === 'loading'
+                  ? t('settings.systemAuth.probing')
+                  : t('settings.systemAuth.unsupportedNotice')
               ),
-        renderBanner(t, recoveryMessage),
-        h(
-          'div',
-          { className: 'border-t border-solid border-cb-line pt-3' },
-          h(
-            Button,
-            {
-              type: 'button',
-              variant: 'outline',
-              size: 'sm',
-              onClick: () => {
-                setShowBackupChecklist((prev) => !prev)
-              }
-            },
-            t('settings.recovery.checklistButton')
-          ),
-          showBackupChecklist
+          status === 'ready' &&
+            deviceAuthorized &&
+            requireSystemAuth &&
+            capState.status === 'ready' &&
+            isExplicitlyUnsupportedSystemAuth(capState.capability) &&
+            unsupportedOsRecoveryEligible
             ? h(
+                'div',
+                {
+                  className:
+                    'flex flex-col gap-3 rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg p-3.5 text-cb-warn'
+                },
+                h(
+                  'p',
+                  { className: 'text-[13px] font-cb-body' },
+                  t('settings.systemAuth.unsupportedOsTitle')
+                ),
+                h(
+                  'p',
+                  { className: 'text-[13px]' },
+                  t('settings.systemAuth.unsupportedOsDisableWarning')
+                ),
+                h(
+                  'div',
+                  { className: 'flex flex-wrap items-center gap-2' },
+                  h(
+                    Button,
+                    {
+                      type: 'button',
+                      variant: 'outline',
+                      size: 'sm',
+                      disabled: authBusy,
+                      onClick: handleKeepAuthAfterRecovery
+                    },
+                    t('settings.systemAuth.keepButton')
+                  ),
+                  h(
+                    Button,
+                    {
+                      type: 'button',
+                      variant: 'destructive',
+                      size: 'sm',
+                      disabled: authBusy,
+                      onClick: () => {
+                        void handleDisableAfterRecovery()
+                      }
+                    },
+                    t('settings.systemAuth.disableButton')
+                  )
+                )
+              )
+            : status === 'ready' &&
+                deviceAuthorized &&
+                requireSystemAuth &&
+                capState.status === 'ready' &&
+                isExplicitlyUnsupportedSystemAuth(capState.capability) &&
+                !unsupportedOsRecoveryEligible
+              ? h(
+                  'div',
+                  {
+                    className:
+                      'flex flex-col gap-2.5 rounded-cb-control border border-solid border-cb-line bg-cb-bg p-3.5'
+                  },
+                  h(
+                    'p',
+                    { className: 'text-[12.5px] text-cb-label' },
+                    t('settings.systemAuth.unsupportedOsReverifyHint')
+                  ),
+                  h(
+                    'div',
+                    { className: 'flex flex-wrap items-center gap-2' },
+                    h(Input, {
+                      type: 'password',
+                      value: reverifyInput,
+                      placeholder: t('settings.recovery.inputPlaceholder', {
+                        prefix: RECOVERY_PREFIX
+                      }),
+                      'aria-label': t('settings.recovery.inputLabel'),
+                      className: 'min-w-[200px] flex-1',
+                      onChange: (evt) => {
+                        if (evt.currentTarget instanceof HTMLInputElement) {
+                          setReverifyInput(evt.currentTarget.value)
+                        }
+                      }
+                    }),
+                    h(
+                      Button,
+                      {
+                        type: 'button',
+                        variant: 'outline',
+                        size: 'sm',
+                        disabled: authBusy || recoveryBusy,
+                        onClick: () => {
+                          void handleReverifyUnsupportedOs()
+                        }
+                      },
+                      t('settings.systemAuth.unsupportedOsReverifyButton')
+                    )
+                  )
+                )
+              : null,
+          renderBanner(t, authMessage)
+        )
+      ),
+
+      // Section 4: Backup, migration & recovery credential
+      h(
+        Card,
+        { className: 'border-cb-line bg-cb-surface shadow-none' },
+        h(
+          CardHeader,
+          null,
+          h(CardTitle, null, t('settings.recovery.title')),
+          h(CardDescription, null, t('settings.recovery.description'))
+        ),
+        h(
+          CardContent,
+          { className: 'flex flex-col gap-3' },
+          status === 'ready' && deviceAuthorized
+            ? h(
+                'div',
+                { className: 'flex flex-col gap-3' },
+                h(
+                  'dl',
+                  { className: 'flex flex-col gap-2.5 text-[13px]' },
+                  h(
+                    'div',
+                    {
+                      className:
+                        'flex items-center justify-between gap-3 border-b border-solid border-cb-line pb-2'
+                    },
+                    h(
+                      'dt',
+                      { className: 'shrink-0 whitespace-nowrap text-cb-label' },
+                      t('settings.recovery.currentDirLabel')
+                    ),
+                    h(
+                      'dd',
+                      { className: 'text-right font-cb-mono text-cb-ink' },
+                      directoryPath ?? ''
+                    )
+                  ),
+                  h(
+                    'div',
+                    { className: 'flex items-center justify-between gap-3' },
+                    h(
+                      'dt',
+                      { className: 'shrink-0 whitespace-nowrap text-cb-label' },
+                      t('settings.recovery.credentialLabel')
+                    ),
+                    h(
+                      'dd',
+                      {
+                        className: 'text-right font-cb-mono break-all text-cb-ink',
+                        'data-testid': 'recovery-credential-value'
+                      },
+                      revealedCredential ?? MASKED_RECOVERY_PLACEHOLDER
+                    )
+                  )
+                ),
+                h(
+                  'div',
+                  { className: 'flex flex-wrap items-center gap-2' },
+                  revealedCredential === null
+                    ? h(
+                        Button,
+                        {
+                          type: 'button',
+                          variant: 'outline',
+                          size: 'sm',
+                          disabled: recoveryBusy,
+                          onClick: () => {
+                            void handleRevealCredential()
+                          }
+                        },
+                        t('settings.recovery.revealButton')
+                      )
+                    : h(
+                        Button,
+                        {
+                          type: 'button',
+                          variant: 'outline',
+                          size: 'sm',
+                          onClick: () => {
+                            setRevealedState(null)
+                          }
+                        },
+                        t('settings.recovery.hideButton')
+                      ),
+                  h(SecureCopyButton, {
+                    variant: 'outline',
+                    size: 'sm',
+                    disabled: recoveryBusy,
+                    label: t('settings.recovery.copyButton'),
+                    copiedLabel: t('actions.copied'),
+                    onCopy: handleCopyCredential
+                  })
+                )
+              )
+            : status === 'ready'
+              ? h(
+                  'div',
+                  { className: 'flex flex-col gap-3' },
+                  h(
+                    'div',
+                    { className: 'flex items-center justify-between gap-3 text-[13px]' },
+                    h(
+                      'span',
+                      { className: 'text-cb-label' },
+                      t('settings.recovery.unauthorizedLabel')
+                    ),
+                    h(Badge, { variant: 'warn' }, t('settings.header.unauthorized'))
+                  ),
+                  h(
+                    'label',
+                    {
+                      htmlFor: recoveryInputId,
+                      className: 'text-[12.5px] font-cb-body text-cb-label'
+                    },
+                    t('settings.recovery.inputLabel')
+                  ),
+                  h(
+                    'div',
+                    { className: 'flex flex-wrap items-center gap-2.5' },
+                    h(Input, {
+                      id: recoveryInputId,
+                      type: 'password',
+                      className: 'flex-1 font-cb-mono',
+                      value: recoveryInput,
+                      placeholder: t('settings.recovery.inputPlaceholder', {
+                        prefix: RECOVERY_PREFIX
+                      }),
+                      disabled: recoveryBusy,
+                      onChange: (evt) => {
+                        setRecoveryInput(evt.currentTarget.value)
+                      }
+                    }),
+                    h(
+                      Button,
+                      {
+                        type: 'button',
+                        disabled: recoveryBusy,
+                        onClick: () => {
+                          void handleRecoverSubmit()
+                        }
+                      },
+                      recoveryBusy
+                        ? t('settings.recovery.verifyingButton')
+                        : t('settings.recovery.recoverButton')
+                    )
+                  )
+                )
+              : h(
+                  'p',
+                  {
+                    className:
+                      'rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-[13px] text-cb-label'
+                  },
+                  t('settings.recovery.unmountedHint')
+                ),
+          renderBanner(t, recoveryMessage),
+          h(
+            Collapsible.Root,
+            {
+              open: showBackupChecklist,
+              onOpenChange: setShowBackupChecklist,
+              className: 'border-t border-solid border-cb-line pt-3'
+            },
+            h(
+              Collapsible.Trigger,
+              {
+                className: cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'group gap-1.5')
+              },
+              t('settings.recovery.checklistButton'),
+              h(ChevronDown, {
+                className:
+                  'size-3.5 text-cb-label transition-transform duration-200 group-data-panel-open:rotate-180 motion-reduce:transition-none',
+                'aria-hidden': 'true'
+              })
+            ),
+            h(
+              Collapsible.Panel,
+              { className: 'overflow-hidden' },
+              h(
                 'ol',
                 {
                   className:
@@ -1380,7 +1389,8 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                 h('li', null, t('settings.recovery.checklistStep1')),
                 h('li', null, t('settings.recovery.checklistStep2'))
               )
-            : null
+            )
+          )
         )
       )
     )

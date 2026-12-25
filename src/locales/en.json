@@ -45,7 +45,10 @@
     "clearFilters": "Clear filters",
     "resetWidths": "Reset widths",
     "removeFromView": "Remove from view",
-    "viewRecord": "View record"
+    "viewRecord": "View record",
+    "moreActions": "More actions",
+    "filter": "Filter",
+    "copied": "Copied"
   },
   "fieldKinds": {
     "text": "Text",
@@ -171,9 +174,9 @@
     "records": {
       "allTemplates": "All records",
       "searchLabel": "Search records",
-      "searchPlaceholder": "Search public & extra fields (e.g. Aliyun OPS-42)",
+      "searchPlaceholder": "Search IDs, public and extra fields",
       "noTemplatesTitle": "No templates yet",
-      "noTemplatesDescription": "Create a template from blank using shared fields, then start adding records.",
+      "noTemplatesDescription": "Choose a preset or create a template to define the fields in your records.",
       "noRecordsTitle": "No records yet",
       "noRecordsDescription": "Add your first record using an enabled template.",
       "noMatchesTitle": "No matching records",
@@ -212,7 +215,11 @@
       "openViewsConfig": "Open _config/views.json",
       "recheckDirectory": "Re-check directory",
       "syncErrorTitle": "External sync failed",
-      "unreadableRecordsTitle": "Some record files could not be read"
+      "unreadableRecordsTitle": "Some record files could not be read",
+      "detailTitle": "Record details",
+      "emptyFieldsToggle": "Empty fields ({{count}})",
+      "recordActionsAria": "Record actions",
+      "contextMenuCopyPrimary": "Copy primary field"
     },
     "views": {
       "allRecords": "All records",
@@ -251,13 +258,17 @@
       "sortClearAll": "Clear all",
       "sortRemove": "Remove sort rule",
       "sortToggleDir": "Toggle sort direction",
-      "sortPriorityAria": "Priority {{index}}"
-    }
+      "sortPriorityAria": "Priority {{index}}",
+      "filterTitle": "Filter by column",
+      "tableActionsAria": "Table actions"
+    },
+    "statusLabel": "Directory and verification",
+    "templateActions": "Template actions"
   },
   "viewEditor": {
     "createTitle": "New view",
     "editTitle": "Edit view",
-    "description": "Choose which templates appear in this tab. Layout mode, search, and filters always stay temporary.",
+    "description": "Choose which templates to include. Search, filters and temporary merges apply to this pane only.",
     "nameLabel": "View name",
     "namePlaceholder": "Example: Cloud Services",
     "templatesLabel": "Templates in view",
@@ -334,6 +345,7 @@
     "newBadge": "New field",
     "existingBadge": "Saved field",
     "lockedKindBadge": "Locked",
+    "jumpToAddField": "Add field",
     "validation": {
       "templateNameRequired": "Enter a template name.",
       "fieldNameRequired": "Enter a shared field name.",
@@ -381,7 +393,7 @@
       "empty": "No shared fields yet.",
       "enabledBadge": "Enabled",
       "disabledBadge": "Disabled",
-      "lockedHint": "Field type and YAML property name remain permanently locked, even with zero references.",
+      "lockedHint": "Shared fields can be reused across templates. Type and YAML property are fixed after the first save.",
       "refCounts": "{{templates}} templates · {{records}} records",
       "usedBy": "Used by: {{names}}",
       "usedByNone": "Unused by templates",
@@ -392,9 +404,15 @@
       "savedNotice": "Shared field updated.",
       "deleteConfirmTitle": "Delete shared field \"{{name}}\"?",
       "deleteConfirmDescription": "Verified zero template and record references. Deleting removes only this field definition.",
-      "deleteBlockedNotice": "Cannot delete while referenced by templates or records. Disable it instead.",
+      "deleteBlockedNotice": "Fields used by templates or records can only be disabled.",
       "deletedNotice": "Shared field \"{{name}}\" deleted.",
-      "deleteUnverifiableNotice": "Cannot confirm references ({{paths}}). Permanent deletion is disabled until resolved."
+      "deleteUnverifiableNotice": "Cannot confirm references ({{paths}}). Permanent deletion is disabled until resolved.",
+      "encryptedOnly": "Encrypted only",
+      "columnField": "Field",
+      "columnKind": "Type",
+      "columnProperty": "YAML property",
+      "columnUsage": "Usage",
+      "columnActions": "Actions"
     },
     "lists": {
       "empty": "No option lists yet.",
@@ -427,13 +445,18 @@
       "hideAction": "Hide",
       "showAction": "Show",
       "saveListButton": "Save list",
-      "savedNotice": "Option list saved."
+      "savedNotice": "Option list saved.",
+      "colorLabel": "Option color",
+      "iconLabel": "Icon type"
     },
     "presets": {
       "login-account": "Login Account",
       "email-account": "Email Account",
       "access-key": "Access Key"
-    }
+    },
+    "back": "Back to records",
+    "search": "Search by name or property",
+    "noMatches": "No results found."
   },
   "totp": {
     "invalidSeed": "Invalid TOTP seed or otpauth URI.",
@@ -459,7 +482,7 @@
   "recordEditor": {
     "createTitle": "New record",
     "editTitle": "Edit record · {{id}}",
-    "createDescription": "Fill in template fields and optional per-record extra fields.",
+    "createDescription": "Fill in the template fields. Extra fields belong to this record only.",
     "editDescription": "Only modified fields are written. Untouched ciphertexts, historical choices, and unknown properties are preserved.",
     "templateSelectLabel": "Template",
     "templateLockedLabel": "Template: {{name}}",
@@ -508,7 +531,9 @@
     "reloadLatest": "Reload latest",
     "encryptedBooleanKeepOption": "Keep existing (unchanged)",
     "encryptedChoiceKeepHint": "Leave unselected to keep existing ciphertext; select values to replace it.",
-    "localChoicePlaceholder": "Comma-separated values…"
+    "localChoicePlaceholder": "Comma-separated values…",
+    "sectionDetails": "Details",
+    "sectionProtected": "Protected secrets"
   },
   "confirmDialogs": {
     "encryptPending": {

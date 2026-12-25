@@ -3,53 +3,63 @@
   .cb-root *,
   .cb-root *::before,
   .cb-root *::after {
-    @apply box-border border-cb-line;
+    box-sizing: border-box;
+    border-color: var(--cb-line);
     /* With Preflight off, border-solid alone would add 3px on the other sides. */
     border-width: 0;
   }
 
   .cb-root {
-    @apply text-left font-cb text-[14px] leading-[1.5] tracking-normal text-cb-text;
+    text-align: left;
+    font-family: var(--cb-font);
+    font-size: 14px;
+    line-height: 1.5;
+    letter-spacing: 0;
+    color: var(--cb-text);
     -webkit-font-smoothing: antialiased;
     /* Obsidian otherwise shows every aria-label as a second hover popup. */
     --no-tooltip: true;
   }
 
   .cb-root:not(.cb-portal-root) {
-    @apply bg-cb-canvas;
+    background-color: var(--cb-canvas);
   }
 
   .cb-root.cb-portal-root {
-    @apply pointer-events-none static bg-transparent;
+    pointer-events: none;
+    position: static;
+    background-color: transparent;
     container-type: normal;
   }
 
   .cb-root.cb-workbench-host,
   .cb-root .cb-workbench-host {
-    @apply isolate min-w-0;
+    isolation: isolate;
+    min-width: 0;
     container: cb / inline-size;
   }
 
   .cb-root p,
   .cb-root figure {
-    @apply m-0;
+    margin: 0;
   }
 
   .cb-root h1,
   .cb-root h2,
   .cb-root h3 {
-    @apply text-balance;
+    text-wrap: balance;
   }
 
   .cb-root a {
-    @apply text-primary no-underline;
+    color: var(--primary);
+    text-decoration: none;
   }
 }
 
 /* Obsidian styles headings and form controls outside cascade layers. Keep these
    resets unlayered and below the specificity of component utilities. */
 .cb-root :is(h1, h2, h3, h4) {
-  @apply m-0;
+  margin: 0;
 }
 
 .cb-root table {
@@ -59,8 +69,16 @@
 }
 
 .cb-root button:where(:not(.clickable-icon)) {
-  @apply m-0 h-auto appearance-none rounded-none bg-transparent bg-none p-0 text-inherit;
-  @apply cursor-pointer touch-manipulation;
+  margin: 0;
+  height: auto;
+  appearance: none;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
   border: 0 solid transparent;
   box-shadow: none;
   font: inherit;
@@ -69,13 +87,21 @@
 }
 
 .cb-root button:where(:not(.clickable-icon)):where(:hover, :active) {
-  @apply bg-transparent bg-none;
+  background-color: transparent;
+  background-image: none;
   box-shadow: none;
 }
 
 .cb-root input:where(:not([type='checkbox']):not([type='radio'])),
 .cb-root :is(textarea, select) {
-  @apply m-0 h-auto appearance-none rounded-none bg-transparent bg-none p-0 text-inherit;
+  margin: 0;
+  height: auto;
+  appearance: none;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none;
+  padding: 0;
+  color: inherit;
   border: 0 solid transparent;
   box-shadow: none;
   font: inherit;
@@ -83,31 +109,93 @@
 
 .cb-root input:where(:not([type='checkbox']):not([type='radio'])):where(:hover, :focus, :active),
 .cb-root :is(textarea, select):where(:hover, :focus, :active) {
-  @apply border-transparent bg-transparent;
+  border-color: transparent;
+  background-color: transparent;
   box-shadow: none;
 }
 
-/* Accessible >=3:1 :focus-visible ring for keyboard-focused controls in .cb-root. */
-.cb-root.cb-root.cb-root
+/* Text controls already show a caret. Give them one active edge, and reserve
+   the keyboard outline for actionable controls, never an entire panel. */
+.cb-root.cb-root :is(input[data-slot='input'], textarea[data-slot='textarea']):focus {
+  border-color: var(--cb-accent);
+  outline: none;
+  box-shadow: none;
+}
+.cb-root.cb-root :is(input, textarea)[aria-invalid='true']:focus {
+  border-color: var(--cb-danger);
+}
+
+.cb-root.cb-root
   :is(
     button,
     a,
-    input:not(.prompt-input),
-    select,
-    textarea,
     summary,
-    [tabindex]:not([tabindex='-1']),
-    [role='button'],
     [role='tab'],
-    [role='switch']
+    [role='switch'],
+    [role='checkbox'],
+    [role='separator']
   ):focus-visible {
   outline: var(--cb-focus-ring);
   outline-offset: var(--cb-focus-offset);
-  @apply z-2;
+  box-shadow: none;
 }
-
-.cb-root .cb-sr-only {
-  @apply sr-only;
+.cb-root.cb-root [data-slot='select'][aria-expanded='true'] {
+  outline: none;
+  border-color: var(--cb-accent);
+}
+.cb-root.cb-root :is([role='option'], [role='tabpanel'], [role='listbox']):focus {
+  outline: none;
+}
+.cb-root [data-slot='tabs-content'][hidden] {
+  display: none;
+}
+.cb-root :is(input, textarea) {
+  caret-color: var(--cb-accent);
+}
+.cb-root ::selection {
+  background-color: color-mix(in srgb, var(--cb-accent) 24%, transparent);
+}
+.cb-root dl,
+.cb-root dd {
+  margin: 0;
+}
+.cb-root [data-slot='drawer-body'] {
+  overflow-wrap: anywhere;
+}
+.cb-root [data-slot='drawer-body'] :where(section, fieldset) {
+  flex-shrink: 0;
+}
+.cb-root [data-slot='drawer-body'] label {
+  min-width: 0;
+}
+.cb-root [data-slot='popover-content'] {
+  max-height: min(72vh, var(--available-height));
+  overflow-y: auto;
+}
+.cb-root .cb-manager {
+  overflow-wrap: anywhere;
+}
+.cb-root .cb-manager .cb-config-row > div:first-child > div:first-child {
+  flex-basis: 220px;
+}
+.cb-root .cb-settings-host,
+.cb-root.cb-settings-host {
+  container: cb / inline-size;
+}
+.cb-settings-host.cb-root [data-slot='card'] {
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--cb-line);
+  background: transparent;
+}
+.cb-settings-host.cb-root :is([data-slot='card-header'], [data-slot='card-content']) {
+  padding-inline: 0;
+}
+.cb-settings-host.cb-root > div {
+  background: var(--cb-bg);
+}
+.cb-root.cb-select-portal {
+  background: transparent;
 }
 
 .cb-root .cb-secret-masked {
@@ -118,10 +206,135 @@
 .cb-root .cb-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--cb-scroll-thumb) transparent;
+  overscroll-behavior: contain;
+}
+
+.cb-root .cb-scroll-stable {
+  scrollbar-gutter: stable;
 }
 
 .view-content.cb-view-content,
 .cb-view-content {
   padding: 0;
   overflow: hidden;
+}
+
+.cb-root.cb-workbench-host {
+  position: relative;
+  container: cb / size;
+}
+
+.cb-root .cb-browser {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.cb-root .cb-detail {
+  overflow-wrap: anywhere;
+  background: var(--cb-surface);
+}
+
+.cb-root .cb-detail :is(dt, dd, pre) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cb-root .cb-detail dd {
+  margin: 0;
+}
+
+.cb-root .cb-detail pre {
+  overflow-wrap: anywhere;
+}
+
+.cb-root .cb-tables [data-selected='true'] {
+  background: color-mix(in srgb, var(--cb-soft) 72%, var(--cb-bg));
+}
+
+.cb-root .cb-tables tr[data-selected='true'] td {
+  border-bottom-color: color-mix(in srgb, var(--cb-accent) 22%, var(--cb-line));
+}
+
+.cb-root .cb-tables tr[data-selected='true'] [data-slot='record-select-btn'] {
+  color: var(--cb-accent);
+  font-weight: var(--cb-weight-heading);
+}
+
+.cb-root .cb-records input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* Reveal muted sort icons only on hover-capable pointers or keyboard focus. */
+.cb-root .cb-sort-idle-icon {
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cb-root th:hover .cb-sort-idle-icon {
+    opacity: 0.55;
+  }
+}
+
+.cb-root th button:focus-visible .cb-sort-idle-icon {
+  opacity: 0.7;
+}
+
+@container cb (min-width: 930px) {
+  .cb-root .cb-browser {
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 33cqi, 460px);
+    flex: 1 1 0%;
+    min-height: 0;
+  }
+
+  .cb-root .cb-browser > :is(.cb-list-pane, .cb-detail) {
+    min-height: 0;
+  }
+
+  .cb-root .cb-browser .cb-detail {
+    overflow-y: auto;
+    border-left: 1px solid var(--cb-line);
+  }
+
+  .cb-root .cb-tables > section:only-child {
+    height: 100%;
+  }
+
+  .cb-root .cb-tables > section:only-child > section {
+    max-height: none;
+    flex: 1;
+  }
+}
+
+@container cb (max-width: 929px) {
+  .cb-root .cb-browser .cb-detail-inline {
+    border-top: 1px solid var(--cb-line);
+  }
+}
+
+.cb-root .cb-detail .cb-detail-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--cb-surface);
+  padding-top: var(--cb-pad);
+}
+
+.cb-root .cb-records[hidden] {
+  display: none;
+}
+
+.cb-root .cb-view-tabs-list::-webkit-scrollbar {
+  display: none;
+}
+
+.cb-root .cb-view-tabs-list {
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-root .cb-sort-idle-icon {
+    transition: none;
+  }
 }
