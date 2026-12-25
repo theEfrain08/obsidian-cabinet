@@ -24,7 +24,7 @@ import {
   TEST_MANIFEST
 } from '../fixtures/plugin'
 import { chooseOption } from '../fixtures/select'
-import { cleanupWorkbench, findDetailRow, openWorkbench } from './fixtures'
+import { cleanupWorkbench, findDetailRow, openRecordDetail, openWorkbench } from './fixtures'
 
 afterEach(cleanupWorkbench)
 
@@ -83,6 +83,7 @@ describe('Revealing and copying protected values', () => {
       expect(schema.fields.f_totp?.kind).toBe('totp')
 
       // Reveal TOTP -> shows 6-digit code
+      await openRecordDetail()
       fireEvent.click(within(document.body).getByRole('button', { name: 'Show TOTP Seed' }))
       await waitFor(() => {
         expect(within(document.body).getByRole('button', { name: 'Copy code' })).toBeTruthy()
@@ -111,7 +112,7 @@ describe('Revealing and copying protected values', () => {
         ).toBeNull()
       })
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -202,6 +203,7 @@ describe('Revealing and copying protected values', () => {
 
       await openWorkbench(app)
       expect((await within(document.body).findAllByText('TotpRecord')).length).toBeGreaterThan(0)
+      await openRecordDetail()
 
       // 1. Masked copy on template TOTP must copy 8-digit generated code, NEVER otpauth URI
       const totpMainRow = findDetailRow('TOTP Main')
@@ -278,7 +280,7 @@ describe('Revealing and copying protected values', () => {
       })
       expect(writeText).toHaveBeenCalledTimes(4)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -361,7 +363,7 @@ describe('Revealing and copying protected values', () => {
       )
       expect(dec).toEqual({ ok: true, value: exactMultiline })
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -432,6 +434,7 @@ describe('Revealing and copying protected values', () => {
       expect((await within(document.body).findAllByText('AuthFirstRecord')).length).toBeGreaterThan(
         0
       )
+      await openRecordDetail()
 
       const totpRow = findDetailRow('TOTP Main')
       fireEvent.click(within(totpRow).getByRole('button', { name: 'Copy' }))
@@ -443,7 +446,7 @@ describe('Revealing and copying protected values', () => {
       expect(writeText).toHaveBeenLastCalledWith(expectedT0.code)
       expect(writeText.mock.calls.flat().join('\n')).not.toContain(base32Seed)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -518,6 +521,7 @@ describe('Revealing and copying protected values', () => {
       expect(
         (await within(document.body).findAllByText('OrphanTotpRecord')).length
       ).toBeGreaterThan(0)
+      await openRecordDetail()
 
       const oldRow = findDetailRow('f_totp_old')
       expect(within(oldRow).queryByRole('button', { name: 'Copy' })).toBeNull()
@@ -526,7 +530,7 @@ describe('Revealing and copying protected values', () => {
       expect(oldRow.textContent).not.toContain(base32Seed)
       expect(writeText).not.toHaveBeenCalled()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -586,15 +590,18 @@ describe('Revealing and copying protected values', () => {
 
       await openWorkbench(app)
       expect((await within(document.body).findAllByText('SearchTargetA')).length).toBeGreaterThan(0)
+      await openRecordDetail()
 
       const entered = createDeferred<void>()
       const originalDecrypt = plugin.protection.decryptField.bind(plugin.protection)
-      vi.spyOn(plugin.protection, 'decryptField').mockImplementation(async (...args) => {
-        const res = await originalDecrypt(...args)
-        entered.resolve()
-        await gate.promise
-        return res
-      })
+      const decrypt = vi
+        .spyOn(plugin.protection, 'decryptField')
+        .mockImplementationOnce(async (...args) => {
+          const res = await originalDecrypt(...args)
+          entered.resolve()
+          await gate.promise
+          return res
+        })
 
       const totpRow = findDetailRow('TOTP Main')
       fireEvent.click(within(totpRow).getByRole('button', { name: 'Copy' }))
@@ -606,12 +613,14 @@ describe('Revealing and copying protected values', () => {
         expect(document.body.contains(totpRow)).toBe(false)
       })
 
-      gate.resolve()
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await act(async () => {
+        gate.resolve()
+        await decrypt.mock.results[0]!.value
+      })
       expect(writeText).not.toHaveBeenCalled()
     } finally {
       gate.resolve()
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -672,6 +681,8 @@ describe('Revealing and copying protected values', () => {
       await waitFor(() =>
         expect(within(leaf2.view!.contentEl).getAllByText('TwoPaneAuth').length).toBeGreaterThan(0)
       )
+      await openRecordDetail(view.contentEl)
+      await openRecordDetail(leaf2.view!.contentEl)
 
       // 1. First reveal regular encrypted field on pane 1 -> auth 1x
       fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Show Password' }))
@@ -699,6 +710,7 @@ describe('Revealing and copying protected values', () => {
       expect(within(view.contentEl).queryByText('PW-FIRST-1')).toBeNull()
 
       // 5. Blur mid-auth rejects late success and leaves viewVerified === false
+      const decrypt = vi.spyOn(plugin.protection, 'decryptField')
       const authEntered = createDeferred<void>()
       const authGate = createDeferred<{ ok: true }>()
       authSpy.mockImplementationOnce(async () => {
@@ -710,8 +722,10 @@ describe('Revealing and copying protected values', () => {
       act(() => {
         plugin.handleWindowBlur()
       })
-      authGate.resolve({ ok: true })
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await act(async () => {
+        authGate.resolve({ ok: true })
+        await decrypt.mock.results[0]!.value
+      })
       expect(plugin.store.getState().viewVerified).toBe(false)
       expect(within(view.contentEl).queryByText('PW-FIRST-1')).toBeNull()
 
@@ -736,8 +750,10 @@ describe('Revealing and copying protected values', () => {
           pendingEncryptLocalOps: []
         }
       )
-      cipherGate.resolve({ ok: true })
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await act(async () => {
+        cipherGate.resolve({ ok: true })
+        await decrypt.mock.results[1]!.value
+      })
       expect(plugin.store.getState().viewVerified).toBe(false)
       expect(within(view.contentEl).queryByText('PW-FIRST-1')).toBeNull()
       expect(within(view.contentEl).queryByText('PW-ROTATED-2')).toBeNull()
@@ -749,7 +765,7 @@ describe('Revealing and copying protected values', () => {
       expect(plugin.store.getState().viewVerified).toBe(false)
       expect(within(view.contentEl).queryByText('PW-ROTATED-2')).toBeNull()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -824,6 +840,7 @@ describe('Revealing and copying protected values', () => {
       expect((await within(document.body).findAllByText('SchemaDriftTotp')).length).toBeGreaterThan(
         0
       )
+      await openRecordDetail()
 
       // 1. Reveal while definition present, then delete definition -> plaintext clears & buttons disappear
       fireEvent.click(
@@ -858,12 +875,14 @@ describe('Revealing and copying protected values', () => {
       // 3. Change kind during pending decrypt -> invalidates request (0 extra writes)
       const entered = createDeferred<void>()
       const originalDecrypt = plugin.protection.decryptField.bind(plugin.protection)
-      vi.spyOn(plugin.protection, 'decryptField').mockImplementationOnce(async (...args) => {
-        const res = await originalDecrypt(...args)
-        entered.resolve()
-        await kindGate.promise
-        return res
-      })
+      const decrypt = vi
+        .spyOn(plugin.protection, 'decryptField')
+        .mockImplementationOnce(async (...args) => {
+          const res = await originalDecrypt(...args)
+          entered.resolve()
+          await kindGate.promise
+          return res
+        })
       fireEvent.click(within(findDetailRow('TOTP Old')).getByRole('button', { name: 'Copy' }))
       await entered.promise
       const changedKind: SchemaConfig = {
@@ -877,12 +896,14 @@ describe('Revealing and copying protected values', () => {
       await waitFor(() =>
         expect(plugin.store.getState().schema?.fields.f_totp_old?.kind).toBe('text')
       )
-      kindGate.resolve()
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await act(async () => {
+        kindGate.resolve()
+        await decrypt.mock.results[0]!.value
+      })
       expect(writeText).toHaveBeenCalledTimes(1)
     } finally {
       kindGate.resolve()
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -954,9 +975,11 @@ describe('Revealing and copying protected values', () => {
 
       const originalDecrypt = plugin.protection.decryptField.bind(plugin.protection)
 
+      const decrypt = vi.spyOn(plugin.protection, 'decryptField')
+
       // 1. Search switches A -> B before decrypt resolves -> 0 writes
       const entered1 = createDeferred<void>()
-      vi.spyOn(plugin.protection, 'decryptField').mockImplementationOnce(async (...args) => {
+      decrypt.mockImplementationOnce(async (...args) => {
         const res = await originalDecrypt(...args)
         entered1.resolve()
         await switchGate.promise
@@ -966,9 +989,13 @@ describe('Revealing and copying protected values', () => {
       await entered1.promise
       const searchInput = within(document.body).getByLabelText('Search records')
       fireEvent.change(searchInput, { target: { value: 'RecB' } })
-      await waitFor(() => expect(findDetailRow('Title').textContent).toContain('RecB'))
-      switchGate.resolve()
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="drawer-content"][data-open]')).toBeNull()
+      )
+      await act(async () => {
+        switchGate.resolve()
+        await decrypt.mock.results[0]!.value
+      })
       expect(writeText).not.toHaveBeenCalled()
 
       // 2. Quick A -> B -> A invalidates old promise
@@ -976,7 +1003,7 @@ describe('Revealing and copying protected values', () => {
       clickRecordRow('RecA')
       await waitFor(() => expect(findDetailRow('Title').textContent).toContain('RecA'))
       const entered2 = createDeferred<void>()
-      vi.spyOn(plugin.protection, 'decryptField').mockImplementationOnce(async (...args) => {
+      decrypt.mockImplementationOnce(async (...args) => {
         const res = await originalDecrypt(...args)
         entered2.resolve()
         await bounceGate.promise
@@ -988,8 +1015,10 @@ describe('Revealing and copying protected values', () => {
       await waitFor(() => expect(findDetailRow('Title').textContent).toContain('RecB'))
       clickRecordRow('RecA')
       await waitFor(() => expect(findDetailRow('Title').textContent).toContain('RecA'))
-      bounceGate.resolve()
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await act(async () => {
+        bounceGate.resolve()
+        await decrypt.mock.results[1]!.value
+      })
       expect(writeText).not.toHaveBeenCalled()
 
       // 3. Reveal A, search NONE-TEST -> empty -> clear -> A stays masked (never auto-restores)
@@ -1032,12 +1061,14 @@ describe('Revealing and copying protected values', () => {
       fireEvent.click(filterTrigger)
       await chooseOption(await within(document.body).findByLabelText('Filter field'), 'f_grp')
       await chooseOption(await within(document.body).findByLabelText('Filter value'), 'GrpB')
+      await waitFor(() => expect(within(document.body).queryByText('SEC-A')).toBeNull())
+      clickRecordRow('RecB')
       await waitFor(() => expect(findDetailRow('Title').textContent).toContain('RecB'))
       expect(within(document.body).queryByText('SEC-A')).toBeNull()
     } finally {
       switchGate.resolve()
       bounceGate.resolve()
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
@@ -1180,7 +1211,7 @@ describe('Viewing verification and pane isolation', () => {
     } finally {
       release.resolve()
       app.vault.onProcess = null
-      plugin.onunload()
+      plugin.unload()
     }
     const restarted = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
     try {
@@ -1190,7 +1221,7 @@ describe('Viewing verification and pane isolation', () => {
       expect(restarted.protection.getState().requireSystemAuth).toBe(true)
       expect(restarted.protection.getState().viewVerified).toBe(false)
     } finally {
-      restarted.onunload()
+      restarted.unload()
     }
   })
 
@@ -1200,6 +1231,7 @@ describe('Viewing verification and pane isolation', () => {
     const release = createDeferred<void>()
     try {
       const { view } = await openWorkbench(app)
+      await openRecordDetail(view.contentEl)
       const decrypt = plugin.protection.decryptField
       const spy = vi
         .spyOn(plugin.protection, 'decryptField')
@@ -1237,7 +1269,7 @@ describe('Viewing verification and pane isolation', () => {
     } finally {
       release.resolve()
       app.vault.onRead = null
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -1257,6 +1289,7 @@ describe('Viewing verification and pane isolation', () => {
         await waitFor(() => expect(state().schema?.fields.f_totp_old?.kind).toBe('text'))
         await actions.recheckDirectory?.()
         await openWorkbench(app)
+        await openRecordDetail()
         const decrypt = vi.spyOn(plugin.protection, 'decryptField')
         fireEvent.click(within(findDetailRow('TOTP Old')).getByRole('button', { name: 'Copy' }))
         await waitFor(() => expect(decrypt).toHaveBeenCalledOnce())
@@ -1273,7 +1306,7 @@ describe('Viewing verification and pane isolation', () => {
         await waitFor(() => expect(writeText).toHaveBeenCalledOnce())
         expect(/^\d{6}$/.test(writeText.mock.calls[0]![0])).toBe(true)
       } finally {
-        plugin.onunload()
+        plugin.unload()
       }
     }
   )
@@ -1291,6 +1324,8 @@ describe('Viewing verification and pane isolation', () => {
       await waitFor(() => expect(state().snapshotsByPath[path]?.rawContent === raw).toBe(true))
       const { view } = await openWorkbench(app)
       await waitFor(() => expect(view.contentEl.textContent).toContain('TwoPaneAuth'))
+      await openRecordDetail(view.contentEl)
+      expect(findDetailRow('Title').textContent).toContain('TwoPaneAuth')
       expect(state().viewVerified).toBe(false)
       expect(view.contentEl.textContent?.includes('DEMO_SYNTH_MARKER')).toBe(false)
       expect(JSON.stringify(state().derivedByPath).includes('DEMO_SYNTH_MARKER')).toBe(false)
@@ -1302,7 +1337,7 @@ describe('Viewing verification and pane isolation', () => {
       )
     } finally {
       logs.forEach((log) => log.mockRestore())
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -1314,6 +1349,7 @@ describe('Viewing verification and pane isolation', () => {
       const release = createDeferred<void>()
       try {
         const { view } = await openWorkbench(app)
+        await openRecordDetail(view.contentEl)
         const pane = within(view.contentEl)
         const decrypt = plugin.protection.decryptField
         const spy = vi
@@ -1344,7 +1380,7 @@ describe('Viewing verification and pane isolation', () => {
         expect(spy).toHaveBeenCalledTimes(3)
       } finally {
         release.resolve()
-        plugin.onunload()
+        plugin.unload()
       }
     }
   )
@@ -1361,6 +1397,7 @@ describe('Viewing verification and pane isolation', () => {
         await saveDirectorySchema(io, 'Second', schema, second.inspection.schemaRaw)
         const raw = app.vault.getFileText(path)
         const { view } = await openWorkbench(app)
+        await openRecordDetail(view.contentEl)
         const login = schema.templates.t_login!
         const stricter = {
           ...schema,
@@ -1386,7 +1423,7 @@ describe('Viewing verification and pane isolation', () => {
         expect(within(document.body).queryByRole('alertdialog')).toBeNull()
         expect(app.vault.getFileText(path) === raw).toBe(true)
       } finally {
-        plugin.onunload()
+        plugin.unload()
       }
     }
   )
@@ -1404,6 +1441,7 @@ describe('Viewing verification and pane isolation', () => {
         expect(state().views?.views[0]?.tables.t_login?.widths?.f_title).toBe(160)
       )
       const { view } = await openWorkbench(app)
+      await openRecordDetail(view.contentEl)
       fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Edit' }))
       const dialog = await within(document.body).findByRole('dialog')
       fireEvent.change(within(dialog).getByDisplayValue('TwoPaneAuth'), {
@@ -1426,7 +1464,7 @@ describe('Viewing verification and pane isolation', () => {
       await controller.confirmDirectory('Cabinet')
       expect(within(document.body).queryByRole('dialog')).toBeNull()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
   it.each(['returned', 'background', 'hidden', 'twice', 'locked', 'cancelled'] as const)(
@@ -1435,6 +1473,7 @@ describe('Viewing verification and pane isolation', () => {
       const { plugin, app, state, auth, writeText } = await setup()
       try {
         const { view } = await openWorkbench(app)
+        await openRecordDetail(view.contentEl)
         const other = app.workspace.getLeaf('tab')
         await other.setViewState({ type: 'cabinet-workbench', active: true })
         document.body.appendChild(other.view!.contentEl)
@@ -1475,7 +1514,7 @@ describe('Viewing verification and pane isolation', () => {
         act(() => nativeBlur())
         await waitFor(() => expect(view.contentEl.textContent?.includes('PW-FIRST-1')).toBe(false))
       } finally {
-        plugin.onunload()
+        plugin.unload()
       }
     }
   )
@@ -1506,7 +1545,7 @@ describe('Viewing verification and pane isolation', () => {
       expect(panel.container.textContent?.includes(MASKED_RECOVERY_PLACEHOLDER)).toBe(true)
       panel.unmount()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })

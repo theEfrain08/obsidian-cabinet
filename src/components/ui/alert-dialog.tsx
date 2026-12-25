@@ -4,7 +4,6 @@ import type { ComponentProps } from 'react'
 import { cn } from '@/components/ui/cn'
 
 export const AlertDialog = AlertDialogPrimitive.Root
-export const AlertDialogClose = AlertDialogPrimitive.Close
 
 export interface AlertDialogContentProps extends AlertDialogPrimitive.Popup.Props {
   readonly container?: HTMLElement | null

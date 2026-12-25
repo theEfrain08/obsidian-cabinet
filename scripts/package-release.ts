@@ -38,21 +38,33 @@ function main(): void {
   const version = readVersion()
   fs.mkdirSync(RELEASE_DIR, { recursive: true })
   const zipPath = path.join(RELEASE_DIR, `cabinet-${version}.zip`)
-  if (fs.existsSync(zipPath)) {
-    fs.rmSync(zipPath)
+  // Keep the last good archive until the replacement passes both checks.
+  const staging = fs.mkdtempSync(path.join(RELEASE_DIR, '.cabinet-'))
+  try {
+    const candidate = path.join(staging, 'cabinet.zip')
+    execFileSync('zip', ['-j', '-X', candidate, ...RELEASE_FILES], {
+      cwd: DIST_DIR,
+      stdio: 'inherit'
+    })
+    execFileSync('unzip', ['-tqq', candidate])
+    const listing = execFileSync('unzip', ['-Z1', candidate], { encoding: 'utf8' })
+    const entries = listing.trimEnd().split(/\r?\n/).toSorted()
+    if (
+      entries.length !== expectedSorted.length ||
+      entries.some((file, i) => file !== expectedSorted[i])
+    ) {
+      throw new Error(`Unexpected release archive contents: ${entries.join(', ')}.`)
+    }
+    const zipBuf = fs.readFileSync(candidate)
+    const sha256 = crypto.createHash('sha256').update(zipBuf).digest('hex')
+    fs.renameSync(candidate, zipPath)
+    console.info(`[cabinet] packaged ${path.relative(ROOT_DIR, zipPath)}`)
+    console.info(`  size: ${zipBuf.byteLength} B (${(zipBuf.byteLength / 1024).toFixed(1)} KB)`)
+    console.info(`  sha256: ${sha256}`)
+    console.info(listing.trim())
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true })
   }
-
-  const sourcePaths = RELEASE_FILES.map((file) => path.join(DIST_DIR, file))
-  execFileSync('zip', ['-j', '-X', zipPath, ...sourcePaths], { stdio: 'inherit' })
-
-  const zipBuf = fs.readFileSync(zipPath)
-  const sha256 = crypto.createHash('sha256').update(zipBuf).digest('hex')
-  const listing = execFileSync('unzip', ['-l', zipPath], { encoding: 'utf8' })
-
-  console.info(`[cabinet] packaged ${path.relative(ROOT_DIR, zipPath)}`)
-  console.info(`  size: ${zipBuf.byteLength} B (${(zipBuf.byteLength / 1024).toFixed(1)} KB)`)
-  console.info(`  sha256: ${sha256}`)
-  console.info(listing.trim())
 }
 
 main()

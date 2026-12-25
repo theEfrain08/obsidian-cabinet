@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="112 112 800 800" fill="none">
+  <defs>
+    <linearGradient id="left" x1="140" y1="446" x2="516" y2="854" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5328E5" />
+      <stop offset="52%" stop-color="#784AF9" />
+      <stop offset="100%" stop-color="#5835EB" />
+    </linearGradient>
+    <linearGradient id="right" x1="508" y1="854" x2="884" y2="446" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2E4EE8" />
+      <stop offset="40%" stop-color="#2084F6" />
+      <stop offset="76%" stop-color="#1BB6DC" />
+      <stop offset="100%" stop-color="#26D8BE" />
+    </linearGradient>
+    <linearGradient id="refract" x1="512" y1="586" x2="512" y2="854" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3C29CA" />
+      <stop offset="52%" stop-color="#2D33BC" />
+      <stop offset="100%" stop-color="#223FB8" />
+    </linearGradient>
+    <linearGradient id="shadow" x1="512" y1="586" x2="512" y2="764" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#140D66" stop-opacity="0.34" />
+      <stop offset="60%" stop-color="#1E188A" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#2D33BC" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="card" x1="246" y1="264" x2="778" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5836EE" />
+      <stop offset="50%" stop-color="#2880FA" />
+      <stop offset="100%" stop-color="#28DAC0" />
+    </linearGradient>
+    <linearGradient id="tab" x1="340" y1="170" x2="684" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6842F6" />
+      <stop offset="54%" stop-color="#2C8EF8" />
+      <stop offset="100%" stop-color="#28D4BE" />
+    </linearGradient>
+  </defs>
+  <path
+    d="M 232.00 444.00 C 332.00 482.00 432.00 530.00 512.00 586.00 L 528.00 854.00 L 248.00 854.00 C 188.35 854.00 140.00 805.65 140.00 746.00 L 140.00 506.00 C 140.00 448.00 180.00 424.00 232.00 444.00 Z"
+    fill="url(#left)"
+  />
+  <path
+    d="M 792.00 444.00 C 692.00 482.00 592.00 530.00 512.00 586.00 L 496.00 854.00 L 776.00 854.00 C 835.65 854.00 884.00 805.65 884.00 746.00 L 884.00 506.00 C 884.00 448.00 844.00 424.00 792.00 444.00 Z"
+    fill="url(#right)"
+  />
+  <path
+    d="M 512.00 586.00 C 572.00 628.00 625.00 724.00 666.00 854.00 L 358.00 854.00 C 399.00 724.00 452.00 628.00 512.00 586.00 Z"
+    fill="url(#refract)"
+  />
+  <path
+    d="M 512.00 586.00 C 572.00 628.00 625.00 724.00 666.00 854.00 L 358.00 854.00 C 399.00 724.00 452.00 628.00 512.00 586.00 Z"
+    fill="url(#shadow)"
+  />
+  <path
+    d="M 371.00 170.00 L 653.00 170.00 A 31.00 31.00 0 0 1 653.00 232.00 L 371.00 232.00 A 31.00 31.00 0 0 1 371.00 170.00 Z"
+    fill="url(#tab)"
+  />
+  <path
+    d="M 306.00 264.00 L 718.00 264.00 C 751.14 264.00 778.00 290.86 778.00 324.00 L 778.00 374.00 C 778.00 398.00 763.00 417.00 740.00 427.00 C 660.00 461.00 580.00 490.00 532.00 512.00 C 519.00 518.00 505.00 518.00 492.00 512.00 C 444.00 490.00 364.00 461.00 284.00 427.00 C 261.00 417.00 246.00 398.00 246.00 374.00 L 246.00 324.00 C 246.00 290.86 272.86 264.00 306.00 264.00 Z M 578.00 340.00 L 446.00 340.00 A 28.00 28.00 0 0 0 446.00 396.00 L 578.00 396.00 A 28.00 28.00 0 0 0 578.00 340.00 Z"
+    fill="url(#card)"
+    fill-rule="nonzero"
+  />
+</svg>

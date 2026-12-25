@@ -2,29 +2,29 @@
   "format": "template-records",
   "version": 1,
   "options": {
-    "o1": {"value":"阿里云","icon":{"kind":"text","text":"云"}},
-    "o2": {"value":"示例社区"},
-    "o3": {"value":"生产","color":"orange"},
-    "o4": {"value":"测试","color":"blue"},
-    "o5": {"value":"腾讯云","icon":{"kind":"text","text":"腾"}}
+    "o1": {"value":"Aliyun","icon":{"kind":"text","text":"A"}},
+    "o2": {"value":"Example Community"},
+    "o3": {"value":"Production","color":"orange"},
+    "o4": {"value":"Test","color":"blue"},
+    "o5": {"value":"Tencent Cloud","icon":{"kind":"text","text":"T"}}
   },
   "lists": {
-    "l1": {"name":"常用平台","kind":"platform","items":[{"id":"o1"},{"id":"o2"}]},
-    "l2": {"name":"云服务商","kind":"platform","items":[{"id":"o1"},{"id":"o5"}]},
-    "l3": {"name":"环境","kind":"choice","items":[{"id":"o3"},{"id":"o4"}]}
+    "l1": {"name":"Common Platforms","kind":"platform","items":[{"id":"o1"},{"id":"o2"}]},
+    "l2": {"name":"Cloud Providers","kind":"platform","items":[{"id":"o1"},{"id":"o5"}]},
+    "l3": {"name":"Environment","kind":"choice","items":[{"id":"o3"},{"id":"o4"}]}
   },
   "fields": {
-    "p7": {"name":"平台","kind":"platform","property":"platform","list":"l1"},
-    "u8": {"name":"用户名","kind":"text","property":"username"},
-    "a2": {"name":"访问标识","kind":"text","property":"access_id"},
-    "s3": {"name":"密钥","kind":"password"},
-    "e4": {"name":"环境","kind":"choice","multiple":true,"property":"environment","list":"l3"},
-    "d5": {"name":"到期日","kind":"date","property":"到期日"},
-    "n6": {"name":"备注","kind":"text","property":"memo"}
+    "p7": {"name":"Platform","kind":"platform","property":"platform","list":"l1"},
+    "u8": {"name":"Username","kind":"text","property":"username"},
+    "a2": {"name":"Access ID","kind":"text","property":"access_id"},
+    "s3": {"name":"Secret","kind":"password"},
+    "e4": {"name":"Environment","kind":"choice","multiple":true,"property":"environment","list":"l3"},
+    "d5": {"name":"Due Date","kind":"date","property":"due_date"},
+    "n6": {"name":"Memo","kind":"text","property":"memo"}
   },
   "templates": {
     "t1": {
-      "name": "登录账号", "enabled": true,
+      "name": "Login Account", "enabled": true,
       "fields": [
         {"id":"p7"},
         {"id":"u8"},
@@ -32,9 +32,9 @@
       ]
     },
     "t2": {
-      "name": "访问密钥", "enabled": true,
+      "name": "Access Key", "enabled": true,
       "fields": [
-        {"id":"p7","label":"云平台","list":"l2"},
+        {"id":"p7","label":"Cloud Platform","list":"l2"},
         {"id":"a2","label":"AccessKeyId"},
         {"id":"s3","label":"AccessKeySecret","required":true,"protection":"encrypted"},
         {"id":"e4","ui":"chips"},

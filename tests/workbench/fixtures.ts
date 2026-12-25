@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { expect, vi } from 'vitest'
 
 import { resetStubLanguage } from '../fixtures/obsidian-stub'
@@ -22,6 +22,21 @@ export async function openWorkbench(app: InMemoryApp) {
     expect(view.contentEl.querySelector('main')).toBeTruthy()
   })
   return { leaf, view }
+}
+
+export async function openRecordDetail(container: HTMLElement = document.body, index = 0) {
+  const btn = await waitFor(() => {
+    const buttons = container.querySelectorAll<HTMLButtonElement>(
+      'tbody tr button[data-slot="record-select-btn"]'
+    )
+    const target = buttons[index]
+    if (!target) throw new Error(`Expected record row button at index ${index}`)
+    return target
+  })
+  fireEvent.click(btn)
+  await waitFor(() => {
+    expect(container.querySelector('[data-slot="drawer-content"][data-open]')).toBeTruthy()
+  })
 }
 
 export function findDetailRow(label: string): HTMLElement {

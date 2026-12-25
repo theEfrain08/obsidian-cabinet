@@ -10,13 +10,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-cb-action text-cb-on hover:brightness-110',
+        default:
+          'border-transparent bg-cb-action-gradient text-cb-on shadow-cb-action hover:shadow-(--cb-action-hover-shadow) hover:brightness-110',
         outline:
-          'border-cb-control-edge bg-cb-bg text-cb-text hover:border-cb-control-edge-hover hover:bg-cb-surface hover:text-cb-ink aria-expanded:bg-cb-surface aria-expanded:text-cb-ink',
+          'border-cb-line bg-cb-bg text-cb-text shadow-cb-secondary hover:bg-cb-btn-hover hover:text-cb-ink aria-expanded:bg-cb-btn-hover aria-expanded:text-cb-ink data-popup-open:bg-cb-btn-hover data-popup-open:text-cb-ink',
         secondary:
-          'bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
+          'bg-cb-tag text-cb-text hover:bg-[color-mix(in_srgb,var(--cb-accent)_9%,var(--cb-tag))] hover:text-cb-ink aria-expanded:bg-[color-mix(in_srgb,var(--cb-accent)_9%,var(--cb-tag))] aria-expanded:text-cb-ink data-popup-open:bg-[color-mix(in_srgb,var(--cb-accent)_9%,var(--cb-tag))] data-popup-open:text-cb-ink',
         ghost:
-          'hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
+          'hover:bg-cb-ghost-hover hover:text-cb-ink aria-expanded:bg-cb-ghost-hover aria-expanded:text-cb-ink data-popup-open:bg-cb-ghost-hover data-popup-open:text-cb-ink',
         destructive: 'bg-destructive/10 text-destructive hover:bg-destructive/20',
         link: 'text-primary underline-offset-4 hover:underline'
       },

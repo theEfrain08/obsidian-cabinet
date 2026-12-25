@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, waitFor, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -28,7 +28,7 @@ import {
   TEST_MANIFEST
 } from '../fixtures/plugin'
 import { chooseOption } from '../fixtures/select'
-import { cleanupWorkbench, openWorkbench } from './fixtures'
+import { cleanupWorkbench, openRecordDetail, openWorkbench } from './fixtures'
 
 afterEach(cleanupWorkbench)
 
@@ -45,35 +45,49 @@ function makeCloudFixtures(): { readonly schema: SchemaConfig; readonly views: V
     format: SCHEMA_FORMAT,
     version: SCHEMA_VERSION,
     options: {
-      o_ali: { value: '阿里云' },
-      o_ten: { value: '腾讯云' },
-      o_prod: { value: '生产', color: 'orange' },
-      o_test: { value: '测试', color: 'blue' }
+      o_ali: { value: 'Aliyun' },
+      o_ten: { value: 'Tencent Cloud' },
+      o_prod: { value: 'Production', color: 'orange' },
+      o_test: { value: 'Test', color: 'blue' }
     },
     lists: {
-      l_common: { name: '常用平台', kind: 'platform', items: [{ id: 'o_ali' }, { id: 'o_ten' }] },
-      l_cloud: { name: '云服务商', kind: 'platform', items: [{ id: 'o_ali' }, { id: 'o_ten' }] },
-      l_env: { name: '环境', kind: 'choice', items: [{ id: 'o_prod' }, { id: 'o_test' }] }
+      l_common: {
+        name: 'Common Platforms',
+        kind: 'platform',
+        items: [{ id: 'o_ali' }, { id: 'o_ten' }]
+      },
+      l_cloud: {
+        name: 'Cloud Providers',
+        kind: 'platform',
+        items: [{ id: 'o_ali' }, { id: 'o_ten' }]
+      },
+      l_env: { name: 'Environment', kind: 'choice', items: [{ id: 'o_prod' }, { id: 'o_test' }] }
     },
     fields: {
-      p7: { name: '平台', kind: 'platform', property: 'platform', list: 'l_common' },
-      u8: { name: '用户名', kind: 'text', property: 'username' },
-      a2: { name: '访问标识', kind: 'text', property: 'access_id' },
-      e4: { name: '环境', kind: 'choice', property: 'environment', multiple: true, list: 'l_env' },
-      n1: { name: '端口', kind: 'number', property: 'port' },
-      s1: { name: '密钥', kind: 'password' }
+      p7: { name: 'Platform', kind: 'platform', property: 'platform', list: 'l_common' },
+      u8: { name: 'Username', kind: 'text', property: 'username' },
+      a2: { name: 'Access ID', kind: 'text', property: 'access_id' },
+      e4: {
+        name: 'Environment',
+        kind: 'choice',
+        property: 'environment',
+        multiple: true,
+        list: 'l_env'
+      },
+      n1: { name: 'Port', kind: 'number', property: 'port' },
+      s1: { name: 'Secret', kind: 'password' }
     },
     templates: {
       t1: {
-        name: '登录账号',
+        name: 'Login Account',
         enabled: true,
         fields: [{ id: 'p7' }, { id: 'u8' }]
       },
       t2: {
-        name: '访问密钥',
+        name: 'Access Key',
         enabled: true,
         fields: [
-          { id: 'p7', label: '云平台', list: 'l_cloud' },
+          { id: 'p7', label: 'Cloud Platform', list: 'l_cloud' },
           { id: 'a2' },
           { id: 'e4' },
           { id: 'n1' },
@@ -89,7 +103,7 @@ function makeCloudFixtures(): { readonly schema: SchemaConfig; readonly views: V
     views: [
       {
         id: 'v_cloud',
-        name: '云服务',
+        name: 'Cloud Services',
         templates: ['t1', 't2'],
         tables: {
           t1: { columns: ['p7', 'u8'] },
@@ -106,12 +120,12 @@ function makeCloudFixtures(): { readonly schema: SchemaConfig; readonly views: V
 }
 
 async function seedCloudApp() {
-  setStubLanguage('zh-CN')
+  setStubLanguage('en')
   const app = createInMemoryApp()
   const io = createObsidianVaultIO(asObsidianVault(app.vault))
   const queue = createWriteQueue()
   const init = await initializeDataDirectory(io, 'Cabinet', app.secretStorage, {
-    language: 'zh-CN',
+    language: 'en',
     kdfIterations: TEST_KDF_ITERATIONS
   })
   const { schema, views } = makeCloudFixtures()
@@ -123,23 +137,23 @@ async function seedCloudApp() {
     templateId: 't1',
     shortId: '1111aaaa1111',
     recordId: '1111aaaa111100000000000000000000',
-    values: { p7: '阿里云', u8: 'ops' }
+    values: { p7: 'Aliyun', u8: 'ops' }
   })
   await createRecordInDirectory(io, queue, queue.getEpoch(), 'Cabinet', {
     schema,
     templateId: 't2',
     shortId: '2222bbbb2222',
     recordId: '2222bbbb222200000000000000000000',
-    values: { p7: '阿里云', a2: 'DEMO-001', e4: ['生产'], n1: 443 },
+    values: { p7: 'Aliyun', a2: 'DEMO-001', e4: ['Production'], n1: 443 },
     encryptedValues: { s1: `cb1:${init.inspection.vaultKey.keyId}:AAAA:BBBB` },
-    localFields: [{ id: 'x_tkt1', name: '工单编号', kind: 'text', value: 'OPS-42' }]
+    localFields: [{ id: 'x_tkt1', name: 'Ticket ID', kind: 'text', value: 'OPS-42' }]
   })
   await createRecordInDirectory(io, queue, queue.getEpoch(), 'Cabinet', {
     schema,
     templateId: 't2',
     shortId: '3333cccc3333',
     recordId: '3333cccc333300000000000000000000',
-    values: { p7: '腾讯云', a2: 'DEMO-002', e4: ['测试'], n1: 80 }
+    values: { p7: 'Tencent Cloud', a2: 'DEMO-002', e4: ['Test'], n1: 80 }
   })
 
   app.initialData = {
@@ -167,73 +181,73 @@ describe('Multi-template views in the workbench', () => {
       const viewsBefore = app.vault.getFileText('Cabinet/_config/views.json')!
       const { leaf, view } = await openWorkbench(app)
 
-      // Default split mode: 2 tables (登录账号 · 1, 访问密钥 · 2)
+      // Default split mode: 2 tables (Login Account · 1, Access Key · 2)
       const splitT1 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t1"]')!
       const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
-      expect(within(splitT1).getByText('登录账号 · 1')).toBeTruthy()
-      expect(within(splitT2).getByText('访问密钥 · 2')).toBeTruthy()
+      expect(within(splitT1).getByRole('heading', { name: 'Login Account · 1' })).toBeTruthy()
+      expect(within(splitT2).getByRole('heading', { name: 'Access Key · 2' })).toBeTruthy()
 
-      // Filter both split tables to 阿里云 -> 1 + 1 = 2 records; views.json untouched
-      const filterBtn1 = within(splitT1).getByRole('button', { name: /^筛选/ })
+      // Filter both split tables to Aliyun -> 1 + 1 = 2 records; views.json untouched
+      const filterBtn1 = within(splitT1).getByRole('button', { name: /^Filter/ })
       fireEvent.click(filterBtn1)
-      await chooseOption(await findOpenPopoverLabel('筛选值'), '阿里云')
+      await chooseOption(await findOpenPopoverLabel('Filter value'), 'Aliyun')
       fireEvent.click(filterBtn1)
       await waitFor(() =>
         expect(document.body.querySelector('[data-slot="popover-content"][data-open]')).toBeNull()
       )
-      const filterBtn2 = within(splitT2).getByRole('button', { name: /^筛选/ })
+      const filterBtn2 = within(splitT2).getByRole('button', { name: /^Filter/ })
       fireEvent.click(filterBtn2)
-      await chooseOption(await findOpenPopoverLabel('筛选值'), '阿里云')
+      await chooseOption(await findOpenPopoverLabel('Filter value'), 'Aliyun')
       fireEvent.click(filterBtn2)
       await waitFor(() =>
         expect(document.body.querySelector('[data-slot="popover-content"][data-open]')).toBeNull()
       )
       await waitFor(() => {
-        expect(within(splitT1).getByText('登录账号 · 1')).toBeTruthy()
-        expect(within(splitT2).getByText('访问密钥 · 1')).toBeTruthy()
+        expect(within(splitT1).getByRole('heading', { name: 'Login Account · 1' })).toBeTruthy()
+        expect(within(splitT2).getByRole('heading', { name: 'Access Key · 1' })).toBeTruthy()
       })
       expect(app.vault.getFileText('Cabinet/_config/views.json')).toBe(viewsBefore)
 
-      // Merge into one table -> clears filters & shows ALL 3 records (including 腾讯云)
-      fireEvent.click(within(view.contentEl).getByRole('button', { name: '合并为一表' }))
+      // Merge into one table -> clears filters & shows ALL 3 records (including Tencent Cloud)
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Merge into one table' }))
       const mergedSection = await waitFor(() => {
         const el = view.contentEl.querySelector<HTMLElement>('[data-table-key="merged"]')
         expect(el).toBeTruthy()
         return el!
       })
-      expect(within(mergedSection).getByText('汇总 · 3')).toBeTruthy()
+      expect(within(mergedSection).getByRole('heading', { name: 'Merged · 3' })).toBeTruthy()
       expect(within(mergedSection).getByText('DEMO-002')).toBeTruthy()
       expect(app.vault.getFileText('Cabinet/_config/views.json')).toBe(viewsBefore)
 
       // Click alias tooltip button in merged header -> reveals both template names without changing sort
       const aliasBtn = within(mergedSection).getByRole('button', {
-        name: '查看「平台」在各模板中的名称'
+        name: 'Column names across templates for Platform'
       })
       fireEvent.click(aliasBtn)
       await waitFor(() => {
-        expect(within(document.body).getByText('云平台')).toBeTruthy()
+        expect(within(document.body).getByText('Cloud Platform')).toBeTruthy()
       })
       expect(app.vault.getFileText('Cabinet/_config/views.json')).toBe(viewsBefore)
 
-      // Search 阿里云 ops-42 -> hits ONLY DEMO-001 (public local field searchable)
-      fireEvent.change(within(view.contentEl).getByLabelText('搜索记录'), {
-        target: { value: '阿里云 ops-42' }
+      // Search Aliyun ops-42 -> hits ONLY DEMO-001 (public local field searchable)
+      fireEvent.change(within(view.contentEl).getByLabelText('Search records'), {
+        target: { value: 'Aliyun ops-42' }
       })
       await waitFor(() => {
-        expect(within(mergedSection).getByText('汇总 · 1')).toBeTruthy()
+        expect(within(mergedSection).getByRole('heading', { name: 'Merged · 1' })).toBeTruthy()
         expect(within(mergedSection).getByText('DEMO-001')).toBeTruthy()
       })
 
       // Switch back to split -> clears search & filters; resize t2 p7 width via keyboard ArrowRight
-      fireEvent.click(within(view.contentEl).getByRole('button', { name: '按模板分表' }))
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Split by template' }))
       const splitT2Again = await waitFor(() => {
         const el = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')
         expect(el).toBeTruthy()
         return el!
       })
-      expect(within(splitT2Again).getByText('访问密钥 · 2')).toBeTruthy()
+      expect(within(splitT2Again).getByRole('heading', { name: 'Access Key · 2' })).toBeTruthy()
       const resizeHandle = within(splitT2Again).getByRole('separator', {
-        name: '调整「云平台」列宽'
+        name: 'Resize Cloud Platform column'
       })
       fireEvent.keyDown(resizeHandle, { key: 'ArrowRight' })
 
@@ -246,7 +260,7 @@ describe('Multi-template views in the workbench', () => {
           columns: ['p7', 'u8', 'a2', 'e4', 'n1', 's1'],
           sort: [{ field: 'p7', direction: 'asc' }]
         })
-        expect(nextViewsRaw).not.toContain('阿里云')
+        expect(nextViewsRaw).not.toContain('Aliyun')
         expect(nextViewsRaw).not.toContain('layoutMode')
       })
 
@@ -257,15 +271,15 @@ describe('Multi-template views in the workbench', () => {
       expect(
         within(
           reopened.view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t1"]')!
-        ).getByText('登录账号 · 1')
+        ).getByRole('heading', { name: 'Login Account · 1' })
       ).toBeTruthy()
       expect(
         within(
           reopened.view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
-        ).getByText('访问密钥 · 2')
+        ).getByRole('heading', { name: 'Access Key · 2' })
       ).toBeTruthy()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -279,11 +293,11 @@ describe('Multi-template views in the workbench', () => {
 
       const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
       // Encrypted column header has NO sort button
-      const secretTh = within(splitT2).getByText('密钥').closest('th')!
-      expect(within(secretTh).queryByRole('button', { name: '密钥' })).toBeNull()
+      const secretTh = within(splitT2).getByText('Secret').closest('th')!
+      expect(within(secretTh).queryByRole('button', { name: 'Secret' })).toBeNull()
 
-      // Sort by 端口 asc -> 80 before 443
-      const portSortBtn = within(splitT2).getByRole('button', { name: '端口' })
+      // Sort by Port asc -> 80 before 443
+      const portSortBtn = within(splitT2).getByRole('button', { name: 'Port' })
       fireEvent.click(portSortBtn)
       await waitFor(() => {
         expect(portSortBtn.closest('th')?.getAttribute('aria-sort')).toBe('ascending')
@@ -292,7 +306,7 @@ describe('Multi-template views in the workbench', () => {
       expect(ascRows[0]).toContain('DEMO-002')
       expect(ascRows[1]).toContain('DEMO-001')
 
-      // Sort by 端口 desc -> 443 before 80
+      // Sort by Port desc -> 443 before 80
       fireEvent.click(portSortBtn)
       await waitFor(() => {
         expect(portSortBtn.closest('th')?.getAttribute('aria-sort')).toBe('descending')
@@ -301,10 +315,10 @@ describe('Multi-template views in the workbench', () => {
       expect(descRows[0]).toContain('DEMO-001')
       expect(descRows[1]).toContain('DEMO-002')
 
-      // Open Columns popover -> hide 环境 and move 端口 up
-      fireEvent.click(within(splitT2).getByRole('button', { name: '列' }))
+      // Open Columns popover -> hide Environment and move Port up
+      fireEvent.click(within(splitT2).getByRole('button', { name: 'Columns' }))
       const envToggle = await within(document.body).findByRole('button', {
-        name: '环境',
+        name: 'Environment',
         pressed: true
       })
       fireEvent.click(envToggle)
@@ -315,7 +329,7 @@ describe('Multi-template views in the workbench', () => {
         expect(parsed.views[0]?.tables.t2?.sort).toEqual([{ field: 'n1', direction: 'desc' }])
       })
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -329,13 +343,15 @@ describe('Multi-template views in the workbench', () => {
       const pane1 = await openWorkbench(app)
       const pane2 = await openWorkbench(app)
 
-      // Pane 1 switches to merged and filters 阿里云
-      fireEvent.click(within(pane1.view.contentEl).getByRole('button', { name: '合并为一表' }))
+      // Pane 1 switches to the merged table and searches for Tencent Cloud.
+      fireEvent.click(
+        within(pane1.view.contentEl).getByRole('button', { name: 'Merge into one table' })
+      )
       await waitFor(() => {
         expect(pane1.view.contentEl.querySelector('[data-table-key="merged"]')).toBeTruthy()
       })
-      fireEvent.change(within(pane1.view.contentEl).getByLabelText('搜索记录'), {
-        target: { value: '腾讯云' }
+      fireEvent.change(within(pane1.view.contentEl).getByLabelText('Search records'), {
+        target: { value: 'Tencent Cloud' }
       })
 
       // Pane 2 remains untouched on split layout with unfiltered tables (1 & 2)
@@ -343,15 +359,15 @@ describe('Multi-template views in the workbench', () => {
       expect(
         within(
           pane2.view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t1"]')!
-        ).getByText('登录账号 · 1')
+        ).getByRole('heading', { name: 'Login Account · 1' })
       ).toBeTruthy()
       expect(
         within(
           pane2.view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
-        ).getByText('访问密钥 · 2')
+        ).getByRole('heading', { name: 'Access Key · 2' })
       ).toBeTruthy()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -364,48 +380,53 @@ describe('Multi-template views in the workbench', () => {
       const { view } = await openWorkbench(app)
 
       // Create new custom view
-      fireEvent.click(within(view.contentEl).getByRole('button', { name: '新建视图' }))
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: 'New view' }))
       const viewDialog = await within(document.body).findByRole('dialog')
-      fireEvent.change(within(viewDialog).getByLabelText('视图名称'), {
-        target: { value: '只看密钥' }
+      fireEvent.change(within(viewDialog).getByLabelText('View name'), {
+        target: { value: 'Keys only' }
       })
       fireEvent.click(
-        within(viewDialog).getByLabelText('访问密钥', { selector: 'input[type="checkbox"]' })
+        within(viewDialog).getByLabelText('Access Key', { selector: 'input[type="checkbox"]' })
       )
-      fireEvent.click(within(viewDialog).getByRole('button', { name: '保存' }))
+      fireEvent.click(within(viewDialog).getByRole('button', { name: 'Save' }))
       await waitFor(() => {
-        expect(within(view.contentEl).getByRole('tab', { name: '只看密钥' })).toBeTruthy()
+        expect(within(view.contentEl).getByRole('tab', { name: 'Keys only' })).toBeTruthy()
       })
 
-      // Filter split:t2 by 腾讯云, then create an 阿里云 record -> saved-hidden notice + jump
+      // Filter split:t2 by Tencent Cloud, then create an Aliyun record -> saved-hidden notice + jump
       const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
-      const splitT2FilterBtn = within(splitT2).getByRole('button', { name: /^筛选/ })
+      const splitT2FilterBtn = within(splitT2).getByRole('button', { name: /^Filter/ })
       fireEvent.click(splitT2FilterBtn)
-      await chooseOption(await within(document.body).findByLabelText('筛选值'), '腾讯云')
+      await chooseOption(
+        await within(document.body).findByLabelText('Filter value'),
+        'Tencent Cloud'
+      )
       fireEvent.click(splitT2FilterBtn)
-      fireEvent.click(within(view.contentEl).getByRole('button', { name: '新建记录' }))
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: 'New record' }))
       const recDialog = await within(document.body).findByRole('dialog')
-      await chooseOption(within(recDialog).getByLabelText('云平台'), '阿里云')
-      fireEvent.change(within(recDialog).getByLabelText('访问标识'), {
+      await chooseOption(within(recDialog).getByLabelText('Cloud Platform'), 'Aliyun')
+      fireEvent.change(within(recDialog).getByLabelText('Access ID'), {
         target: { value: 'DEMO-HIDDEN' }
       })
-      fireEvent.change(within(recDialog).getByLabelText(/密钥/, { selector: 'input' }), {
+      fireEvent.change(within(recDialog).getByLabelText(/Secret/, { selector: 'input' }), {
         target: { value: 'secret-hidden' }
       })
-      fireEvent.click(within(recDialog).getByRole('button', { name: '保存' }))
+      fireEvent.click(within(recDialog).getByRole('button', { name: 'Save' }))
 
       await waitFor(() => {
-        expect(within(view.contentEl).getByText(/当前筛选未显示这条记录/)).toBeTruthy()
+        expect(
+          within(view.contentEl).getByText(/is hidden by the active filter or search/)
+        ).toBeTruthy()
       })
-      fireEvent.click(within(view.contentEl).getByRole('button', { name: '查看记录' }))
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: 'View record' }))
       await waitFor(() => {
         expect(within(view.contentEl).getAllByText('DEMO-HIDDEN').length).toBeGreaterThan(0)
       })
 
-      // Apply filter on 平台, then remove 平台 from t2 -> filter prunes with notice
-      const splitT2FilterBtn2 = within(splitT2).getByRole('button', { name: /^筛选/ })
+      // Apply filter on Platform, then remove Platform from t2 -> filter prunes with notice
+      const splitT2FilterBtn2 = within(splitT2).getByRole('button', { name: /^Filter/ })
       fireEvent.click(splitT2FilterBtn2)
-      await chooseOption(await within(document.body).findByLabelText('筛选值'), '阿里云')
+      await chooseOption(await within(document.body).findByLabelText('Filter value'), 'Aliyun')
       fireEvent.click(splitT2FilterBtn2)
       const actions = plugin.createWorkbenchActions()
       const nextSchema: SchemaConfig = {
@@ -420,21 +441,27 @@ describe('Multi-template views in the workbench', () => {
       }
       await actions.saveSchema(nextSchema)
       await waitFor(() => {
-        expect(within(view.contentEl).getByText('部分筛选已随移除字段自动清空。')).toBeTruthy()
+        expect(
+          within(view.contentEl).getByText('Cleared filters for fields removed from the template.')
+        ).toBeTruthy()
       })
 
-      // Remove template from view -> records still exist in 全部记录
-      fireEvent.click(within(view.contentEl).getByRole('button', { name: '更多表格操作' }))
-      fireEvent.click(await within(document.body).findByRole('menuitem', { name: '从视图移除' }))
+      // Remove template from view -> records still exist in All records
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Table actions' }))
+      fireEvent.click(
+        await within(document.body).findByRole('menuitem', { name: 'Remove from view' })
+      )
       await waitFor(() => {
-        expect(within(view.contentEl).getByText('此视图尚未选择模板')).toBeTruthy()
+        expect(within(view.contentEl).getByText('No templates in this view')).toBeTruthy()
       })
-      fireEvent.click(within(view.contentEl).getByRole('tab', { name: '全部记录' }))
+      fireEvent.click(within(view.contentEl).getByRole('tab', { name: 'All records' }))
       await waitFor(() => {
-        expect(within(view.contentEl).getByText('全部记录 · 4')).toBeTruthy()
+        expect(
+          within(view.contentEl).getByRole('heading', { name: 'All records · 4' })
+        ).toBeTruthy()
       })
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -472,6 +499,7 @@ describe('Multi-template views in the workbench', () => {
       const view = leaf.view!
       document.body.appendChild(view.contentEl)
 
+      await openRecordDetail(view.contentEl)
       await waitFor(() => {
         expect(within(view.contentEl).getAllByText(/orphan123456\.md/).length).toBeGreaterThan(0)
       })
@@ -487,7 +515,7 @@ describe('Multi-template views in the workbench', () => {
         within(view.contentEl).getByRole('button', { name: 'Open note' }).hasAttribute('disabled')
       ).toBe(false)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -521,7 +549,7 @@ describe('Multi-template views in the workbench', () => {
       })
       expect(app.vault.getFileText('Cabinet/_config/views.json')).toBe('{corrupt-json')
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -537,8 +565,8 @@ describe('Multi-template views in the workbench', () => {
         expect(view.contentEl.querySelector('[data-table-key="split:t2"]')).toBeTruthy()
       })
       const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
-      const platBtn = within(splitT2).getByRole('button', { name: /云平台/ })
-      const portBtn = within(splitT2).getByRole('button', { name: /端口/ })
+      const platBtn = within(splitT2).getByRole('button', { name: /Cloud Platform/ })
+      const portBtn = within(splitT2).getByRole('button', { name: /Port/ })
 
       // Shift+Click adds secondary sort rule and preserves primary
       fireEvent.click(platBtn)
@@ -551,10 +579,10 @@ describe('Multi-template views in the workbench', () => {
         ])
       })
       // Sort popover button exists
-      expect(within(splitT2).getByRole('button', { name: /排序/ })).toBeTruthy()
+      expect(within(splitT2).getByRole('button', { name: /Sort/ })).toBeTruthy()
 
       // Drag resize commits width once on mouseup; moves after mouseup do nothing
-      const handle = within(splitT2).getByRole('separator', { name: /云平台/ })
+      const handle = within(splitT2).getByRole('separator', { name: /Cloud Platform/ })
       const processSpy = vi.spyOn(app.vault, 'process')
       fireEvent.mouseDown(handle, { clientX: 150 })
       fireEvent.mouseMove(handle.ownerDocument, { clientX: 250 })
@@ -564,7 +592,7 @@ describe('Multi-template views in the workbench', () => {
       fireEvent.mouseMove(handle.ownerDocument, { clientX: 350 })
       expect(processSpy).toHaveBeenCalledTimes(1)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -667,7 +695,7 @@ describe('Multi-template views in the workbench', () => {
         ).toBe('true')
       })
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -688,26 +716,31 @@ describe('Multi-template views in the workbench', () => {
       expect(formViewSpy.mock.calls.length).toBeLessThanOrEqual(2)
 
       // width resize triggers 0 sort / filter-option recomputations; consecutive search triggers 0 sort
+      const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
+      const handle = within(splitT2).getByRole('separator', { name: /Cloud Platform/ })
+      const otherHandle = await within(leaf2.view!.contentEl).findByRole('separator', {
+        name: /Cloud Platform/
+      })
+      expect(handle.getAttribute('aria-valuenow')).toBe('160')
+      expect(otherHandle.getAttribute('aria-valuenow')).toBe('160')
       const sortSpy = vi.spyOn(viewsModule, 'sortRecordsBySpecs')
       const filterOptSpy = vi.spyOn(viewsModule, 'collectColumnFilterOptions')
-      const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
-      const handle = within(splitT2).getByRole('separator', { name: /云平台/ })
-      await new Promise((resolve) => setTimeout(resolve, 20))
-      sortSpy.mockClear()
-      filterOptSpy.mockClear()
       fireEvent.keyDown(handle, { key: 'ArrowRight' })
-      await waitFor(() => expect(readViewsJson(app).views[0]?.tables.t2?.widths?.p7).toBeDefined())
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await waitFor(() => {
+        expect(readViewsJson(app).views[0]?.tables.t2?.widths?.p7).toBe(176)
+        expect(handle.getAttribute('aria-valuenow')).toBe('176')
+        expect(otherHandle.getAttribute('aria-valuenow')).toBe('176')
+      })
       expect(sortSpy).not.toHaveBeenCalled()
       expect(filterOptSpy).not.toHaveBeenCalled()
 
-      const searchInput = within(view.contentEl).getByLabelText('搜索记录')
-      fireEvent.change(searchInput, { target: { value: '阿里云' } })
-      fireEvent.change(searchInput, { target: { value: '腾讯云' } })
+      const searchInput = within(view.contentEl).getByLabelText('Search records')
+      fireEvent.change(searchInput, { target: { value: 'Aliyun' } })
+      fireEvent.change(searchInput, { target: { value: 'Tencent Cloud' } })
       fireEvent.change(searchInput, { target: { value: '' } })
       expect(sortSpy).not.toHaveBeenCalled()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
 
     // 4,000-row virtualization mounts only viewport + overscan rows and reaches row 3999
@@ -771,7 +804,7 @@ describe('Multi-template views in the workbench', () => {
     expect(liveOutput.textContent).toContain('4000')
 
     const scrollEl = tableEl.parentElement!
-    scrollEl.scrollTop = 4000 * 42
+    scrollEl.scrollTop = 4000 * 52
     fireEvent.scroll(scrollEl)
     await waitFor(() => {
       expect(within(tableEl).getByText('r-3999')).toBeTruthy()
@@ -817,7 +850,7 @@ describe('Multi-template views in the workbench', () => {
         expect(view.contentEl.querySelector('[data-table-key="split:t2"]')).toBeTruthy()
       })
       const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
-      const handle = within(splitT2).getByRole('separator', { name: /云平台/ })
+      const handle = within(splitT2).getByRole('separator', { name: /Cloud Platform/ })
       const processSpy = vi.spyOn(app.vault, 'process')
 
       fireEvent.mouseDown(handle, { clientX: 150 })
@@ -827,7 +860,10 @@ describe('Multi-template views in the workbench', () => {
       // Externally append v_late to views.json while drag is in progress
       const lateViews: ViewsConfig = {
         ...views,
-        views: [...views.views, { id: 'v_late', name: '新增视图', templates: ['t1'], tables: {} }]
+        views: [
+          ...views.views,
+          { id: 'v_late', name: 'Additional view', templates: ['t1'], tables: {} }
+        ]
       }
       app.vault.setExternalFile('Cabinet/_config/views.json', JSON.stringify(lateViews, null, 2))
       await waitFor(() => {
@@ -841,7 +877,7 @@ describe('Multi-template views in the workbench', () => {
       expect(persisted.views.map((v) => v.id)).toEqual(['v_cloud', 'v_late'])
       expect(persisted.views[0]?.tables.t2?.widths?.p7).toBe(260)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -851,13 +887,15 @@ describe('Multi-template views in the workbench', () => {
     try {
       plugin.onload()
       await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const actions = plugin.createWorkbenchActions()
+      vi.spyOn(plugin, 'createWorkbenchActions').mockReturnValue(actions)
       const { view } = await openWorkbench(app)
 
       await waitFor(() => {
         expect(view.contentEl.querySelector('[data-table-key="split:t2"]')).toBeTruthy()
       })
       const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
-      const handle = within(splitT2).getByRole('separator', { name: /云平台/ })
+      const handle = within(splitT2).getByRole('separator', { name: /Cloud Platform/ })
 
       // 1. Concurrent sort + order + defaultView change preserved when resizing p7
       fireEvent.mouseDown(handle, { clientX: 150 })
@@ -877,7 +915,7 @@ describe('Multi-template views in the workbench', () => {
               }
             }
           },
-          { id: 'v_other', name: '其他', templates: ['t1'], tables: {} }
+          { id: 'v_other', name: 'Other', templates: ['t1'], tables: {} }
         ]
       }
       app.vault.setExternalFile(
@@ -893,7 +931,7 @@ describe('Multi-template views in the workbench', () => {
       expect(after1.views[0]?.tables.t2?.columns).toEqual(['a2', 'p7', 'e4', 'n1', 's1'])
 
       // 2. Same-column concurrent width change -> conflict, no overwrite
-      const handle2 = within(splitT2).getByRole('separator', { name: /云平台/ })
+      const handle2 = within(splitT2).getByRole('separator', { name: /Cloud Platform/ })
       fireEvent.mouseDown(handle2, { clientX: 150 })
       fireEvent.mouseMove(handle2.ownerDocument, { clientX: 260 })
       const sameColConflict: ViewsConfig = {
@@ -921,13 +959,14 @@ describe('Multi-template views in the workbench', () => {
         expect(
           within(view.contentEl)
             .getAllByRole('status')
-            .some((el) => el.textContent?.includes('冲突'))
+            .some((el) => el.textContent?.includes('Conflicting data detected'))
         ).toBe(true)
       )
       expect(readViewsJson(app).views[0]?.tables.t2?.widths?.p7).toBe(300)
 
-      // 3. Target view deleted during drag -> conflict, no resurrection
-      const handle3 = within(splitT2).getByRole('separator', { name: /云平台/ })
+      // 3. Deleting the view unmounts the table and cancels the drag.
+      const commit = vi.spyOn(actions, 'updateViewTableLayout')
+      const handle3 = within(splitT2).getByRole('separator', { name: /Cloud Platform/ })
       fireEvent.mouseDown(handle3, { clientX: 150 })
       fireEvent.mouseMove(handle3.ownerDocument, { clientX: 270 })
       const deletedView: ViewsConfig = {
@@ -939,11 +978,12 @@ describe('Multi-template views in the workbench', () => {
       await waitFor(() =>
         expect(plugin.store.getState().views?.views.map((v) => v.id)).toEqual(['v_other'])
       )
+      await waitFor(() => expect(handle3.isConnected).toBe(false))
       fireEvent.mouseUp(handle3.ownerDocument, { clientX: 270 })
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(commit).not.toHaveBeenCalled()
       expect(readViewsJson(app).views.map((v) => v.id)).toEqual(['v_other'])
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -959,7 +999,7 @@ describe('Multi-template views in the workbench', () => {
         expect(view.contentEl.querySelector('[data-table-key="split:t2"]')).toBeTruthy()
       })
       const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
-      const sortTrigger = within(splitT2).getByRole('button', { name: /排序/ })
+      const sortTrigger = within(splitT2).getByRole('button', { name: /Sort/ })
       fireEvent.click(sortTrigger)
 
       const popover = await waitFor(() => {
@@ -969,15 +1009,15 @@ describe('Multi-template views in the workbench', () => {
       })
 
       // Add p7, then n1
-      await chooseOption(within(popover).getByLabelText('添加排序列…'), 'p7')
-      fireEvent.click(within(popover).getByRole('button', { name: '添加' }))
+      await chooseOption(within(popover).getByLabelText('Add sort column…'), 'p7')
+      fireEvent.click(within(popover).getByRole('button', { name: 'Add rule' }))
       await waitFor(() =>
         expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
           { field: 'p7', direction: 'asc' }
         ])
       )
-      await chooseOption(within(popover).getByLabelText('添加排序列…'), 'n1')
-      fireEvent.click(within(popover).getByRole('button', { name: '添加' }))
+      await chooseOption(within(popover).getByLabelText('Add sort column…'), 'n1')
+      fireEvent.click(within(popover).getByRole('button', { name: 'Add rule' }))
       await waitFor(() =>
         expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
           { field: 'p7', direction: 'asc' },
@@ -986,7 +1026,9 @@ describe('Multi-template views in the workbench', () => {
       )
 
       // Toggle direction on first rule (p7 asc -> desc)
-      const toggleButtons = within(popover).getAllByRole('button', { name: '切换升降序' })
+      const toggleButtons = within(popover).getAllByRole('button', {
+        name: 'Toggle sort direction'
+      })
       fireEvent.click(toggleButtons[0]!)
       await waitFor(() =>
         expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
@@ -996,7 +1038,7 @@ describe('Multi-template views in the workbench', () => {
       )
 
       // Move second rule (n1) up -> becomes primary
-      const moveUpButtons = within(popover).getAllByRole('button', { name: '上移' })
+      const moveUpButtons = within(popover).getAllByRole('button', { name: 'Move up' })
       fireEvent.click(moveUpButtons[1]!)
       await waitFor(() =>
         expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
@@ -1006,7 +1048,7 @@ describe('Multi-template views in the workbench', () => {
       )
 
       // Remove first rule (n1)
-      const removeButtons = within(popover).getAllByRole('button', { name: '移除排序规则' })
+      const removeButtons = within(popover).getAllByRole('button', { name: 'Remove sort rule' })
       fireEvent.click(removeButtons[0]!)
       await waitFor(() =>
         expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
@@ -1015,11 +1057,11 @@ describe('Multi-template views in the workbench', () => {
       )
 
       // Clear all
-      fireEvent.click(within(popover).getByRole('button', { name: '清空排序' }))
+      fireEvent.click(within(popover).getByRole('button', { name: 'Clear all' }))
       await waitFor(() => expect(readViewsJson(app).views[0]?.tables.t2?.sort ?? []).toEqual([]))
 
       // Esc during drag cancels with 0 writes
-      const handle = within(splitT2).getByRole('separator', { name: /云平台/ })
+      const handle = within(splitT2).getByRole('separator', { name: /Cloud Platform/ })
       const processSpy = vi.spyOn(app.vault, 'process')
       fireEvent.mouseDown(handle, { clientX: 150 })
       fireEvent.mouseMove(handle.ownerDocument, { clientX: 250 })
@@ -1035,7 +1077,7 @@ describe('Multi-template views in the workbench', () => {
       fireEvent.mouseUp(origDoc, { clientX: 280 })
       expect(processSpy).not.toHaveBeenCalled()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
 
     // Cross-document portal migration cancels active drag with 0 commits
@@ -1043,7 +1085,7 @@ describe('Multi-template views in the workbench', () => {
     const onCommit = vi.fn<() => void>()
     const otherDoc = document.implementation.createHTMLDocument('popout')
     const { container, rerender } = render(
-      <I18nextProvider i18n={createCabinetI18n('zh-CN')}>
+      <I18nextProvider i18n={createCabinetI18n('en')}>
         <div className="cb-root">
           <RecordsDataTable
             tableKey="mig"
@@ -1065,11 +1107,11 @@ describe('Multi-template views in the workbench', () => {
         </div>
       </I18nextProvider>
     )
-    const migHandle = within(container).getByRole('separator', { name: /云平台/ })
+    const migHandle = within(container).getByRole('separator', { name: /Cloud Platform/ })
     fireEvent.mouseDown(migHandle, { clientX: 150 })
     fireEvent.mouseMove(document, { clientX: 260 })
     rerender(
-      <I18nextProvider i18n={createCabinetI18n('zh-CN')}>
+      <I18nextProvider i18n={createCabinetI18n('en')}>
         <div className="cb-root">
           <RecordsDataTable
             tableKey="mig"
@@ -1100,7 +1142,7 @@ describe('Saving view layouts and revisions', () => {
   const viewsPath = 'Cabinet/_config/views.json'
   const other = {
     id: 'v_late',
-    name: '新增视图',
+    name: 'Additional view',
     templates: ['t1'],
     tables: { t1: { columns: ['u8'] } }
   }
@@ -1125,19 +1167,26 @@ describe('Saving view layouts and revisions', () => {
           }
           return run()
         }
-        const allRecords = within(view.contentEl).getByRole('tab', { name: '全部记录' })
-        fireEvent.keyDown(within(view.contentEl).getByRole('button', { name: '模板操作' }), {
-          key: 'ArrowDown'
-        })
-        fireEvent.click(await within(document.body).findByRole('menuitem', { name: '新建模板' }))
-        const dialog = within(await within(document.body).findByRole('dialog'))
-        fireEvent.change(dialog.getByLabelText(/模板名称/), { target: { value: 'TestNew' } })
+        const allRecords = within(view.contentEl).getByRole('tab', { name: 'All records' })
+        fireEvent.keyDown(
+          within(view.contentEl).getByRole('button', { name: 'Template actions' }),
+          {
+            key: 'ArrowDown'
+          }
+        )
         fireEvent.click(
-          dialog.getByLabelText(/加入「云服务」视图/, { selector: 'input[type="checkbox"]' })
+          await within(document.body).findByRole('menuitem', { name: 'New template' })
+        )
+        const dialog = within(await within(document.body).findByRole('dialog'))
+        fireEvent.change(dialog.getByLabelText(/Template name/), { target: { value: 'TestNew' } })
+        fireEvent.click(
+          dialog.getByLabelText(/Add to "Cloud Services" view/, {
+            selector: 'input[type="checkbox"]'
+          })
         )
         fireEvent.click(allRecords)
         expect(allRecords.getAttribute('aria-selected')).toBe('true')
-        fireEvent.click(dialog.getByRole('button', { name: '保存' }))
+        fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
         await waitFor(() => expect(entered).toBe(true))
         const concurrent = { ...views, defaultView: 'v_late', views: [...views.views, other] }
         app.vault.setExternalFile(
@@ -1148,7 +1197,9 @@ describe('Saving view layouts and revisions', () => {
         release()
         let failedViews: ViewsConfig['views'] | undefined
         if (removed) {
-          const retry = await within(view.contentEl).findByRole('button', { name: '重试加入视图' })
+          const retry = await within(view.contentEl).findByRole('button', {
+            name: 'Retry adding to view'
+          })
           failedViews = readViewsJson(app).views
           app.vault.setExternalFile(viewsPath, JSON.stringify(concurrent))
           fireEvent.click(retry)
@@ -1167,7 +1218,7 @@ describe('Saving view layouts and revisions', () => {
       } finally {
         release()
         app.vault.onProcess = null
-        plugin.onunload()
+        plugin.unload()
       }
     }
   )
@@ -1187,14 +1238,14 @@ describe('Saving view layouts and revisions', () => {
       const split = '[data-table-key="split:t2"]'
       const table = view.contentEl.querySelector<HTMLElement>(split)!
       expect(table.querySelectorAll('th')).toHaveLength(6)
-      fireEvent.click(within(table).getByRole('button', { name: /云平台/ }))
+      fireEvent.click(within(table).getByRole('button', { name: /Cloud Platform/ }))
       await waitFor(() => expect(readViewsJson(app).views[0]?.tables.t2?.sort).toHaveLength(1))
       expect(readViewsJson(app).views[0]?.tables.t2?.columns).toEqual(cloud.tables.t2?.columns)
       await leaf.detach()
       const reopened = await openWorkbench(app)
       expect(reopened.view.contentEl.querySelectorAll(split + ' th')).toHaveLength(6)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -1211,12 +1262,12 @@ describe('Saving view layouts and revisions', () => {
         plugin.onload()
         await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
         const { view } = await openWorkbench(app)
-        fireEvent.click(within(view.contentEl).getByRole('button', { name: '编辑视图' }))
+        fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Edit view' }))
         const dialog = within(await within(document.body).findByRole('dialog'))
-        fireEvent.click(dialog.getByRole('button', { name: '标签页右移' }))
+        fireEvent.click(dialog.getByRole('button', { name: 'Move tab right' }))
         await waitFor(() => {
           expect(readViewsJson(app).views[1]?.id).toBe('v_cloud')
-          expect(dialog.getByRole('button', { name: '保存' }).hasAttribute('disabled')).toBe(false)
+          expect(dialog.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false)
         })
         if (external) {
           app.vault.setExternalFile(
@@ -1226,13 +1277,13 @@ describe('Saving view layouts and revisions', () => {
         }
         await waitFor(() =>
           expect(plugin.store.getState().views?.views[1]?.name).toBe(
-            external ? 'Other pane' : '云服务'
+            external ? 'Other pane' : 'Cloud Services'
           )
         )
-        fireEvent.change(dialog.getByLabelText('视图名称'), {
+        fireEvent.change(dialog.getByLabelText('View name'), {
           target: { value: 'EditedAfterMove' }
         })
-        fireEvent.click(dialog.getByRole('button', { name: '保存' }))
+        fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
         if (external) await dialog.findByRole('alert')
         await waitFor(() =>
           expect(Boolean(within(document.body).queryByRole('dialog'))).toBe(external)
@@ -1247,7 +1298,7 @@ describe('Saving view layouts and revisions', () => {
           external ? 'Other pane' : 'EditedAfterMove'
         )
       } finally {
-        plugin.onunload()
+        plugin.unload()
       }
     }
   )
@@ -1263,24 +1314,24 @@ describe('Saving view layouts and revisions', () => {
       plugin.onload()
       await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
       const { view } = await openWorkbench(app)
-      fireEvent.click(within(view.contentEl).getByRole('button', { name: '编辑视图' }))
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Edit view' }))
       const dialog = within(await within(document.body).findByRole('dialog'))
       const move = async (name: string, index: number) => {
         fireEvent.click(dialog.getByRole('button', { name }))
         await waitFor(() => {
           expect(readViewsJson(app).views[index]?.id).toBe('v_cloud')
-          expect(dialog.getByRole('button', { name: '保存' }).hasAttribute('disabled')).toBe(false)
+          expect(dialog.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false)
         })
       }
-      await move('标签页右移', 1)
-      await move('标签页左移', 0)
-      await move('标签页右移', 1)
-      fireEvent.click(dialog.getByRole('button', { name: '删除视图' }))
+      await move('Move tab right', 1)
+      await move('Move tab left', 0)
+      await move('Move tab right', 1)
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete view' }))
       const confirm = within(await within(document.body).findByRole('alertdialog'))
-      fireEvent.click(confirm.getByRole('button', { name: '删除' }))
+      fireEvent.click(confirm.getByRole('button', { name: 'Delete' }))
       await waitFor(() => expect(readViewsJson(app).views).toEqual([other]))
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -1342,91 +1393,59 @@ describe('Saving view layouts and revisions', () => {
       const headerTexts = Array.from(splitT2.querySelectorAll('thead th')).map((th) =>
         (th.textContent ?? '').trim()
       )
-      expect(headerTexts.at(-1)).toContain('编号')
-      expect(headerTexts[0]).toContain('云平台')
+      expect(headerTexts.at(-1)).toContain('ID')
+      expect(headerTexts[0]).toContain('Cloud Platform')
       const firstRowBtn = splitT2.querySelector<HTMLButtonElement>(
         'tbody tr td:first-child button[data-slot="record-select-btn"]'
       )
       expect(firstRowBtn).toBeTruthy()
 
       // Filter popover produces removable chip strip
-      const filterBtn = within(splitT2).getByRole('button', { name: /^筛选/ })
+      const filterBtn = within(splitT2).getByRole('button', { name: /^Filter/ })
       fireEvent.click(filterBtn)
-      await chooseOption(await findOpenPopoverLabel('筛选值'), '阿里云')
+      await chooseOption(await findOpenPopoverLabel('Filter value'), 'Aliyun')
       fireEvent.click(filterBtn)
-      await waitFor(() => expect(within(splitT2).getByText('访问密钥 · 1')).toBeTruthy())
-      const filterChip = within(splitT2).getByRole('button', { name: '云平台: 阿里云' })
+      await waitFor(() =>
+        expect(within(splitT2).getByRole('heading', { name: 'Access Key · 1' })).toBeTruthy()
+      )
+      const filterChip = within(splitT2).getByRole('button', { name: 'Cloud Platform: Aliyun' })
       fireEvent.click(filterChip)
-      await waitFor(() => expect(within(splitT2).getByText('访问密钥 · 2')).toBeTruthy())
+      await waitFor(() =>
+        expect(within(splitT2).getByRole('heading', { name: 'Access Key · 2' })).toBeTruthy()
+      )
 
-      // Copy primary value via toast-backed action -> renders inside toast viewport without role="dialog"
+      // Detail drawer starts closed; row click opens slide-over inspector drawer & supports toast-backed copy
+      expect(view.contentEl.querySelector('[data-slot="drawer-content"][data-open]')).toBeNull()
       const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
         value: { writeText }
       })
-      const detailAside = view.contentEl.querySelector<HTMLElement>('.cb-detail')!
-      fireEvent.click(within(detailAside).getAllByRole('button', { name: '复制' })[0]!)
+      const liveRowBtn = splitT2.querySelector<HTMLButtonElement>(
+        'tbody tr td:first-child button[data-slot="record-select-btn"]'
+      )!
+      fireEvent.click(liveRowBtn)
+      const inspectorDrawer = await waitFor(() => {
+        const el = view.contentEl.querySelector<HTMLElement>(
+          '[data-slot="drawer-content"][data-open]'
+        )
+        expect(el).toBeTruthy()
+        return el!
+      })
+      expect(within(inspectorDrawer).getByRole('button', { name: 'Edit' })).toBeTruthy()
+      fireEvent.click(within(inspectorDrawer).getAllByRole('button', { name: 'Copy' })[0]!)
       await waitFor(() => {
         const viewport = document.querySelector('[data-slot="toast-viewport"]')
-        expect(viewport?.textContent).toContain('已复制')
+        expect(viewport?.textContent).toContain('Copied')
       })
       expect(document.querySelector('[data-slot="toast-viewport"] [role="dialog"]')).toBeNull()
 
-      // Narrow pane (< 930px): hides inline detail pane and opens Inspector Drawer on row click
-      const OriginalRO = window.ResizeObserver
-      const observers: {
-        readonly observer: ResizeObserver
-        readonly cb: ResizeObserverCallback
-      }[] = []
-      class MockRO implements ResizeObserver {
-        constructor(cb: ResizeObserverCallback) {
-          observers.push({ observer: this, cb })
-        }
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      }
-      // Trigger compact switch via fresh leaf mount under narrow width
-      window.ResizeObserver = MockRO
-      try {
-        const leaf2 = app.workspace.getLeaf('tab')
-        await leaf2.setViewState({ type: 'cabinet-workbench', active: true })
-        document.body.appendChild(leaf2.view!.contentEl)
-        const narrowMain = await waitFor(() => {
-          const el = leaf2.view!.contentEl.querySelector<HTMLElement>('main.cb-records')
-          expect(el).toBeTruthy()
-          return el!
-        })
-        Object.defineProperty(narrowMain.parentElement!, 'clientWidth', {
-          configurable: true,
-          value: 640
-        })
-        act(() => {
-          for (const entry of observers) entry.cb([], entry.observer)
-        })
-        await waitFor(() => expect(leaf2.view!.contentEl.querySelector('.cb-detail')).toBeNull())
-        const narrowRowBtn = leaf2.view!.contentEl.querySelector<HTMLButtonElement>(
-          'tbody tr td:first-child button[data-slot="record-select-btn"]'
-        )!
-        fireEvent.click(narrowRowBtn)
-        const inspectorDrawer = await waitFor(() => {
-          const el = document.body.querySelector<HTMLElement>(
-            '[data-slot="drawer-content"][data-open]'
-          )
-          expect(el).toBeTruthy()
-          return el!
-        })
-        expect(within(inspectorDrawer).getByRole('button', { name: '编辑' })).toBeTruthy()
-        fireEvent.click(within(inspectorDrawer).getByRole('button', { name: '关闭' }))
-        await waitFor(() =>
-          expect(document.body.querySelector('[data-slot="drawer-content"][data-open]')).toBeNull()
-        )
-      } finally {
-        window.ResizeObserver = OriginalRO
-      }
+      fireEvent.click(within(inspectorDrawer).getByRole('button', { name: 'Close' }))
+      await waitFor(() =>
+        expect(view.contentEl.querySelector('[data-slot="drawer-content"][data-open]')).toBeNull()
+      )
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })

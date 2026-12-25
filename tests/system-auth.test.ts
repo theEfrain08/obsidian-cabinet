@@ -46,7 +46,7 @@ describe('createStubSystemAuthProvider', () => {
 
   it('returns unimplemented outcome when authenticating', async () => {
     const provider = createStubSystemAuthProvider('darwin')
-    await expect(provider.authenticate('verify-host')).resolves.toEqual({
+    await expect(provider.authenticate('view-secret')).resolves.toEqual({
       ok: false,
       reason: 'unimplemented'
     })
@@ -233,8 +233,7 @@ describe('createMacOsSystemAuthProvider (mocked execFile)', () => {
       'view-secret',
       'enable-auth',
       'disable-auth',
-      'view-recovery',
-      'verify-host'
+      'view-recovery'
     ]
     for (const locale of ['en', 'zh-CN'] as const) {
       for (const key of expectedKeys) {

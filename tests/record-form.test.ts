@@ -18,35 +18,35 @@ const TEST_SCHEMA: SchemaConfig = {
   format: 'template-records',
   version: 1,
   options: {
-    o_prod: { value: '生产', color: 'orange' },
-    o_test: { value: '测试', color: 'blue' }
+    o_prod: { value: 'Production', color: 'orange' },
+    o_test: { value: 'Test', color: 'blue' }
   },
   lists: {
     l_env: {
-      name: '环境',
+      name: 'Environment',
       kind: 'choice',
       items: [{ id: 'o_prod' }, { id: 'o_test' }]
     }
   },
   fields: {
-    f_name: { name: '名称', kind: 'text', property: 'title' },
-    f_secret: { name: '密钥', kind: 'password' },
-    f_opt_enc: { name: '恢复提示', kind: 'text', property: 'recovery_hint' },
-    f_count: { name: '数量', kind: 'number', property: 'count' },
-    f_enabled: { name: '启用', kind: 'boolean', property: 'enabled' },
+    f_name: { name: 'Name', kind: 'text', property: 'title' },
+    f_secret: { name: 'Secret', kind: 'password' },
+    f_opt_enc: { name: 'Recovery hint', kind: 'text', property: 'recovery_hint' },
+    f_count: { name: 'Count', kind: 'number', property: 'count' },
+    f_enabled: { name: 'Enabled', kind: 'boolean', property: 'enabled' },
     f_env: {
-      name: '环境',
+      name: 'Environment',
       kind: 'choice',
       property: 'environment',
       multiple: false,
       list: 'l_env'
     },
-    f_memo: { name: '备注', kind: 'text', property: 'memo' },
-    f_removed: { name: '旧标签', kind: 'text', property: 'legacy_tag' }
+    f_memo: { name: 'Memo', kind: 'text', property: 'memo' },
+    f_removed: { name: 'Old tag', kind: 'text', property: 'legacy_tag' }
   },
   templates: {
     t_key: {
-      name: '访问密钥',
+      name: 'Access Key',
       enabled: true,
       fields: [
         { id: 'f_name', required: true },
@@ -73,13 +73,13 @@ const EXISTING_RECORD: ParsedRecord = {
     f_opt_enc: { fieldId: 'f_opt_enc', state: 'encrypted', encrypted: 'cb1:k:iv:ct2' },
     f_count: { fieldId: 'f_count', state: 'public', value: 0 },
     f_enabled: { fieldId: 'f_enabled', state: 'public', value: false },
-    f_env: { fieldId: 'f_env', state: 'public', value: ['生产', '测试'] },
+    f_env: { fieldId: 'f_env', state: 'public', value: ['Production', 'Test'] },
     f_memo: { fieldId: 'f_memo', state: 'public', value: 'old memo' },
     f_removed: { fieldId: 'f_removed', state: 'public', value: 'kept-value' }
   },
   unknownProperties: { custom_ext: 'keep-me' },
   localFields: [
-    { id: 'x_ticket', name: '工单编号', kind: 'text', value: 'OPS-42' },
+    { id: 'x_ticket', name: 'Ticket ID', kind: 'text', value: 'OPS-42' },
     { id: 'x_pin', name: 'PIN', kind: 'password', encrypted: 'cb1:k:iv:pin' }
   ],
   issues: []
@@ -87,11 +87,11 @@ const EXISTING_RECORD: ParsedRecord = {
 
 describe('Record form helpers', () => {
   it('suggests collision-free, non-reserved YAML property names', () => {
-    const existing = new Set(['platform', 'record_id', '到期日'])
+    const existing = new Set(['platform', 'record_id', 'Résumé'])
     expect(suggestFieldPropertyName('Platform', existing, 'f_1')).toBe('platform_2')
     expect(suggestFieldPropertyName('record_id', existing, 'f_2')).toBe('field_f_2')
     expect(suggestFieldPropertyName('record_enc_abc', existing, 'f_3')).toBe('field_f_3')
-    expect(suggestFieldPropertyName('到期日', existing, 'f_4')).toBe('到期日_2')
+    expect(suggestFieldPropertyName('Résumé', existing, 'f_4')).toBe('Résumé_2')
     expect(suggestFieldPropertyName('Cloud Region', existing, 'f_5')).toBe('cloud_region')
     expect(suggestFieldPropertyName(':::', existing, 'f_6')).toBe('field_f_6')
   })
@@ -291,45 +291,45 @@ describe('Record form drafts and submission', () => {
     multi = recordFormReducer(multi, {
       type: 'toggle-choice',
       fieldId: 'f_env',
-      value: '生产',
+      value: 'Production',
       multiple: true,
       baseline: []
     })
     multi = recordFormReducer(multi, {
       type: 'toggle-choice',
       fieldId: 'f_env',
-      value: '测试',
+      value: 'Test',
       multiple: true,
       baseline: []
     })
-    expect(multi.fieldEdits.f_env).toEqual({ op: 'set', raw: ['生产', '测试'] })
+    expect(multi.fieldEdits.f_env).toEqual({ op: 'set', raw: ['Production', 'Test'] })
 
     multi = recordFormReducer(multi, {
       type: 'toggle-choice',
       fieldId: 'f_env',
-      value: '生产',
+      value: 'Production',
       multiple: true,
       baseline: []
     })
-    expect(multi.fieldEdits.f_env).toEqual({ op: 'set', raw: ['测试'] })
+    expect(multi.fieldEdits.f_env).toEqual({ op: 'set', raw: ['Test'] })
 
     // Single-select replaces historical multi-select baseline, then toggles off when clicked again
     let single = createInitialRecordFormState('edit', 't_key', EXISTING_RECORD)
     single = recordFormReducer(single, {
       type: 'toggle-choice',
       fieldId: 'f_env',
-      value: '生产',
+      value: 'Production',
       multiple: false,
-      baseline: ['生产', '测试']
+      baseline: ['Production', 'Test']
     })
-    expect(single.fieldEdits.f_env).toEqual({ op: 'set', raw: ['生产'] })
+    expect(single.fieldEdits.f_env).toEqual({ op: 'set', raw: ['Production'] })
 
     single = recordFormReducer(single, {
       type: 'toggle-choice',
       fieldId: 'f_env',
-      value: '生产',
+      value: 'Production',
       multiple: false,
-      baseline: ['生产', '测试']
+      baseline: ['Production', 'Test']
     })
     expect(single.fieldEdits.f_env).toEqual({ op: 'set', raw: [] })
 
@@ -338,11 +338,11 @@ describe('Record form drafts and submission', () => {
     single = recordFormReducer(single, {
       type: 'toggle-choice',
       fieldId: 'f_env',
-      value: '测试',
+      value: 'Test',
       multiple: true,
-      baseline: ['生产', '测试']
+      baseline: ['Production', 'Test']
     })
-    expect(single.fieldEdits.f_env).toEqual({ op: 'set', raw: ['测试'] })
+    expect(single.fieldEdits.f_env).toEqual({ op: 'set', raw: ['Test'] })
   })
 
   it('blocks sensitive drafts when policy downgrades, tightens, removes field, or changes kind; ignores cosmetic edits and keeps existing encrypted fields encrypted', () => {
@@ -388,7 +388,7 @@ describe('Record form drafts and submission', () => {
       ...TEST_SCHEMA,
       fields: {
         ...TEST_SCHEMA.fields,
-        f_opt_enc: { ...TEST_SCHEMA.fields.f_opt_enc!, name: '恢复提示（新别名）' }
+        f_opt_enc: { ...TEST_SCHEMA.fields.f_opt_enc!, name: 'Recovery hint (new alias)' }
       }
     }
 
@@ -543,7 +543,7 @@ describe('Record form drafts and submission', () => {
     state = recordFormReducer(state, {
       type: 'set-field',
       fieldId: 'f_env',
-      raw: ['测试', '生产']
+      raw: ['Test', 'Production']
     })
     state = recordFormReducer(state, {
       type: 'add-local',
@@ -563,7 +563,7 @@ describe('Record form drafts and submission', () => {
     state = recordFormReducer(state, {
       type: 'update-local',
       id: 'x_tags',
-      patch: { raw: ['生产', '测试'] }
+      patch: { raw: ['Production', 'Test'] }
     })
 
     const created = compileRecordFormSubmission(state, schemaEncTyped)
@@ -575,11 +575,11 @@ describe('Record form drafts and submission', () => {
     expect(created.submission.pendingEncryptFields).toEqual([
       { fieldId: 'f_secret', kind: 'password', value: 'pw' },
       { fieldId: 'f_enabled', kind: 'boolean', value: false },
-      { fieldId: 'f_env', kind: 'choice', value: ['测试', '生产'] }
+      { fieldId: 'f_env', kind: 'choice', value: ['Test', 'Production'] }
     ])
     expect(created.submission.pendingEncryptLocalFields).toEqual([
       { id: 'x_flag', name: 'Flag', kind: 'boolean', value: false },
-      { id: 'x_tags', name: 'Tags', kind: 'choice', value: ['生产', '测试'] }
+      { id: 'x_tags', name: 'Tags', kind: 'choice', value: ['Production', 'Test'] }
     ])
 
     // Blur/lock clears new local encrypted choice draft to [] (not string '')
@@ -590,10 +590,10 @@ describe('Record form drafts and submission', () => {
     expect(afterBlur.localDrafts.find((d) => d.id === 'x_tags')?.raw).toEqual([])
     expect(afterBlur.localDrafts.find((d) => d.id === 'x_flag')?.raw).toBe('')
 
-    // String "false" / "生产" must fail validation
+    // String "false" / "Production" must fail validation
     let bad = createInitialRecordFormState('create', 't_key')
     bad = recordFormReducer(bad, { type: 'set-field', fieldId: 'f_enabled', raw: 'false' })
-    bad = recordFormReducer(bad, { type: 'set-field', fieldId: 'f_env', raw: '生产' })
+    bad = recordFormReducer(bad, { type: 'set-field', fieldId: 'f_env', raw: 'Production' })
     const badRes = compileRecordFormSubmission(bad, schemaEncTyped)
     expect(badRes.ok).toBe(false)
     if (badRes.ok) throw new Error('Expected validation failure for string boolean/choice')
@@ -606,7 +606,7 @@ describe('Record form drafts and submission', () => {
     state = recordFormReducer(state, {
       type: 'set-field',
       fieldId: 'f_env',
-      raw: ['生产'],
+      raw: ['Production'],
       isEncryptedExisting: true,
       policy: captureFieldPolicy(TEST_SCHEMA, 't_key', 'f_env', EXISTING_RECORD)
     })

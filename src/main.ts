@@ -1,6 +1,6 @@
 import './styles/main.css'
 
-import { getLanguage, ItemView, Plugin, Scope, setTooltip, TFile } from 'obsidian'
+import { addIcon, getLanguage, ItemView, Plugin, Scope, setTooltip, TFile } from 'obsidian'
 import type { Command, KeymapEventHandler, TAbstractFile, WorkspaceLeaf } from 'obsidian'
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -90,7 +90,7 @@ import type {
   SchemaConfig,
   ViewsConfig
 } from './records'
-import { CabinetSettingTab } from './settings'
+import { CABINET_ICON_ID, CabinetSettingTab } from './settings'
 import type {
   CabinetSettingsController,
   DirectoryCandidateResult,
@@ -99,7 +99,7 @@ import type {
 } from './settings'
 import { createCabinetStore } from './store'
 import { createPlatformSystemAuthProvider } from './system-auth'
-import type { SystemAuthOutcome, SystemAuthProvider } from './system-auth'
+import type { SystemAuthProvider } from './system-auth'
 import type { TableLayoutPatch, ViewLayoutTarget } from './views'
 import { Workbench } from './Workbench'
 import type { WorkbenchActions } from './Workbench'
@@ -111,6 +111,15 @@ export type ApplyStarterPresetsResult = WorkbenchActionResult & {
 }
 
 const CABINET_VIEW_TYPE = 'cabinet-workbench'
+const CABINET_OBSIDIAN_ICON_SVG = [
+  '<g transform="translate(-10.559, -10.559) scale(0.118280)" fill="currentColor" fill-rule="nonzero">',
+  '<path d="M 232.00 444.00 C 324.10 479.00 416.21 522.48 492.68 572.88 C 427.46 623.44 375.88 722.94 334.95 854.00 L 248.00 854.00 C 188.35 854.00 140.00 805.65 140.00 746.00 L 140.00 506.00 C 140.00 448.00 180.00 424.00 232.00 444.00 Z"/>',
+  '<path d="M 512.00 586.00 C 572.00 628.00 625.00 724.00 666.00 854.00 L 358.00 854.00 C 399.00 724.00 452.00 628.00 512.00 586.00 Z"/>',
+  '<path d="M 792.00 444.00 C 699.90 479.00 607.79 522.48 531.32 572.88 C 596.54 623.44 648.12 722.94 689.05 854.00 L 776.00 854.00 C 835.65 854.00 884.00 805.65 884.00 746.00 L 884.00 506.00 C 884.00 448.00 844.00 424.00 792.00 444.00 Z"/>',
+  '<path d="M 371.00 170.00 L 653.00 170.00 A 31.00 31.00 0 0 1 653.00 232.00 L 371.00 232.00 A 31.00 31.00 0 0 1 371.00 170.00 Z"/>',
+  '<path d="M 306.00 264.00 L 718.00 264.00 C 751.14 264.00 778.00 290.86 778.00 324.00 L 778.00 374.00 C 778.00 398.00 763.00 417.00 740.00 427.00 C 660.00 461.00 580.00 490.00 532.00 512.00 C 519.00 518.00 505.00 518.00 492.00 512.00 C 444.00 490.00 364.00 461.00 284.00 427.00 C 261.00 417.00 246.00 398.00 246.00 374.00 L 246.00 324.00 C 246.00 290.86 272.86 264.00 306.00 264.00 Z M 578.00 340.00 L 446.00 340.00 A 28.00 28.00 0 0 0 446.00 396.00 L 578.00 396.00 A 28.00 28.00 0 0 0 578.00 340.00 Z"/>',
+  '</g>'
+].join('')
 
 function readObsidianHostLanguage(): string {
   if (typeof getLanguage !== 'function') {
@@ -167,10 +176,6 @@ function parseStartupData(raw: unknown): PluginStartupData {
   return { activeDirectory, knownVaultKeys }
 }
 
-function isPopoutDocument(doc: Document): boolean {
-  return typeof window !== 'undefined' && doc !== window.document
-}
-
 function isPathWithinDirectory(path: string, rootDir: string): boolean {
   return path === rootDir || path.startsWith(`${rootDir}/`)
 }
@@ -187,7 +192,6 @@ class CabinetWorkbenchView extends ItemView {
   private root: Root | null = null
   private hostEl: HTMLDivElement | null = null
   private portalEl: HTMLDivElement | null = null
-  private isPopoutWindow = false
   private stopMigration: (() => void) | null = null
   private windowCleanup: (() => void) | null = null
 
@@ -205,7 +209,7 @@ class CabinetWorkbenchView extends ItemView {
   }
 
   override getIcon(): string {
-    return 'archive'
+    return CABINET_ICON_ID
   }
 
   override async onOpen(): Promise<void> {
@@ -226,7 +230,6 @@ class CabinetWorkbenchView extends ItemView {
     doc.body.appendChild(portalEl)
     this.portalEl = portalEl
 
-    this.isPopoutWindow = isPopoutDocument(doc)
     this.bindWindowListeners(doc.defaultView)
     this.root = createRoot(hostEl)
 
@@ -235,7 +238,6 @@ class CabinetWorkbenchView extends ItemView {
         if (this.portalEl && win.document.body && this.portalEl.parentNode !== win.document.body) {
           win.document.body.appendChild(this.portalEl)
         }
-        this.isPopoutWindow = isPopoutDocument(win.document)
         this.bindWindowListeners(win)
         this.plugin.handleWindowBlur()
         this.render()
@@ -350,15 +352,12 @@ class CabinetWorkbenchView extends ItemView {
         { i18n: this.plugin.i18n },
         createElement(Workbench, {
           store: this.plugin.store,
-          isPopoutWindow: this.isPopoutWindow,
-          systemAuth: this.plugin.systemAuth,
           portalContainer: this.portalEl,
           actions: this.plugin.createWorkbenchActions(),
           registerEscapeHandler,
           onLockSession: () => {
             this.plugin.lockViewingSession()
           },
-          onTestSystemAuth: (focus) => this.plugin.testSystemAuth(focus),
           onOpenSettings: () => {
             this.plugin.openSettings()
           }
@@ -436,9 +435,12 @@ export default class CabinetPlugin extends Plugin {
       }
     })
 
+    if (typeof addIcon === 'function') {
+      addIcon(CABINET_ICON_ID, CABINET_OBSIDIAN_ICON_SVG)
+    }
     this.registerView(CABINET_VIEW_TYPE, (leaf) => new CabinetWorkbenchView(leaf, this))
     const openLabel = this.i18n.t('commands.openWorkbench')
-    this.ribbonEl = this.addRibbonIcon('archive', openLabel, () => {
+    this.ribbonEl = this.addRibbonIcon(CABINET_ICON_ID, openLabel, () => {
       void this.openWorkbench()
     })
     this.registerOpenWorkbenchCommand(openLabel)
@@ -559,10 +561,6 @@ export default class CabinetPlugin extends Plugin {
     this.protection.invalidateViewVerification()
     this.syncProtectionFlagsFromSession()
     this.store.getState().notifyWindowBlur()
-  }
-
-  testSystemAuth(focus?: AuthFocus): Promise<SystemAuthOutcome> {
-    return withAuthFocus(this.systemAuth, focus).authenticate('verify-host')
   }
 
   getOpenWorkbenchCount(): number {

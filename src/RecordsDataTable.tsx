@@ -68,9 +68,9 @@ import {
 import type { AvailableTableColumn, TableLayoutPatch } from './views'
 
 const VIRTUALIZE_THRESHOLD = 80
-const ROW_HEIGHT_ESTIMATE = 40
+const ROW_HEIGHT_ESTIMATE = 52
 const OVERSCAN_ROWS = 8
-const DEFAULT_VIEWPORT_HEIGHT = 340
+const DEFAULT_VIEWPORT_HEIGHT = 420
 
 const TABLE_FEATURES = tableFeatures({
   columnSizingFeature,
@@ -306,7 +306,7 @@ function RecordDataCell({
       aria-label={ariaLabel}
       aria-pressed={isSelected}
       className={cn(
-        'inline-flex max-w-full min-w-0 items-center gap-1.5 text-left text-[13px] font-cb-body text-cb-ink transition-colors hover:text-cb-accent',
+        'inline-flex max-w-full min-w-0 items-center justify-start gap-1.5 text-left text-[13px] font-cb-body text-cb-ink transition-colors hover:text-cb-accent',
         isSelected && 'font-cb-heading text-cb-accent'
       )}
       onClick={(event) => {
@@ -1080,19 +1080,29 @@ export function RecordsDataTable({
   const contextWritable = contextRow ? (canWriteRecord?.(contextRow.record) ?? true) : false
 
   return (
-    <TooltipProvider delay={150}>
+    <TooltipProvider>
       <section
         data-table-key={tableKey}
-        className="flex min-w-0 flex-col border-b border-solid border-cb-line last:border-b-0"
+        className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-solid border-cb-line bg-cb-bg shadow-cb-secondary"
       >
-        {/* Slim, uniform table section bar */}
-        <div className="flex min-h-[38px] flex-wrap items-center justify-between gap-x-2 gap-y-1.5 bg-cb-surface/70 px-cb-pad py-1.5">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <h2 className="truncate text-[12.5px] font-cb-heading text-cb-ink tabular-nums">
-              {t('workbench.table.tableCount', { name: title, count: visibleRows.length })}
+        {/* Elevated template card header */}
+        <div className="flex min-h-[54px] flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-solid border-cb-line/70 px-5 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <h2 className="flex min-w-0 items-center gap-2 truncate text-[15px] font-cb-heading tracking-tight text-cb-ink tabular-nums">
+              <span className="truncate">{title}</span>
+              <span className="sr-only">{' · '}</span>
+              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-cb-pill bg-cb-subtle px-1.5 text-[11.5px] font-cb-body text-cb-label">
+                {visibleRows.length}
+              </span>
             </h2>
             {onQuickCreate ? (
-              <Button type="button" variant="ghost" size="xs" onClick={onQuickCreate}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="h-7 rounded-[7px] px-2 text-cb-label hover:bg-cb-subtle hover:text-cb-ink"
+                onClick={onQuickCreate}
+              >
                 <Plus data-icon="inline-start" aria-hidden="true" />
                 {t('workbench.table.addRecordForTemplate')}
               </Button>
@@ -1435,7 +1445,7 @@ export function RecordsDataTable({
 
         {/* Active filter chips bar (only shown when filters are active) */}
         {activeFilterEntries.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-solid border-cb-line/60 bg-cb-bg px-cb-pad py-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-solid border-cb-line/60 bg-cb-surface/40 px-5 py-2">
             {activeFilterEntries.map(([fieldId, val]) => {
               const colLabel =
                 columnById.get(fieldId)?.label ?? schema.fields[fieldId]?.name ?? fieldId
@@ -1478,7 +1488,7 @@ export function RecordsDataTable({
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
           aria-labelledby={captionId}
-          className="cb-scroll cb-scroll-stable max-h-[360px] w-full overflow-auto"
+          className="cb-scroll cb-scroll-stable max-h-[520px] w-full overflow-auto"
         >
           <table
             aria-rowcount={visibleRows.length + 1}
@@ -1488,7 +1498,7 @@ export function RecordsDataTable({
             <caption id={captionId} className="sr-only">
               {title}
             </caption>
-            <thead className="sticky top-0 z-1 bg-cb-subtle">
+            <thead className="sticky top-0 z-1 bg-cb-bg">
               {table.getHeaderGroups().map((group) => (
                 <tr key={group.id}>
                   {group.headers.map((header) => {
@@ -1526,16 +1536,16 @@ export function RecordsDataTable({
                               : undefined
                         }
                         style={{ width: liveWidth }}
-                        className="relative border-t border-b border-solid border-cb-line text-left text-[11.5px] font-cb-body text-cb-label select-none"
+                        className="relative border-b border-solid border-cb-line/70 px-3 text-left text-[12px] font-medium text-cb-faint select-none first:pl-5 last:pr-5"
                       >
-                        <div className="flex min-h-[32px] items-center gap-1 pr-2.5 pl-3">
+                        <div className="flex min-h-10 items-center gap-1">
                           {isSortable ? (
                             <button
                               type="button"
                               // oxlint-disable-next-line jsx-a11y/role-supports-aria-props
                               aria-description={t('workbench.table.sortableDescription')}
                               className={cn(
-                                'inline-flex min-w-0 flex-1 items-center gap-1 truncate py-1 text-left text-[11.5px] font-cb-body text-cb-label transition-colors hover:text-cb-ink',
+                                'inline-flex min-w-0 flex-1 items-center justify-start gap-1 truncate py-1 text-left text-[12px] font-medium text-cb-faint transition-colors hover:text-cb-ink',
                                 sortDir !== null && 'font-cb-heading text-cb-ink'
                               )}
                               onClick={(evt) => handleToggleSort(colId, colLabel, evt.shiftKey)}
@@ -1627,7 +1637,7 @@ export function RecordsDataTable({
                         <tr onContextMenu={(evt) => evt.stopPropagation()}>
                           <td
                             colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                            className="px-3 py-8 text-center text-[12.5px] text-cb-label"
+                            className="px-5 py-12 text-center text-[13px] text-cb-faint"
                           >
                             {searchQuery.trim() || hasColumnFilters
                               ? t('workbench.table.emptyTable')
@@ -1660,7 +1670,6 @@ export function RecordsDataTable({
                                 aria-rowindex={startIndex + localIdx + 2}
                                 onContextMenu={() => {
                                   setContextRow(row.original)
-                                  onSelectRecord(row.original.record.path)
                                 }}
                                 onClick={(event) => {
                                   if (
@@ -1673,15 +1682,15 @@ export function RecordsDataTable({
                                 data-record-path={row.original.record.path}
                                 data-selected={isSelected ? 'true' : undefined}
                                 className={cn(
-                                  'cursor-pointer transition-colors hover:bg-cb-row-hover',
-                                  isSelected && 'bg-cb-soft/70'
+                                  'group/row cursor-pointer transition-colors hover:bg-cb-row-hover',
+                                  isSelected && 'bg-cb-soft/55'
                                 )}
                               >
                                 {row.getAllCells().map((cell) => (
                                   // oxlint-disable-next-line jsx-a11y/control-has-associated-label
                                   <td
                                     key={cell.id}
-                                    className="h-[40px] overflow-hidden border-b border-solid border-cb-line/80 px-3 py-1.5 text-[13px] text-cb-ink"
+                                    className="h-13 overflow-hidden border-b border-solid border-cb-line/55 px-3 py-2 text-[13.5px] text-cb-ink group-last/row:border-b-0 first:pl-5 last:pr-5"
                                   >
                                     <table.FlexRender cell={cell} />
                                   </td>
@@ -1755,7 +1764,7 @@ export function RecordsDataTable({
                   <tr>
                     <td
                       colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                      className="px-3 py-8 text-center text-[12.5px] text-cb-label"
+                      className="px-5 py-12 text-center text-[13px] text-cb-faint"
                     >
                       {searchQuery.trim() || hasColumnFilters
                         ? t('workbench.table.emptyTable')
@@ -1797,15 +1806,15 @@ export function RecordsDataTable({
                           data-record-path={row.original.record.path}
                           data-selected={isSelected ? 'true' : undefined}
                           className={cn(
-                            'cursor-pointer transition-colors hover:bg-cb-row-hover',
-                            isSelected && 'bg-cb-soft/70'
+                            'group/row cursor-pointer transition-colors hover:bg-cb-row-hover',
+                            isSelected && 'bg-cb-soft/55'
                           )}
                         >
                           {row.getAllCells().map((cell) => (
                             // oxlint-disable-next-line jsx-a11y/control-has-associated-label
                             <td
                               key={cell.id}
-                              className="h-[40px] overflow-hidden border-b border-solid border-cb-line/80 px-3 py-1.5 text-[13px] text-cb-ink"
+                              className="h-13 overflow-hidden border-b border-solid border-cb-line/55 px-3 py-2 text-[13.5px] text-cb-ink group-last/row:border-b-0 first:pl-5 last:pr-5"
                             >
                               <table.FlexRender cell={cell} />
                             </td>

@@ -1,11 +1,17 @@
-# Cabinet
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/lockup-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/lockup-light.svg">
+    <img alt="Cabinet" src="./docs/assets/lockup-light.svg" width="360">
+  </picture>
+</h1>
 
 **Cabinet** 是一款面向 Obsidian 桌面端的离线个人资料管理插件。通过可组合的字段、模板与多模板视图管理账号、邮箱、访问密钥及任意自定义资料。每条记录保存为一份纯随机命名的 Markdown 笔记，兼容 Obsidian 原生属性。
 
 ## 核心能力
 
 - **字段与模板组合**：11 种基础字段类型（文本、数字、网址、平台、邮箱、电话、选择、开关、日期、密码/密钥、TOTP 动态验证码）。公共字段可跨模板复用并保留独立别名与列表覆盖；字段类型与 YAML 属性名在首次保存后永久锁定。
-- **配置管理与预设**：内置登录账号、邮箱、访问密钥三组中英文启动预设（仅创建期生效，升级绝不覆盖用户配置）；支持模板复制与字段独立化、停用/启用、全库重扫引用保护删除、选项列表及便携本地静态图标（`_config/icons/`，魔数校验 PNG/JPEG/WebP/GIF ≤ 512 KB，拒绝 SVG）。
+- **配置库与预设**：内置登录账号、邮箱、访问密钥三组中英文启动预设（仅创建期生效，升级绝不覆盖用户配置）；支持模板复制与字段独立化、停用/启用、全库重扫引用保护删除、选项列表及便携本地静态图标（`_config/icons/`，魔数校验 PNG/JPEG/WebP/GIF ≤ 512 KB，拒绝 SVG）。
 - **多模板视图（TanStack Table v9）** 将「全部记录」集中在一张表中。自定义视图默认按模板分表，可临时合表。支持选列、调整列序、拖动或用键盘调宽、查看表头别名、精确大整数与时区感知日期排序（空值与密文始终置底）。各面板的搜索和筛选互相独立。
 - **字段级加密与系统身份验证** 支持使用 Web Crypto AES-256-GCM 按字段加密、离线生成 RFC 6238 TOTP 动态验证码和逐条复制账号恢复码。数据目录保存包装后的目录密钥，Cabinet 将独立恢复凭证保存在本机 `SecretStorage` 中。
 - **国际化（离线打包）**：内置简体中文与英文（`i18next` + `react-i18next` + 原生 `Intl`），新目录默认跟随 Obsidian，支持按数据目录独立配置并即时切换而不丢失草稿。
@@ -67,18 +73,33 @@ Cabinet 0.1.0 将现有目录结构定为首个公开数据基线。数据格式
 
 ## 开发与验证
 
-需要 Node `>= 26` 与 `pnpm`。全量测试会读取 `dist/`，请先运行 `pnpm build:release`。参见[测试指南](tests/README.md)中的用例索引、示例数据和 Obsidian 实机检查清单。
+需要 Node `>= 26` 与 `pnpm`。安装依赖后可直接运行 `pnpm test`，冒烟测试会在临时目录中构建发行版。校验 `dist/` 时请先运行 `pnpm build:release`。参见[测试指南](tests/README.md)中的用例索引、示例数据和 Obsidian 实机检查清单。
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev              # 开发监听（仅在配置 OBSIDIAN_PLUGIN_DIR 时同步至测试插件目录）
 pnpm build:release    # 生产构建（仅输出 dist/ 三文件）
-pnpm check            # oxfmt 格式检查 + oxlint（含纯领域边界）+ tsc 类型检查
+pnpm knip             # 查找未使用的文件、依赖和导出，以及无法解析的导入
+pnpm check            # Oxfmt 格式检查 + Oxlint（含纯领域边界）+ tsc 类型检查 + Knip
 pnpm test             # Vitest 全量单元 / 集成 / 打包冒烟测试
+pnpm check:all        # 依次执行 pnpm check 和 pnpm test，与推送前的检查一致
 pnpm verify:release   # 校验版本号、manifest、versions.json、产物隔离与 SHA-256
 pnpm package:release  # 构建 + 校验 + 生成 release/cabinet-<version>.zip
 pnpm bench            # 运行 5,050 条虚构记录的离线性能基准
 ```
+
+### Git 钩子
+
+在 Git 仓库中运行 `pnpm install` 时，`prepare` 会自动安装钩子。修改 `package.json` 中的钩子命令后，运行 `pnpm run prepare` 重新安装。
+
+- **提交前**，`lint-staged` 调用 Oxfmt 格式化已暂存的文件，并将格式化结果加入本次提交。部分暂存文件中的其他改动会保留在工作区。
+- **推送前**，`pnpm check:all` 检查当前工作区并运行全量测试。任何一步失败都会中止推送。未提交的改动也会影响检查结果。
+
+### GitHub 自动检查
+
+- [CI](.github/workflows/ci.yml) 在推送、拉取请求或手动触发时运行 `pnpm check:all` 和 `pnpm package:release`，验证发行包后不自动发布。
+- Gitleaks 并行扫描当前提交及其历史，日志会遮盖匹配内容。[扫描配置](.gitleaks.toml) 只对 TOTP 测试文件中的两个 RFC 6238 公开测试值设置例外。本地安装 Gitleaks 后，可在提交前运行 `gitleaks git --staged --redact` 检查暂存内容。
+- [Dependabot](.github/dependabot.yml) 每周检查 pnpm 依赖和 GitHub Actions。次版本和补丁更新按生产依赖、开发依赖和 Actions 分组，主版本更新单独审查。
 
 ## 升级与回退
 
@@ -87,3 +108,7 @@ pnpm bench            # 运行 5,050 条虚构记录的离线性能基准
 3. 遇到版本提示时，先确认同步已完成，再使用支持该格式的插件。若要回退到不兼容的旧版，应恢复与它匹配的完整备份。保留当前目录原件，不要手动修改版本号或混用不同备份中的密钥和记录。恢复后可点击「重新检查目录」。
 
 **后续格式变更**由 [数据格式定义](src/data-format.ts) 管理。任何会使旧版无法安全写入的改动都应先提升 `schema.json` 的目录版本，再更新受影响的组件版本。Cabinet 不自动升级或降级数据格式。
+
+## 许可证
+
+[MIT License](LICENSE) © 2026 Efrain

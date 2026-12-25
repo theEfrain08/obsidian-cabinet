@@ -8,6 +8,7 @@ import {
   loadDirectoryRecords,
   saveDirectorySchema
 } from '@/directory'
+import zhCNLocale from '@/locales/zh-CN.json'
 import CabinetPlugin from '@/main'
 import type { SchemaConfig } from '@/records'
 
@@ -20,7 +21,7 @@ import {
   TEST_MANIFEST
 } from '../fixtures/plugin'
 import { chooseOption } from '../fixtures/select'
-import { cleanupWorkbench, openWorkbench } from './fixtures'
+import { cleanupWorkbench, openRecordDetail, openWorkbench } from './fixtures'
 
 afterEach(cleanupWorkbench)
 
@@ -37,14 +38,14 @@ async function addBuilderField(
     readonly listItems?: string
   }
 ) {
-  const nameInput = within(dialog).getByLabelText('公共字段名称')
+  const nameInput = within(dialog).getByLabelText('Shared field name')
   fireEvent.change(nameInput, { target: { value: opts.name } })
 
-  const kindSelect = within(dialog).getByLabelText('字段类型')
+  const kindSelect = within(dialog).getByLabelText('Field type')
   await chooseOption(kindSelect, opts.kind)
 
   if (opts.property !== undefined) {
-    const propInput = within(dialog).getByLabelText('YAML 属性名')
+    const propInput = within(dialog).getByLabelText('YAML property name')
     fireEvent.change(propInput, { target: { value: opts.property } })
   }
 
@@ -53,33 +54,37 @@ async function addBuilderField(
 
   if (opts.required) {
     fireEvent.click(
-      within(addSection).getByLabelText('新建时必填', { selector: 'input[type="checkbox"]' })
+      within(addSection).getByLabelText('Required on create', {
+        selector: 'input[type="checkbox"]'
+      })
     )
   }
   if (opts.multiline) {
     fireEvent.click(
-      within(addSection).getByLabelText('多行输入', { selector: 'input[type="checkbox"]' })
+      within(addSection).getByLabelText('Multiline input', { selector: 'input[type="checkbox"]' })
     )
   }
   if (opts.multiple) {
     fireEvent.click(
-      within(addSection).getByLabelText('允许多选', { selector: 'input[type="checkbox"]' })
+      within(addSection).getByLabelText('Allow multiple selections', {
+        selector: 'input[type="checkbox"]'
+      })
     )
   }
   if (opts.listName && opts.listItems) {
-    const listSelect = within(addSection).getByLabelText('选项列表', {
+    const listSelect = within(addSection).getByLabelText('Option list', {
       selector: '[role=combobox]'
     })
     await chooseOption(listSelect, '__new_list__')
-    fireEvent.change(within(addSection).getByLabelText('新列表名称'), {
+    fireEvent.change(within(addSection).getByLabelText('New list name'), {
       target: { value: opts.listName }
     })
-    fireEvent.change(within(addSection).getByLabelText(/候选项/), {
+    fireEvent.change(within(addSection).getByLabelText(/Options/), {
       target: { value: opts.listItems }
     })
   }
 
-  fireEvent.click(within(addSection).getByRole('button', { name: '加入模板' }))
+  fireEvent.click(within(addSection).getByRole('button', { name: 'Add to template' }))
 }
 
 async function seedChoiceEditor() {
@@ -131,11 +136,11 @@ async function seedChoiceEditor() {
 describe('Creating and editing records', () => {
   it('builds Access Key template from blank, enforces required field, saves local field, reloads, searches, masks on blur, edits memo only, and opens note', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    setStubLanguage('zh-CN')
+    setStubLanguage('en')
     const app = createInMemoryApp()
     const io = createObsidianVaultIO(asObsidianVault(app.vault))
     const init = await initializeDataDirectory(io, 'Cabinet', app.secretStorage, {
-      language: 'zh-CN',
+      language: 'en',
       kdfIterations: TEST_KDF_ITERATIONS
     })
     app.initialData = {
@@ -151,21 +156,21 @@ describe('Creating and editing records', () => {
       })
 
       await openWorkbench(app)
-      expect(await within(document.body).findByText('尚未创建模板')).toBeTruthy()
+      expect(await within(document.body).findByText('No templates yet')).toBeTruthy()
 
       // Open Template Builder from empty state
-      fireEvent.click(within(document.body).getAllByRole('button', { name: '新建模板' })[0]!)
+      fireEvent.click(within(document.body).getAllByRole('button', { name: 'New template' })[0]!)
       const tplDialog = await within(document.body).findByRole('dialog')
-      fireEvent.change(within(tplDialog).getByLabelText('模板名称'), {
-        target: { value: '访问密钥' }
+      fireEvent.change(within(tplDialog).getByLabelText('Template name'), {
+        target: { value: 'Access Key' }
       })
 
       await addBuilderField(tplDialog, {
-        name: '平台',
+        name: 'Platform',
         kind: 'platform',
         property: 'platform',
-        listName: '云服务商',
-        listItems: '阿里云\n腾讯云'
+        listName: 'Cloud Providers',
+        listItems: 'Aliyun\nTencent Cloud'
       })
       await addBuilderField(tplDialog, {
         name: 'AccessKeyId',
@@ -178,35 +183,35 @@ describe('Creating and editing records', () => {
         required: true
       })
       await addBuilderField(tplDialog, {
-        name: '环境',
+        name: 'Environment',
         kind: 'choice',
         property: 'environment',
         multiple: true,
-        listName: '环境',
-        listItems: '生产\n测试'
+        listName: 'Environment',
+        listItems: 'Production\nTest'
       })
-      await addBuilderField(tplDialog, { name: '到期日', kind: 'date', property: 'due_date' })
+      await addBuilderField(tplDialog, { name: 'Due Date', kind: 'date', property: 'due_date' })
       await addBuilderField(tplDialog, {
-        name: '备注',
+        name: 'Memo',
         kind: 'text',
         property: 'memo',
         multiline: true
       })
 
-      fireEvent.click(within(tplDialog).getByRole('button', { name: '保存' }))
+      fireEvent.click(within(tplDialog).getByRole('button', { name: 'Save' }))
       await waitFor(() => {
         expect(within(document.body).queryByRole('dialog')).toBeNull()
       })
 
       // Open New Record dialog
-      fireEvent.click(within(document.body).getAllByRole('button', { name: '新建记录' })[0]!)
+      fireEvent.click(within(document.body).getAllByRole('button', { name: 'New record' })[0]!)
       const recDialog = await within(document.body).findByRole('dialog')
-      await chooseOption(within(recDialog).getByLabelText('平台'), '阿里云')
+      await chooseOption(within(recDialog).getByLabelText('Platform'), 'Aliyun')
       fireEvent.change(within(recDialog).getByLabelText('AccessKeyId'), {
         target: { value: 'DEMO-001' }
       })
-      const prodChip = within(recDialog).getByRole('button', { name: '生产' })
-      const testChip = within(recDialog).getByRole('button', { name: '测试' })
+      const prodChip = within(recDialog).getByRole('button', { name: 'Production' })
+      const testChip = within(recDialog).getByRole('button', { name: 'Test' })
       // Dispatch both clicks synchronously in the same JS tick to guard against stale closures
       act(() => {
         prodChip.click()
@@ -216,33 +221,33 @@ describe('Creating and editing records', () => {
         expect(prodChip.getAttribute('aria-pressed')).toBe('true')
         expect(testChip.getAttribute('aria-pressed')).toBe('true')
       })
-      fireEvent.change(within(recDialog).getByLabelText('到期日'), {
+      fireEvent.change(within(recDialog).getByLabelText('Due Date'), {
         target: { value: '2027-06-01' }
       })
-      fireEvent.change(within(recDialog).getByLabelText('备注'), {
-        target: { value: '初始备注' }
+      fireEvent.change(within(recDialog).getByLabelText('Memo'), {
+        target: { value: 'Initial memo' }
       })
 
       // Submit without required secret -> shows error and preserves other inputs
-      fireEvent.click(within(recDialog).getByRole('button', { name: '保存' }))
+      fireEvent.click(within(recDialog).getByRole('button', { name: 'Save' }))
       await waitFor(() => {
-        expect(within(recDialog).getByText('请填写 AccessKeySecret')).toBeTruthy()
+        expect(within(recDialog).getByText('Enter AccessKeySecret')).toBeTruthy()
       })
       expect(within(recDialog).getByLabelText<HTMLInputElement>('AccessKeyId').value).toBe(
         'DEMO-001'
       )
 
-      // Fill secret + add extra local field 工单编号 = OPS-42
+      // Fill secret + add extra local field Ticket ID = OPS-42
       const secretInput = within(recDialog).getByLabelText(/AccessKeySecret/, { selector: 'input' })
       fireEvent.change(secretInput, { target: { value: 'sk-super-secret-xyz' } })
-      fireEvent.click(within(recDialog).getByRole('button', { name: '添加额外字段' }))
-      fireEvent.change(within(recDialog).getByLabelText('字段名称'), {
-        target: { value: '工单编号' }
+      fireEvent.click(within(recDialog).getByRole('button', { name: 'Add extra field' }))
+      fireEvent.change(within(recDialog).getByLabelText('Field name'), {
+        target: { value: 'Ticket ID' }
       })
-      fireEvent.change(within(recDialog).getByLabelText('字段值'), {
+      fireEvent.change(within(recDialog).getByLabelText('Value'), {
         target: { value: 'OPS-42' }
       })
-      fireEvent.click(within(recDialog).getByRole('button', { name: '保存' }))
+      fireEvent.click(within(recDialog).getByRole('button', { name: 'Save' }))
       await waitFor(() => {
         expect(within(document.body).queryByRole('dialog')).toBeNull()
       })
@@ -263,7 +268,7 @@ describe('Creating and editing records', () => {
       )
 
       // Reload plugin fresh
-      plugin.onunload()
+      plugin.unload()
       document.body.replaceChildren()
       const plugin2 = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
       try {
@@ -274,9 +279,9 @@ describe('Creating and editing records', () => {
         })
         await openWorkbench(app)
 
-        const searchInput = within(document.body).getByLabelText('搜索记录')
+        const searchInput = within(document.body).getByLabelText('Search records')
         // Cross-field + local field case-insensitive search hits
-        fireEvent.change(searchInput, { target: { value: '阿里云 ops-42' } })
+        fireEvent.change(searchInput, { target: { value: 'Aliyun ops-42' } })
         await waitFor(() => {
           expect(within(document.body).getAllByText('DEMO-001').length).toBeGreaterThan(0)
         })
@@ -284,13 +289,14 @@ describe('Creating and editing records', () => {
         // Encrypted secret plaintext never matches search
         fireEvent.change(searchInput, { target: { value: 'sk-super-secret-xyz' } })
         await waitFor(() => {
-          expect(within(document.body).getByText('没有匹配的记录')).toBeTruthy()
+          expect(within(document.body).getByText('No matching records')).toBeTruthy()
         })
         fireEvent.change(searchInput, { target: { value: '' } })
 
         // Reveal secret then clear on blur
+        await openRecordDetail()
         const revealBtn = within(document.body).getByRole('button', {
-          name: '显示 AccessKeySecret'
+          name: 'Show AccessKeySecret'
         })
         fireEvent.click(revealBtn)
         await waitFor(() => {
@@ -308,55 +314,55 @@ describe('Creating and editing records', () => {
         const cipherMatch = origRaw.match(/record_enc_[^:]+:\s*["']?([^"'\n]+)["']?/)
         expect(cipherMatch?.[1]).toBeTruthy()
 
-        fireEvent.click(within(document.body).getByRole('button', { name: '编辑' }))
+        fireEvent.click(within(document.body).getByRole('button', { name: 'Edit' }))
         const editDialog = await within(document.body).findByRole('dialog')
-        fireEvent.change(within(editDialog).getByLabelText('备注'), {
-          target: { value: '仅更新备注' }
+        fireEvent.change(within(editDialog).getByLabelText('Memo'), {
+          target: { value: 'Updated memo only' }
         })
-        fireEvent.click(within(editDialog).getByRole('button', { name: '保存' }))
+        fireEvent.click(within(editDialog).getByRole('button', { name: 'Save' }))
         await waitFor(() => {
           expect(within(document.body).queryByRole('dialog')).toBeNull()
         })
 
         const afterEditRaw = app.vault.getFileText(savedPath)!
-        expect(afterEditRaw).toContain('仅更新备注')
+        expect(afterEditRaw).toContain('Updated memo only')
         expect(afterEditRaw).toContain(cipherMatch![1]!)
-        expect(afterEditRaw).toContain('生产')
-        expect(afterEditRaw).toContain('测试')
+        expect(afterEditRaw).toContain('Production')
+        expect(afterEditRaw).toContain('Test')
         expect(afterEditRaw).toContain('legacy_ext: preserve-me')
         expect(afterEditRaw).toContain('OPS-42')
 
         // Open underlying note
-        fireEvent.click(within(document.body).getByRole('button', { name: '打开原笔记' }))
+        fireEvent.click(within(document.body).getByRole('button', { name: 'Open note' }))
         await waitFor(() => {
           expect(app.workspace.openedFiles.map((f) => f.path)).toContain(savedPath)
         })
       } finally {
-        plugin2.onunload()
+        plugin2.unload()
       }
       expect(consoleErrorSpy).not.toHaveBeenCalled()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
   it('reuses shared platform field with locked kind/property in a second template (Software License)', async () => {
-    setStubLanguage('zh-CN')
+    setStubLanguage('en')
     const app = createInMemoryApp()
     const io = createObsidianVaultIO(asObsidianVault(app.vault))
     const init = await initializeDataDirectory(io, 'Cabinet', app.secretStorage, {
-      language: 'zh-CN',
+      language: 'en',
       kdfIterations: TEST_KDF_ITERATIONS
     })
     const baseSchema: SchemaConfig = {
       ...init.inspection.schema,
-      options: { o_ali: { value: '阿里云' } },
-      lists: { l_p: { name: '平台列表', kind: 'platform', items: [{ id: 'o_ali' }] } },
+      options: { o_ali: { value: 'Aliyun' } },
+      lists: { l_p: { name: 'Platforms', kind: 'platform', items: [{ id: 'o_ali' }] } },
       fields: {
-        p7: { name: '平台', kind: 'platform', property: 'platform', list: 'l_p' }
+        p7: { name: 'Platform', kind: 'platform', property: 'platform', list: 'l_p' }
       },
       templates: {
-        t_ak: { name: '访问密钥', enabled: true, fields: [{ id: 'p7' }] }
+        t_ak: { name: 'Access Key', enabled: true, fields: [{ id: 'p7' }] }
       }
     }
     await saveDirectorySchema(io, 'Cabinet', baseSchema, init.inspection.schemaRaw)
@@ -373,64 +379,68 @@ describe('Creating and editing records', () => {
       })
       await openWorkbench(app)
 
-      fireEvent.keyDown(within(document.body).getByRole('button', { name: '模板操作' }), {
+      fireEvent.keyDown(within(document.body).getByRole('button', { name: 'Template actions' }), {
         key: 'ArrowDown'
       })
-      fireEvent.click(await within(document.body).findByRole('menuitem', { name: '新建模板' }))
+      fireEvent.click(await within(document.body).findByRole('menuitem', { name: 'New template' }))
       const dialog = await within(document.body).findByRole('dialog')
-      fireEvent.change(within(dialog).getByLabelText('模板名称'), {
-        target: { value: '软件许可证' }
+      fireEvent.change(within(dialog).getByLabelText('Template name'), {
+        target: { value: 'Software License' }
       })
-      await chooseOption(within(dialog).getByLabelText('复用已有公共字段'), 'p7')
-      fireEvent.click(within(dialog).getByRole('button', { name: '复用' }))
+      await chooseOption(within(dialog).getByLabelText('Reuse existing shared field'), 'p7')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Reuse' }))
 
-      expect(within(dialog).getByText('首次保存后，字段类型与属性名永久只读。')).toBeTruthy()
-      fireEvent.change(within(dialog).getByLabelText('模板内显示名称'), {
-        target: { value: '发行商' }
+      expect(
+        within(dialog).getByText('Type and property name are permanently locked after saving.')
+      ).toBeTruthy()
+      fireEvent.change(within(dialog).getByLabelText('Display label in template'), {
+        target: { value: 'Publisher' }
       })
-      expect(within(dialog).getByText('汇总到「平台」列')).toBeTruthy()
-      await addBuilderField(dialog, { name: '激活码', kind: 'password', required: true })
+      expect(within(dialog).getByText('Shares column "Platform"')).toBeTruthy()
+      await addBuilderField(dialog, { name: 'Activation code', kind: 'password', required: true })
 
-      fireEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
       await waitFor(() => {
         expect(within(document.body).queryByRole('dialog')).toBeNull()
       })
 
       const savedSchema = plugin.store.getState().schema!
-      const licenseTpl = Object.values(savedSchema.templates).find((t) => t.name === '软件许可证')
+      const licenseTpl = Object.values(savedSchema.templates).find(
+        (t) => t.name === 'Software License'
+      )
       expect(licenseTpl).toBeDefined()
-      expect(licenseTpl!.fields[0]).toMatchObject({ id: 'p7', label: '发行商' })
+      expect(licenseTpl!.fields[0]).toMatchObject({ id: 'p7', label: 'Publisher' })
       expect(savedSchema.fields.p7).toEqual({
-        name: '平台',
+        name: 'Platform',
         kind: 'platform',
         property: 'platform',
         list: 'l_p'
       })
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
 
 describe('Encrypted field drafts and policy changes', () => {
   it('handles pending encryption on two records: cancel writes nothing, confirm encrypts only the selected record and field', async () => {
-    setStubLanguage('zh-CN')
+    setStubLanguage('en')
     const app = createInMemoryApp()
     const io = createObsidianVaultIO(asObsidianVault(app.vault))
     const init = await initializeDataDirectory(io, 'Cabinet', app.secretStorage, {
-      language: 'zh-CN',
+      language: 'en',
       kdfIterations: TEST_KDF_ITERATIONS
     })
     const schema: SchemaConfig = {
       ...init.inspection.schema,
-      options: { o_prod: { value: '生产' }, o_test: { value: '测试' } },
+      options: { o_prod: { value: 'Production' }, o_test: { value: 'Test' } },
       lists: {
-        l_env: { name: '环境', kind: 'choice', items: [{ id: 'o_prod' }, { id: 'o_test' }] }
+        l_env: { name: 'Environment', kind: 'choice', items: [{ id: 'o_prod' }, { id: 'o_test' }] }
       },
       fields: {
-        f_title: { name: '标题', kind: 'text', property: 'title' },
+        f_title: { name: 'Title', kind: 'text', property: 'title' },
         f_env: {
-          name: '环境',
+          name: 'Environment',
           kind: 'choice',
           property: 'environment',
           multiple: true,
@@ -439,7 +449,7 @@ describe('Encrypted field drafts and policy changes', () => {
       },
       templates: {
         t_ak: {
-          name: '访问密钥',
+          name: 'Access Key',
           enabled: true,
           fields: [{ id: 'f_title' }, { id: 'f_env' }]
         }
@@ -461,7 +471,7 @@ describe('Encrypted field drafts and policy changes', () => {
       const recA = await actions.createRecord({
         mode: 'create',
         templateId: 't_ak',
-        publicValues: { f_title: 'RecA', f_env: ['生产', '测试'] },
+        publicValues: { f_title: 'RecA', f_env: ['Production', 'Test'] },
         pendingEncryptFields: [],
         publicLocalFields: [],
         pendingEncryptLocalFields: []
@@ -469,7 +479,7 @@ describe('Encrypted field drafts and policy changes', () => {
       const recB = await actions.createRecord({
         mode: 'create',
         templateId: 't_ak',
-        publicValues: { f_title: 'RecB', f_env: ['生产'] },
+        publicValues: { f_title: 'RecB', f_env: ['Production'] },
         pendingEncryptFields: [],
         publicLocalFields: [],
         pendingEncryptLocalFields: []
@@ -495,18 +505,18 @@ describe('Encrypted field drafts and policy changes', () => {
       await openWorkbench(app)
 
       // Pending-encryption values are excluded from search
-      const searchInput = within(document.body).getByLabelText('搜索记录')
-      fireEvent.change(searchInput, { target: { value: '生产' } })
+      const searchInput = within(document.body).getByLabelText('Search records')
+      fireEvent.change(searchInput, { target: { value: 'Production' } })
       await waitFor(() => {
-        expect(within(document.body).getByText('没有匹配的记录')).toBeTruthy()
+        expect(within(document.body).getByText('No matching records')).toBeTruthy()
       })
       fireEvent.change(searchInput, { target: { value: '' } })
 
-      // Select Record A and click 待加密 -> Cancel writes nothing
+      // Select Record A and click Pending encryption -> Cancel writes nothing
       fireEvent.click(within(document.body).getByRole('button', { name: /RecA/ }))
-      fireEvent.click(within(document.body).getByRole('button', { name: '待加密' }))
+      fireEvent.click(within(document.body).getByRole('button', { name: 'Pending encryption' }))
       const cancelDialog = await within(document.body).findByRole('alertdialog')
-      fireEvent.click(within(cancelDialog).getByRole('button', { name: '取消' }))
+      fireEvent.click(within(cancelDialog).getByRole('button', { name: 'Cancel' }))
       await waitFor(() => {
         expect(within(document.body).queryByRole('alertdialog')).toBeNull()
       })
@@ -514,12 +524,14 @@ describe('Encrypted field drafts and policy changes', () => {
       expect(app.vault.getFileText(recB.data.path)).toBe(beforeB)
 
       // Confirm encrypting Record A's environment field ONLY
-      fireEvent.click(within(document.body).getByRole('button', { name: '待加密' }))
+      fireEvent.click(within(document.body).getByRole('button', { name: 'Pending encryption' }))
       const confirmDialog = await within(document.body).findByRole('alertdialog')
-      fireEvent.click(within(confirmDialog).getByRole('button', { name: '加密现有值' }))
+      fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Encrypt existing value' }))
       await waitFor(() => {
         expect(within(document.body).queryByRole('alertdialog')).toBeNull()
-        expect(within(document.body).getByText(/已加密「环境」的现有值/)).toBeTruthy()
+        expect(
+          within(document.body).getByText(/Encrypted existing value for Environment/)
+        ).toBeTruthy()
       })
 
       const afterA = app.vault.getFileText(recA.data.path)!
@@ -528,7 +540,7 @@ describe('Encrypted field drafts and policy changes', () => {
       expect(afterA).not.toContain('environment:')
       expect(afterB).toBe(beforeB)
 
-      // Verify decrypted array preserves order ['生产', '测试']
+      // Verify decrypted array preserves order ['Production', 'Test']
       const loaded = await loadDirectoryRecords(
         io,
         'Cabinet',
@@ -542,9 +554,9 @@ describe('Encrypted field drafts and policy changes', () => {
         { recordId: recA.data.recordId, scope: 'field', targetId: 'f_env', expectedKind: 'choice' },
         plugin.systemAuth
       )
-      expect(dec).toEqual({ ok: true, value: ['生产', '测试'] })
+      expect(dec).toEqual({ ok: true, value: ['Production', 'Test'] })
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -599,7 +611,8 @@ describe('Encrypted field drafts and policy changes', () => {
       if (!created.ok) throw new Error('Expected created record')
 
       await openWorkbench(app)
-      fireEvent.click(within(document.body).getByRole('button', { name: '编辑' }))
+      await openRecordDetail()
+      fireEvent.click(within(document.body).getByRole('button', { name: zhCNLocale.actions.edit }))
       const dialog = await within(document.body).findByRole('dialog')
 
       // Type replacement into encrypted field and trigger invalid number + draft
@@ -609,9 +622,13 @@ describe('Encrypted field drafts and policy changes', () => {
       fireEvent.change(hintInput, { target: { value: 'replace-secret' } })
       const countInput = within(dialog).getByLabelText<HTMLInputElement>('Count')
       fireEvent.change(countInput, { target: { value: 'abc' } })
-      fireEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+      fireEvent.click(within(dialog).getByRole('button', { name: zhCNLocale.actions.save }))
       await waitFor(() => {
-        expect(within(dialog).getByText('请填写有效的 Count 数字')).toBeTruthy()
+        expect(
+          within(dialog).getByText(
+            zhCNLocale.validation.invalidNumber.replace('{{field}}', 'Count')
+          )
+        ).toBeTruthy()
       })
 
       // Live switch zh-CN -> en: dialog stays open, draft preserved, error re-translates
@@ -664,7 +681,7 @@ describe('Encrypted field drafts and policy changes', () => {
       })
       expect(app.vault.getFileText(created.data.path)).toContain('external modification')
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -760,7 +777,7 @@ describe('Encrypted field drafts and policy changes', () => {
       // Unrelated Title draft survives blur
       expect(within(dialog).getByLabelText<HTMLInputElement>(/Title/).value).toBe('Alpha')
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -874,6 +891,7 @@ describe('Encrypted field drafts and policy changes', () => {
 
       // Re-open in Edit mode: encrypted boolean starts "" (keep existing), choice untouched []
       // Editing Title only preserves both existing encrypted values untouched
+      await openRecordDetail()
       fireEvent.click(within(document.body).getByRole('button', { name: 'Edit' }))
       const editDialog = await within(document.body).findByRole('dialog')
       const editFlagSelect = within(editDialog).getByLabelText<HTMLButtonElement>(/Required Flag/, {
@@ -890,7 +908,7 @@ describe('Encrypted field drafts and policy changes', () => {
       expect(recAfterMemo.fields.f_flag?.encrypted).toBe(rec.fields.f_flag?.encrypted)
       expect(recAfterMemo.fields.f_env?.encrypted).toBe(rec.fields.f_env?.encrypted)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
@@ -943,6 +961,7 @@ describe('Stale records, key changes and unsaved edits', () => {
 
       await openWorkbench(app)
       expect((await within(document.body).findAllByText('RecA')).length).toBeGreaterThan(0)
+      await openRecordDetail()
 
       // 1. Stale EDIT after Store refresh completes
       fireEvent.click(within(document.body).getByRole('button', { name: 'Edit' }))
@@ -1022,7 +1041,7 @@ describe('Stale records, key changes and unsaved edits', () => {
       })
       expect(app.vault.getFileText(pathA)).toMatch(/title:\s*"?RecB"?/)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -1068,7 +1087,7 @@ describe('Stale records, key changes and unsaved edits', () => {
     })
     if (!recA.ok) throw new Error('Expected record A')
     const rawRecA = app.vault.getFileText(recA.data.path)!
-    pluginA.onunload()
+    pluginA.unload()
 
     // Copy encrypted record from A into B (different vault key!)
     const badPathInB = 'CabinetB/records/from-a.md'
@@ -1098,7 +1117,7 @@ describe('Stale records, key changes and unsaved edits', () => {
         expect(pluginB.store.getState().keyMismatchPaths).toEqual([])
       })
     } finally {
-      pluginB.onunload()
+      pluginB.unload()
     }
   })
 
@@ -1151,7 +1170,7 @@ describe('Stale records, key changes and unsaved edits', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
       await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
@@ -1219,7 +1238,7 @@ describe('Sensitive choice and local field drafts', () => {
         ).toBe('')
       })
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -1261,6 +1280,7 @@ describe('Sensitive choice and local field drafts', () => {
 
       await openWorkbench(app)
       expect((await within(document.body).findAllByText('Alpha')).length).toBeGreaterThan(0)
+      await openRecordDetail()
       fireEvent.click(within(document.body).getByRole('button', { name: 'Edit' }))
       const dialog = await within(document.body).findByRole('dialog')
       fireEvent.click(
@@ -1297,7 +1317,7 @@ describe('Sensitive choice and local field drafts', () => {
         expect(within(document.body).getAllByText('Updated').length).toBeGreaterThan(0)
       )
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -1366,7 +1386,7 @@ describe('Sensitive choice and local field drafts', () => {
       expect(Object.keys(plugin.store.getState().recordsByPath)).toHaveLength(1)
       expect(within(dialog).getByLabelText<HTMLInputElement>(/Title/).value).toBe('ABC')
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -1408,6 +1428,7 @@ describe('Sensitive choice and local field drafts', () => {
 
       await openWorkbench(app)
       expect((await within(document.body).findAllByText('LocalEdge')).length).toBeGreaterThan(0)
+      await openRecordDetail()
 
       // 1. Toggle ONLY encrypt checkbox -> Cancel MUST prompt discard confirm
       fireEvent.click(within(document.body).getByRole('button', { name: 'Edit' }))
@@ -1443,7 +1464,7 @@ describe('Sensitive choice and local field drafts', () => {
       await waitFor(() => expect(within(dialog).getAllByRole('alert').length).toBeGreaterThan(0))
       expect(within(document.body).queryByRole('dialog')).toBeTruthy()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -1532,10 +1553,16 @@ describe('Sensitive choice and local field drafts', () => {
       expect(app.vault.getFileText(saved.path)).not.toContain('ReconfirmedSecret')
       expect(app.vault.getFileText(saved.path)).not.toContain('PlainDraftToTighten')
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
+
+function trackRecordCreation(plugin: CabinetPlugin) {
+  const actions = plugin.createWorkbenchActions()
+  vi.spyOn(plugin, 'createWorkbenchActions').mockReturnValue(actions)
+  return vi.spyOn(actions, 'createRecord')
+}
 
 describe('Pending record operations and editor lifetime', () => {
   it('prevents late save of draft A from closing or clobbering new template draft B', async () => {
@@ -1567,6 +1594,7 @@ describe('Pending record operations and editor lifetime', () => {
     try {
       plugin.onload()
       await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const createRecord = trackRecordCreation(plugin)
       await openWorkbench(app)
 
       let paused = false
@@ -1598,27 +1626,25 @@ describe('Pending record operations and editor lifetime', () => {
       })
       expect(within(dialog).getByLabelText<HTMLInputElement>(/Title/).value).toBe('SecondDraft')
 
-      // Release A and wait for write + exit animation settle
-      gate.resolve()
-      await waitFor(() => {
-        expect(Object.keys(plugin.store.getState().recordsByPath)).toHaveLength(1)
+      await act(async () => {
+        gate.resolve()
+        await expect(createRecord.mock.results[0]!.value).resolves.toMatchObject({ ok: true })
       })
-      await new Promise((resolve) => setTimeout(resolve, 250))
+      expect(createRecord).toHaveBeenCalledOnce()
+      expect(Object.keys(plugin.store.getState().recordsByPath)).toHaveLength(1)
 
-      const openDialog = within(document.body).queryByRole('dialog')
-      expect(openDialog).toBeTruthy()
+      const openDialog = within(document.body).getByRole('dialog')
+      expect(openDialog.hasAttribute('data-open')).toBe(true)
       expect(
-        within(openDialog!).getByLabelText<HTMLButtonElement>(/Template/i).firstElementChild
+        within(openDialog).getByLabelText<HTMLButtonElement>(/Template/i).firstElementChild
           ?.textContent
       ).toBe('Next')
-      expect(within(openDialog!).getByLabelText<HTMLInputElement>(/Title/).value).toBe(
-        'SecondDraft'
-      )
-      expect(within(openDialog!).queryByRole('alert')).toBeNull()
+      expect(within(openDialog).getByLabelText<HTMLInputElement>(/Title/).value).toBe('SecondDraft')
+      expect(within(openDialog).queryByRole('alert')).toBeNull()
       listSpy.mockRestore()
     } finally {
       gate.resolve()
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -1651,6 +1677,7 @@ describe('Pending record operations and editor lifetime', () => {
     try {
       plugin.onload()
       await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const createRecord = trackRecordCreation(plugin)
       await openWorkbench(app)
 
       let failNext = true
@@ -1677,10 +1704,16 @@ describe('Pending record operations and editor lifetime', () => {
       fireEvent.change(within(dialog).getByLabelText(/Title/), {
         target: { value: 'CleanB' }
       })
-      failGate.resolve()
-      await new Promise((resolve) => setTimeout(resolve, 250))
+      await act(async () => {
+        failGate.resolve()
+        await expect(createRecord.mock.results[0]!.value).resolves.toMatchObject({
+          ok: false,
+          reason: 'persist-failed'
+        })
+      })
 
       dialog = within(document.body).getByRole('dialog')
+      expect(dialog.hasAttribute('data-open')).toBe(true)
       expect(within(dialog).getByLabelText<HTMLInputElement>(/Title/).value).toBe('CleanB')
       expect(within(dialog).queryByRole('alert')).toBeNull()
       expect(Object.keys(plugin.store.getState().recordsByPath)).toHaveLength(0)
@@ -1699,7 +1732,7 @@ describe('Pending record operations and editor lifetime', () => {
       expect(Object.keys(plugin.store.getState().recordsByPath)).toHaveLength(1)
     } finally {
       failGate.resolve()
-      plugin.onunload()
+      plugin.unload()
     }
   })
   it('hides the pending custom choice on a live policy downgrade without blur', async () => {
@@ -1745,7 +1778,7 @@ describe('Pending record operations and editor lifetime', () => {
       expect(app.vault.getFileText(path)?.includes('DEMO42')).toBe(false)
       expect(JSON.stringify(plugin.store.getState().derivedByPath).includes('DEMO42')).toBe(false)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -1795,7 +1828,7 @@ describe('Pending record operations and editor lifetime', () => {
       } finally {
         release.resolve()
         vi.restoreAllMocks()
-        plugin.onunload()
+        plugin.unload()
       }
     }
   )

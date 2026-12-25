@@ -117,7 +117,7 @@
 /* Text controls already show a caret. Give them one active edge, and reserve
    the keyboard outline for actionable controls, never an entire panel. */
 .cb-root.cb-root :is(input[data-slot='input'], textarea[data-slot='textarea']):focus {
-  border-color: var(--cb-accent);
+  border-color: var(--cb-control-edge-focus);
   outline: none;
   box-shadow: none;
 }
@@ -141,7 +141,7 @@
 }
 .cb-root.cb-root [data-slot='select'][aria-expanded='true'] {
   outline: none;
-  border-color: var(--cb-accent);
+  border-color: var(--cb-control-edge-focus);
 }
 .cb-root.cb-root :is([role='option'], [role='tabpanel'], [role='listbox']):focus {
   outline: none;
@@ -224,12 +224,6 @@
   container: cb / size;
 }
 
-.cb-root .cb-browser {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 0;
-}
-
 .cb-root .cb-detail {
   overflow-wrap: anywhere;
   background: var(--cb-surface);
@@ -249,7 +243,7 @@
 }
 
 .cb-root .cb-tables [data-selected='true'] {
-  background: color-mix(in srgb, var(--cb-soft) 72%, var(--cb-bg));
+  background: color-mix(in srgb, var(--cb-soft) 50%, var(--cb-bg));
 }
 
 .cb-root .cb-tables tr[data-selected='true'] td {
@@ -279,46 +273,6 @@
 
 .cb-root th button:focus-visible .cb-sort-idle-icon {
   opacity: 0.7;
-}
-
-@container cb (min-width: 930px) {
-  .cb-root .cb-browser {
-    grid-template-columns: minmax(0, 1fr) clamp(340px, 33cqi, 460px);
-    flex: 1 1 0%;
-    min-height: 0;
-  }
-
-  .cb-root .cb-browser > :is(.cb-list-pane, .cb-detail) {
-    min-height: 0;
-  }
-
-  .cb-root .cb-browser .cb-detail {
-    overflow-y: auto;
-    border-left: 1px solid var(--cb-line);
-  }
-
-  .cb-root .cb-tables > section:only-child {
-    height: 100%;
-  }
-
-  .cb-root .cb-tables > section:only-child > section {
-    max-height: none;
-    flex: 1;
-  }
-}
-
-@container cb (max-width: 929px) {
-  .cb-root .cb-browser .cb-detail-inline {
-    border-top: 1px solid var(--cb-line);
-  }
-}
-
-.cb-root .cb-detail .cb-detail-heading {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--cb-surface);
-  padding-top: var(--cb-pad);
 }
 
 .cb-root .cb-records[hidden] {

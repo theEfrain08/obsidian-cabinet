@@ -5,9 +5,8 @@ import type { ReactNode } from 'react'
 import { cn } from '@/components/ui/cn'
 
 export const createToastManager = ToastPrimitive.createToastManager
-export const useToastManager = ToastPrimitive.useToastManager
 
-export type CabinetToastTone = 'good' | 'warn' | 'danger'
+type CabinetToastTone = 'good' | 'warn' | 'danger'
 
 export function CabinetToastViewport({
   container,

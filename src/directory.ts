@@ -256,7 +256,7 @@ export interface InitializeDirectoryResult {
   readonly recoveryCredential: string
 }
 
-export interface UnreadableRecordEntry {
+interface UnreadableRecordEntry {
   readonly path: string
   readonly error: string
 }

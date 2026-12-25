@@ -12,11 +12,13 @@ import {
   DirectorySchemaLockError,
   importIconAssetInDirectory,
   initializeDataDirectory,
+  inspectDataDirectory,
   InvalidIconAssetError,
   loadDirectoryIconAssets,
   loadDirectoryRecords,
   saveDirectorySchema
 } from '@/directory'
+import zhCNLocale from '@/locales/zh-CN.json'
 import CabinetPlugin from '@/main'
 import { buildRecordFormView, parseSchemaConfig } from '@/records'
 import type { SchemaConfig } from '@/records'
@@ -31,6 +33,11 @@ import {
 import { cleanupWorkbench, openWorkbench } from './fixtures'
 
 afterEach(cleanupWorkbench)
+
+async function openConfigManager() {
+  fireEvent.click(within(document.body).getByRole('button', { name: 'More' }))
+  fireEvent.click(await within(document.body).findByRole('menuitem', { name: 'Config library' }))
+}
 
 const VALID_PNG = Uint8Array.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
@@ -62,9 +69,17 @@ describe('Presets, templates and portable icons', () => {
 
       const page = within(document.body)
       const schema = plugin.store.getState().schema
+      expect(page.getByRole('heading', { name: 'Cabinet' })).toBeTruthy()
+      expect(page.getByRole('navigation', { name: 'Page navigation' }).textContent).toBe(
+        'Workbench'
+      )
       fireEvent.change(page.getByLabelText('Search records'), { target: { value: 'river' } })
-      fireEvent.click(page.getByRole('button', { name: 'Manage config' }))
-      const manager = within(await page.findByRole('main', { name: 'Configuration manager' }))
+      await openConfigManager()
+      expect(page.getByRole('heading', { name: 'Cabinet' })).toBeTruthy()
+      expect(page.getByRole('navigation', { name: 'Page navigation' }).textContent).toBe(
+        'Config library'
+      )
+      const manager = within(await page.findByRole('main', { name: 'Config library' }))
       expect(page.queryByRole('dialog')).toBeNull()
       expect(document.querySelector('select')).toBeNull()
       fireEvent.click(manager.getByRole('tab', { name: 'Field library' }))
@@ -74,18 +89,25 @@ describe('Presets, templates and portable icons', () => {
       fireEvent.click(await manager.findByRole('button', { name: 'Edit' }))
       const draft = manager.getByLabelText<HTMLInputElement>('Shared name')
       fireEvent.change(draft, { target: { value: 'Unsaved' } })
-      fireEvent.click(manager.getByRole('button', { name: 'Back to records' }))
+      fireEvent.click(page.getByRole('button', { name: 'Back to workbench' }))
+      fireEvent.click(await page.findByRole('button', { name: 'Keep editing' }))
+      await waitFor(() => expect(page.queryByRole('alertdialog')).toBeNull())
+      // Clicking the persistent Cabinet brand button also guards dirty drafts
+      fireEvent.click(page.getByRole('button', { name: 'Cabinet' }))
       fireEvent.click(await page.findByRole('button', { name: 'Keep editing' }))
       await waitFor(() => expect(page.queryByRole('alertdialog')).toBeNull())
       expect(manager.getByLabelText<HTMLInputElement>('Shared name').value).toBe('Unsaved')
       fireEvent.click(manager.getByRole('tab', { name: 'Option lists' }))
       fireEvent.click(await page.findByRole('button', { name: 'Discard changes' }))
       await manager.findByLabelText('List name')
-      fireEvent.click(manager.getByRole('button', { name: 'Back to records' }))
+      fireEvent.click(page.getByRole('button', { name: 'Back to workbench' }))
+      expect(page.getByRole('navigation', { name: 'Page navigation' }).textContent).toBe(
+        'Workbench'
+      )
       expect(page.getByLabelText<HTMLInputElement>('Search records').value).toBe('river')
       expect(plugin.store.getState().schema).toBe(schema)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -110,19 +132,20 @@ describe('Presets, templates and portable icons', () => {
       await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
       await openWorkbench(app)
 
-      expect(plugin.store.getState().schema?.templates.t_login_account?.name).toBe('登录账号')
+      const loginName = zhCNLocale.configManager.presets['login-account']
+      expect(plugin.store.getState().schema?.templates.t_login_account?.name).toBe(loginName)
 
       // Switch language to English — existing template names remain in Chinese
       await act(async () => {
         setStubLanguage('en')
         await plugin.i18n.changeLanguage('en')
       })
-      expect(plugin.store.getState().schema?.templates.t_login_account?.name).toBe('登录账号')
+      expect(plugin.store.getState().schema?.templates.t_login_account?.name).toBe(loginName)
 
       // Open Config Manager -> Create from preset (Access Key in English)
-      fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
+      await openConfigManager()
       const cfgDialog = await within(document.body).findByRole('main', {
-        name: 'Configuration manager'
+        name: 'Config library'
       })
       fireEvent.click(within(cfgDialog).getByRole('button', { name: 'New from preset' }))
       fireEvent.click(await within(document.body).findByRole('menuitem', { name: /Access Key/ }))
@@ -149,7 +172,7 @@ describe('Presets, templates and portable icons', () => {
       // The template drawer returns to the same configuration page.
       await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
       const cfgCloneDialog = await within(document.body).findByRole('main', {
-        name: 'Configuration manager'
+        name: 'Config library'
       })
       const cloneButtons = within(cfgCloneDialog).getAllByRole('button', { name: 'Clone' })
       fireEvent.click(cloneButtons[0]!)
@@ -157,7 +180,8 @@ describe('Presets, templates and portable icons', () => {
       const cloneTplDialog = await within(document.body).findByRole('dialog')
       const cloneNameInput =
         within(cloneTplDialog).getByLabelText<HTMLInputElement>('Template name')
-      expect(cloneNameInput.value).toBe('登录账号 (Copy)')
+      const copyName = `${loginName} (Copy)`
+      expect(cloneNameInput.value).toBe(copyName)
       const detachButtons = within(cloneTplDialog).getAllByRole('button', {
         name: 'Replace with independent field'
       })
@@ -167,11 +191,11 @@ describe('Presets, templates and portable icons', () => {
 
       await waitFor(() => {
         const templates = Object.values(plugin.store.getState().schema?.templates ?? {})
-        expect(templates.some((tpl) => tpl.name === '登录账号 (Copy)')).toBe(true)
+        expect(templates.some((tpl) => tpl.name === copyName)).toBe(true)
       })
       const schemaAfterClone = plugin.store.getState().schema!
       const clonedTpl = Object.values(schemaAfterClone.templates).find(
-        (tpl) => tpl.name === '登录账号 (Copy)'
+        (tpl) => tpl.name === copyName
       )!
       expect(Object.keys(schemaAfterClone.fields)).toHaveLength(originalFieldCount + 1)
       expect(clonedTpl.fields[0]?.id).not.toBe(
@@ -179,7 +203,7 @@ describe('Presets, templates and portable icons', () => {
       )
       expect(schemaAfterClone.templates.t_login_account?.fields[0]?.id).toBe('f_platform')
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -419,20 +443,23 @@ describe('Presets, templates and portable icons', () => {
     }
     await saveDirectorySchema(ioA, 'Cabinet', nextSchema, init.inspection.schemaRaw)
 
-    // Hidden in List A, still visible in List B
-    expect(
-      nextSchema.lists.l_common_platforms!.items.find((i) => i.id === 'o_plat_aliyun')?.enabled
-    ).toBe(false)
-    expect(
-      nextSchema.lists.l_cloud_providers!.items.find((i) => i.id === 'o_plat_aliyun')?.enabled
-    ).not.toBe(false)
-
     // Move entire directory (text + binary files) into a fresh InMemoryApp
-    const appB = createInMemoryApp(appA.vault.getFiles())
+    const appB = createInMemoryApp({ files: appA.vault.getFiles() })
     for (const [binPath, binBytes] of Object.entries(appA.vault.getBinaryFiles())) {
       appB.vault.setExternalBinary(binPath, binBytes)
     }
     const ioB = createObsidianVaultIO(asObsidianVault(appB.vault))
+    const migrated = await inspectDataDirectory(ioB, 'Cabinet')
+    if (migrated.kind !== 'cabinet-valid') throw new Error('Expected a valid migrated directory')
+    const { options, lists } = migrated.schema
+    const icon = { kind: 'asset', id: imported.assetId }
+    expect(options.o_plat_github?.icon).toEqual(icon)
+    expect(options.o_plat_aliyun?.icon).toEqual(icon)
+    expect(lists.l_common_platforms?.items).toContainEqual({ id: 'o_plat_aliyun', enabled: false })
+    const cloudOption = lists.l_cloud_providers?.items.find((item) => item.id === 'o_plat_aliyun')
+    expect(cloudOption).toBeDefined()
+    expect(cloudOption?.enabled).not.toBe(false)
+
     const loadedAssets = await loadDirectoryIconAssets(ioB, 'Cabinet')
     expect(loadedAssets[imported.assetId]).toBe(imported.dataUrl)
 
@@ -484,9 +511,9 @@ describe('Presets, templates and portable icons', () => {
       ).toBeNull()
 
       // 2. Bulk starter presets MUST also be hidden in Config Manager with non-destructive hint
-      fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
+      await openConfigManager()
       const cfgDialog = await within(document.body).findByRole('main', {
-        name: 'Configuration manager'
+        name: 'Config library'
       })
       expect(within(cfgDialog).queryByRole('button', { name: /Load starter presets/i })).toBeNull()
       expect(within(cfgDialog).getByText(/without overwriting existing config/i)).toBeTruthy()
@@ -508,7 +535,7 @@ describe('Presets, templates and portable icons', () => {
       expect(savedSchema.fields.f_custom_plat?.name).toBe('My Platform')
       expect(savedSchema.fields.f_custom_plat?.property).toBe('my_plat')
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -541,9 +568,9 @@ describe('Presets, templates and portable icons', () => {
       await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
       await openWorkbench(app)
 
-      fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
+      await openConfigManager()
       const cfgDialog = await within(document.body).findByRole('main', {
-        name: 'Configuration manager'
+        name: 'Config library'
       })
       fireEvent.click(within(cfgDialog).getByRole('button', { name: /Load starter presets/i }))
 
@@ -566,7 +593,7 @@ describe('Presets, templates and portable icons', () => {
         tplCountAfterPartial
       )
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
@@ -605,9 +632,9 @@ describe('Concurrent template edits', () => {
       await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
       await openWorkbench(app)
 
-      fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
+      await openConfigManager()
       const cfgDialog = await within(document.body).findByRole('main', {
-        name: 'Configuration manager'
+        name: 'Config library'
       })
       fireEvent.click(within(cfgDialog).getByRole('button', { name: 'Edit' }))
       const tplDialog = await waitFor(() => {
@@ -653,7 +680,7 @@ describe('Concurrent template edits', () => {
       expect(parsedDisk.data.templates.t_cfg?.name).toBe('JustName')
       expect(parsedDisk.data.templates.t_cfg?.fields[0]?.protection).toBe('encrypted')
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -704,9 +731,9 @@ describe('Concurrent template edits', () => {
       )
 
       // 1. Rename concurrently while external tightens f_title -> encrypted: old plaintext becomes pending-encryption & excluded from search
-      fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
+      await openConfigManager()
       const cfgDialog = await within(document.body).findByRole('main', {
-        name: 'Configuration manager'
+        name: 'Config library'
       })
       fireEvent.click(within(cfgDialog).getByRole('button', { name: 'Edit' }))
       let tplDialog = await waitFor(() => {
@@ -741,7 +768,7 @@ describe('Concurrent template edits', () => {
       await waitFor(() =>
         expect(within(document.body).queryByLabelText(/Template name/)).toBeNull()
       )
-      fireEvent.click(within(cfgDialog).getByRole('button', { name: 'Back to records' }))
+      fireEvent.click(within(document.body).getByRole('button', { name: 'Back to workbench' }))
       const searchInput = within(document.body).getByLabelText('Search records')
       fireEvent.change(searchInput, { target: { value: 'OLD-PLAIN-TOKEN' } })
       await waitFor(() =>
@@ -750,9 +777,9 @@ describe('Concurrent template edits', () => {
       fireEvent.change(searchInput, { target: { value: '' } })
 
       // 2. Concurrent template deletion refuses resurrection and keeps dialog open
-      fireEvent.click(within(document.body).getByRole('button', { name: 'Manage config' }))
+      await openConfigManager()
       const cfgDialog2 = await within(document.body).findByRole('main', {
-        name: 'Configuration manager'
+        name: 'Config library'
       })
       fireEvent.click(within(cfgDialog2).getByRole('button', { name: 'Edit' }))
       tplDialog = await waitFor(() => {
@@ -780,7 +807,7 @@ describe('Concurrent template edits', () => {
       if (!afterDeleteAttempt.ok) throw new Error('Expected valid schema.json')
       expect(afterDeleteAttempt.data.templates.t_cfg).toBeUndefined()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })

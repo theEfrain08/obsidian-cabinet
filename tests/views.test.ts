@@ -36,38 +36,52 @@ function makeTestSchema(): SchemaConfig {
     format: SCHEMA_FORMAT,
     version: SCHEMA_VERSION,
     options: {
-      o_ali: { value: '阿里云' },
-      o_ten: { value: '腾讯云' },
-      o_prod: { value: '生产' },
-      o_test: { value: '测试' }
+      o_ali: { value: 'Aliyun' },
+      o_ten: { value: 'Tencent Cloud' },
+      o_prod: { value: 'Production' },
+      o_test: { value: 'Test' }
     },
     lists: {
-      l_common: { name: '常用平台', kind: 'platform', items: [{ id: 'o_ali' }, { id: 'o_ten' }] },
-      l_cloud: { name: '云服务商', kind: 'platform', items: [{ id: 'o_ali' }, { id: 'o_ten' }] },
-      l_env: { name: '环境', kind: 'choice', items: [{ id: 'o_prod' }, { id: 'o_test' }] }
+      l_common: {
+        name: 'Common Platforms',
+        kind: 'platform',
+        items: [{ id: 'o_ali' }, { id: 'o_ten' }]
+      },
+      l_cloud: {
+        name: 'Cloud Providers',
+        kind: 'platform',
+        items: [{ id: 'o_ali' }, { id: 'o_ten' }]
+      },
+      l_env: { name: 'Environment', kind: 'choice', items: [{ id: 'o_prod' }, { id: 'o_test' }] }
     },
     fields: {
-      p7: { name: '平台', kind: 'platform', property: 'platform', list: 'l_common' },
-      u8: { name: '用户名', kind: 'text', property: 'username' },
-      a2: { name: '访问标识', kind: 'text', property: 'access_id' },
-      n1: { name: '端口', kind: 'number', property: 'port' },
-      d5: { name: '到期日', kind: 'date', property: 'due_date' },
-      e4: { name: '环境', kind: 'choice', property: 'environment', multiple: true, list: 'l_env' },
-      s1: { name: '密钥', kind: 'password' },
-      dup_a: { name: '项目', kind: 'text', property: 'proj_a' },
-      dup_b: { name: '项目', kind: 'text', property: 'proj_b' }
+      p7: { name: 'Platform', kind: 'platform', property: 'platform', list: 'l_common' },
+      u8: { name: 'Username', kind: 'text', property: 'username' },
+      a2: { name: 'Access ID', kind: 'text', property: 'access_id' },
+      n1: { name: 'Port', kind: 'number', property: 'port' },
+      d5: { name: 'Due Date', kind: 'date', property: 'due_date' },
+      e4: {
+        name: 'Environment',
+        kind: 'choice',
+        property: 'environment',
+        multiple: true,
+        list: 'l_env'
+      },
+      s1: { name: 'Secret', kind: 'password' },
+      dup_a: { name: 'Project', kind: 'text', property: 'proj_a' },
+      dup_b: { name: 'Project', kind: 'text', property: 'proj_b' }
     },
     templates: {
       t1: {
-        name: '登录账号',
+        name: 'Login Account',
         enabled: true,
         fields: [{ id: 'p7' }, { id: 'u8' }, { id: 'dup_a' }]
       },
       t2: {
-        name: '访问密钥',
+        name: 'Access Key',
         enabled: true,
         fields: [
-          { id: 'p7', label: '云平台', list: 'l_cloud' },
+          { id: 'p7', label: 'Cloud Platform', list: 'l_cloud' },
           { id: 'a2' },
           { id: 'n1' },
           { id: 'd5' },
@@ -118,16 +132,16 @@ describe('View layouts and views.json conflict detection', () => {
     expect(mergedModel.sortableFieldIds.has('p7')).toBe(true)
 
     const p7Col = mergedModel.availableColumns.find((col) => col.fieldId === 'p7')!
-    expect(p7Col.label).toBe('平台')
+    expect(p7Col.label).toBe('Platform')
     expect(p7Col.aliases.map((a) => `${a.templateName}→${a.label}`)).toEqual([
-      '登录账号→平台',
-      '访问密钥→云平台'
+      'Login Account→Platform',
+      'Access Key→Cloud Platform'
     ])
 
     const dupA = mergedModel.availableColumns.find((col) => col.fieldId === 'dup_a')!
     const dupB = mergedModel.availableColumns.find((col) => col.fieldId === 'dup_b')!
-    expect(dupA.disambiguatedLabel).toContain('登录账号')
-    expect(dupB.disambiguatedLabel).toContain('访问密钥')
+    expect(dupA.disambiguatedLabel).toContain('Login Account')
+    expect(dupB.disambiguatedLabel).toContain('Access Key')
   })
 
   it('sorts exact big integers, timezone-aware dates, and keeps empties LAST in both asc and desc', () => {
@@ -189,18 +203,21 @@ describe('View layouts and views.json conflict detection', () => {
 
   it('collects distinct public filter options, matches multi-choice, and prunes invalid filters', () => {
     const schema = makeTestSchema()
-    const r1 = makeRecord(schema, 't2', 'aaaa11112222', { p7: '阿里云', e4: ['生产', '测试'] })
-    const r2 = makeRecord(schema, 't2', 'bbbb11112222', { p7: '腾讯云', e4: ['测试'] })
-    expect(collectColumnFilterOptions(schema, [r1, r2], 'e4')).toEqual(['测试', '生产'])
+    const r1 = makeRecord(schema, 't2', 'aaaa11112222', {
+      p7: 'Aliyun',
+      e4: ['Test', 'Production']
+    })
+    const r2 = makeRecord(schema, 't2', 'bbbb11112222', { p7: 'Tencent Cloud', e4: ['Test'] })
+    expect(collectColumnFilterOptions(schema, [r1, r2], 'e4')).toEqual(['Production', 'Test'])
     expect(collectColumnFilterOptions(schema, [r1, r2], 's1')).toEqual([])
 
-    expect(matchesColumnFilters(schema, r1, { e4: '生产' })).toBe(true)
-    expect(matchesColumnFilters(schema, r2, { e4: '生产' })).toBe(false)
+    expect(matchesColumnFilters(schema, r1, { e4: 'Production' })).toBe(true)
+    expect(matchesColumnFilters(schema, r2, { e4: 'Production' })).toBe(false)
     expect(matchesColumnFilters(schema, r1, { s1: 'anything' })).toBe(false)
 
-    const pruned = pruneInvalidColumnFilters(new Set(['p7']), { p7: '阿里云', e4: '生产' })
+    const pruned = pruneInvalidColumnFilters(new Set(['p7']), { p7: 'Aliyun', e4: 'Production' })
     expect(pruned).toEqual({
-      nextFilters: { p7: '阿里云' },
+      nextFilters: { p7: 'Aliyun' },
       droppedFieldIds: ['e4']
     })
   })
@@ -212,7 +229,7 @@ describe('View layouts and views.json conflict detection', () => {
       views: [
         {
           id: 'v1',
-          name: '云服务',
+          name: 'Cloud Services',
           templates: ['t1', 't2'],
           tables: {
             t1: { columns: ['p7', 'u8'] },
@@ -238,7 +255,7 @@ describe('View layouts and views.json conflict detection', () => {
     expect(initial.views[0]?.tables.t2?.widths?.p7).toBe(160)
 
     const created = createViewInConfig(resized, {
-      name: '密钥',
+      name: 'Secret',
       templates: ['t2'],
       setAsDefault: true
     })
@@ -252,12 +269,12 @@ describe('View layouts and views.json conflict detection', () => {
     expect(added.views[0]?.templates).toEqual(['t2', 't1'])
 
     const updated = updateViewInConfig(added, created.viewId, {
-      name: '云密钥',
+      name: 'Cloud Keys',
       templates: ['t2'],
       setAsDefault: false
     })
     expect(updated.defaultView).toBe(ALL_RECORDS_VIEW_ID)
-    expect(updated.views[0]?.name).toBe('云密钥')
+    expect(updated.views[0]?.name).toBe('Cloud Keys')
 
     const removed = removeTemplateFromViewInConfig(updated, 'v1', 't2')
     const v1 = removed.views.find((v) => v.id === 'v1')!
@@ -273,7 +290,7 @@ describe('View layouts and views.json conflict detection', () => {
     const secretStorage = createStubSecretStorage()
     const io = createObsidianVaultIO(asObsidianVault(vault))
     const init = await initializeDataDirectory(io, 'Cabinet', secretStorage, {
-      language: 'zh-CN',
+      language: 'en',
       kdfIterations: TEST_KDF_ITERATIONS
     })
 
@@ -359,7 +376,7 @@ describe('View layouts and views.json conflict detection', () => {
 
   it('Schwartzian sortRecordsBySpecs matches pairwise compareRecordsByField identically across 4,000 multi-kind records', () => {
     const schema = makeTestSchema()
-    const platforms = ['阿里云', '腾讯云', 'AWS', 'GCP', 'aws', undefined] as const
+    const platforms = ['Aliyun', 'Tencent Cloud', 'AWS', 'GCP', 'aws', undefined] as const
     const dates = [
       '2027-06-01 00:00+08:00',
       '2027-05-31 16:30 UTC',

@@ -1,7 +1,8 @@
 import { Collapsible } from '@animate-ui/react/primitives/base-ui/collapsible'
+import { Effect } from '@animate-ui/react/primitives/effects/effect'
+import { useMotionTokens } from '@animate-ui/react/utils/motion'
 import {
   ArrowDown,
-  ArrowLeft,
   ArrowUp,
   ChevronDown,
   Copy,
@@ -18,7 +19,7 @@ import {
   Upload,
   X
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -89,7 +90,7 @@ const PRESET_LABEL_KEYS = {
   'access-key': 'configManager.presets.access-key'
 } as const satisfies Record<BuiltinPresetId, string>
 
-export interface ConfigManagerTemplateRequest {
+interface ConfigManagerTemplateRequest {
   readonly mode: 'create' | 'edit' | 'clone' | 'preset'
   readonly templateId?: string
   readonly presetId?: BuiltinPresetId
@@ -219,20 +220,18 @@ export function ConfigManager({
   onViewTemplateRecords
 }: ConfigManagerProps) {
   const { t } = useTranslation()
+  const { transition: motionTransition } = useMotionTokens()
   const [activeTab, setActiveTab] = useState<'templates' | 'fields' | 'lists'>('templates')
   const [notice, setNotice] = useState<{
     readonly tone: 'good' | 'danger'
     readonly text: string
   } | null>(null)
   const [partialViewsRetryNeeded, setPartialViewsRetryNeeded] = useState(false)
-  const backRef = useRef<HTMLButtonElement>(null)
+  const rootRef = useRef<HTMLElement>(null)
   const [query, setQuery] = useState('')
   const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null)
   const discardConfirmOpen = pendingNavigation !== null
   const cancelDiscard = () => setPendingNavigation(null)
-  useLayoutEffect(() => {
-    if (open) backRef.current?.focus({ preventScroll: true })
-  }, [open])
   const keepEditingRef = useRef<HTMLButtonElement | null>(null)
   const lastFocusedRef = useRef<HTMLElement | null>(null)
   const wasOpenRef = useRef(false)
@@ -747,7 +746,7 @@ export function ConfigManager({
       go()
       return
     }
-    const doc = backRef.current?.ownerDocument ?? document
+    const doc = rootRef.current?.ownerDocument ?? document
     const focused = doc.activeElement
     lastFocusedRef.current =
       doc.defaultView && focused instanceof doc.defaultView.HTMLElement ? focused : null
@@ -798,35 +797,17 @@ export function ConfigManager({
   return (
     <>
       <main
+        ref={rootRef}
         aria-label={t('configManager.title')}
-        className="cb-manager cb-scroll cb-scroll-stable h-full overflow-y-auto bg-cb-canvas"
+        className="cb-manager cb-scroll cb-scroll-stable flex h-full w-full flex-col overflow-x-clip overflow-y-auto bg-cb-canvas"
       >
-        <header className="sticky top-0 z-2 border-b border-solid border-cb-line bg-cb-bg/95 backdrop-blur-xs">
-          <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 px-cb-pad py-2.5">
-            <div className="flex items-center gap-2.5">
-              <Button
-                ref={backRef}
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                onClick={requestClose}
-              >
-                <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-                {t('configManager.back')}
-              </Button>
-              <span className="h-4 w-px bg-cb-line" aria-hidden="true" />
-              <h1 className="text-[15px] font-cb-heading tracking-[-0.01em] text-cb-ink">
-                {t('configManager.title')}
-              </h1>
-            </div>
-            <p className="hidden text-[12px] text-cb-label md:block">
-              {t('configManager.description')}
-            </p>
-          </div>
-        </header>
-
-        <div className="mx-auto flex max-w-[1120px] flex-col gap-4 px-cb-pad pt-5 pb-12">
+        <Effect
+          fade
+          blur={{ initialBlur: 4 }}
+          slide={{ direction: 'up', offset: 8 }}
+          transition={motionTransition.panelIn}
+          className="mx-auto flex w-full max-w-[1220px] flex-1 flex-col gap-4 px-cb-pad pt-5 pb-14 cb-compact:pt-4 cb-compact:pb-10"
+        >
           {notice ? (
             <p
               role={notice.tone === 'danger' ? 'alert' : 'status'}
@@ -1841,7 +1822,7 @@ export function ConfigManager({
               </div>
             </TabsContent>
           </Tabs>
-        </div>
+        </Effect>
       </main>
 
       {/* Template Delete Blocked / Confirm AlertDialog */}

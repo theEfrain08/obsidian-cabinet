@@ -23,13 +23,13 @@ declare module 'i18next' {
   }
 }
 
-export const SUPPORTED_DISPLAY_LANGUAGES = ['en', 'zh-CN'] as const
+const SUPPORTED_DISPLAY_LANGUAGES = ['en', 'zh-CN'] as const
 
 export type SupportedDisplayLanguage = (typeof SUPPORTED_DISPLAY_LANGUAGES)[number]
 
 export const CABINET_I18N_NAMESPACE = 'cabinet' as const
 
-export const CABINET_I18N_RESOURCES = {
+const CABINET_I18N_RESOURCES = {
   en: { [CABINET_I18N_NAMESPACE]: enLocale },
   'zh-CN': { [CABINET_I18N_NAMESPACE]: zhCNLocale }
 } as const

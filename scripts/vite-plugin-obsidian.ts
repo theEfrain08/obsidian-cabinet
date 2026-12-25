@@ -56,7 +56,7 @@ function readManifestId(manifestPath: string): string | null {
 }
 
 function resolveDeployDir(rootDir: string, outDir: string, mode: string): string {
-  if (mode === 'release' || process.env.NO_DEPLOY === '1') return ''
+  if (mode !== 'development' || process.env.NO_DEPLOY === '1') return ''
 
   const raw = (
     process.env.OBSIDIAN_PLUGIN_DIR || readEnvLocal(rootDir, 'OBSIDIAN_PLUGIN_DIR')
@@ -75,54 +75,47 @@ function resolveDeployDir(rootDir: string, outDir: string, mode: string): string
   return resolved
 }
 
-function formatKb(filePath: string): string {
-  if (!fs.existsSync(filePath)) return 'missing'
-  const bytes = fs.statSync(filePath).size
-  return `${(bytes / 1024).toFixed(1)} KB`
-}
-
 export function obsidianPlugin(options: ObsidianPluginOptions): Plugin {
   const { rootDir, outDir, mode } = options
-  let isWatch = false
+  const rootManifestPath = path.join(rootDir, 'manifest.json')
   let resolvedOutDir = path.resolve(rootDir, outDir)
 
   return {
     name: 'cabinet-obsidian-deploy',
     apply: 'build',
     configResolved(config: ResolvedConfig) {
-      isWatch = config.build.watch !== null
       resolvedOutDir = path.resolve(config.root, config.build.outDir)
     },
-    closeBundle() {
-      fs.mkdirSync(resolvedOutDir, { recursive: true })
-
-      const rootManifestPath = path.join(rootDir, 'manifest.json')
+    buildStart() {
+      this.addWatchFile(rootManifestPath)
+    },
+    writeBundle(_output, bundle) {
       const outManifestPath = path.join(resolvedOutDir, 'manifest.json')
-      if (
-        fs.existsSync(rootManifestPath) &&
-        path.resolve(rootManifestPath) !== path.resolve(outManifestPath)
-      ) {
-        fs.copyFileSync(rootManifestPath, outManifestPath)
-      }
-
-      const mainJsPath = path.join(resolvedOutDir, 'main.js')
-      const stylesCssPath = path.join(resolvedOutDir, 'styles.css')
-      const relativeOutDir = path.relative(rootDir, resolvedOutDir) || '.'
-
-      console.info(
-        `[cabinet] bundle ready (${relativeOutDir}) | main.js ${formatKb(mainJsPath)} | styles.css ${formatKb(stylesCssPath)}`
-      )
-
-      const deployDir = resolveDeployDir(rootDir, resolvedOutDir, mode)
-      if (!deployDir) return
-
       const expectedId = readManifestId(rootManifestPath)
       if (!expectedId) {
         throw new Error(`Invalid root manifest.json: missing string "id" at ${rootManifestPath}`)
       }
+      // A watch rebuild can leave files from an earlier build on disk.
+      const sizes = ['main.js', 'styles.css'].map((file) => {
+        const stat = fs.statSync(path.join(resolvedOutDir, file), { throwIfNoEntry: false })
+        if (!Object.hasOwn(bundle, file) || !stat?.isFile() || stat.size === 0) {
+          throw new Error(`Incomplete Cabinet build: missing or empty ${file}.`)
+        }
+        return `${file} ${(stat.size / 1024).toFixed(1)} KB`
+      })
+      if (path.resolve(rootManifestPath) !== path.resolve(outManifestPath)) {
+        fs.copyFileSync(rootManifestPath, outManifestPath)
+      }
+      const relativeOutDir = path.relative(rootDir, resolvedOutDir) || '.'
+
+      console.info(`[cabinet] bundle ready (${relativeOutDir}) | ${sizes.join(' | ')}`)
+
+      const deployDir = resolveDeployDir(rootDir, resolvedOutDir, mode)
+      if (!deployDir) return
 
       const targetManifestPath = path.join(deployDir, 'manifest.json')
-      if (fs.existsSync(targetManifestPath)) {
+      const installed = fs.existsSync(targetManifestPath)
+      if (installed) {
         const existingId = readManifestId(targetManifestPath)
         if (existingId !== expectedId) {
           throw new Error(
@@ -131,22 +124,21 @@ export function obsidianPlugin(options: ObsidianPluginOptions): Plugin {
         }
       }
 
+      for (const file of [...DEPLOY_FILES, '.hotreload']) {
+        const target = path.join(deployDir, file)
+        const existing = fs.lstatSync(target, { throwIfNoEntry: false })
+        if (existing && (!existing.isFile() || !installed)) {
+          throw new Error(`Refusing to overwrite ${target} without a matching plugin installation.`)
+        }
+      }
+
       fs.mkdirSync(deployDir, { recursive: true })
-      const copied: string[] = []
       for (const file of DEPLOY_FILES) {
-        const src = path.join(resolvedOutDir, file)
-        if (!fs.existsSync(src)) continue
-        fs.copyFileSync(src, path.join(deployDir, file))
-        copied.push(file)
+        fs.copyFileSync(path.join(resolvedOutDir, file), path.join(deployDir, file))
       }
+      fs.writeFileSync(path.join(deployDir, '.hotreload'), '', 'utf8')
 
-      const writeHotreload = isWatch || mode === 'development'
-      if (writeHotreload) {
-        fs.writeFileSync(path.join(deployDir, '.hotreload'), '', 'utf8')
-        copied.push('.hotreload')
-      }
-
-      console.info(`[cabinet] synced ${copied.join(', ')} -> ${deployDir}`)
+      console.info(`[cabinet] synced ${DEPLOY_FILES.join(', ')}, .hotreload -> ${deployDir}`)
     }
   }
 }

@@ -144,13 +144,13 @@ export type RecordFormAction =
       readonly existingRecord?: ParsedRecord
     }
 
-export interface PendingEncryptFieldValue {
+interface PendingEncryptFieldValue {
   readonly fieldId: string
   readonly kind: FieldKind
   readonly value: FieldValue
 }
 
-export interface PendingEncryptLocalValue {
+interface PendingEncryptLocalValue {
   readonly id: string
   readonly name: string
   readonly kind: FieldKind
@@ -175,7 +175,7 @@ export interface EditRecordSubmission {
   readonly pendingEncryptLocalOps: readonly PendingEncryptLocalValue[]
 }
 
-export function defaultDraftRawForKind(kind: FieldKind): FieldDraftRawValue {
+function defaultDraftRawForKind(kind: FieldKind): FieldDraftRawValue {
   if (kind === 'choice') return []
   return ''
 }

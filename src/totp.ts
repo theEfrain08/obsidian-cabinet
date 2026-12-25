@@ -1,4 +1,4 @@
-export type TotpAlgorithm = 'SHA-1' | 'SHA-256' | 'SHA-512'
+type TotpAlgorithm = 'SHA-1' | 'SHA-256' | 'SHA-512'
 
 export interface ParsedTotpConfig {
   readonly secret: string

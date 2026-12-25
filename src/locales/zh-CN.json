@@ -32,7 +32,7 @@
     "moveUp": "上移",
     "moveDown": "下移",
     "remove": "移除",
-    "configManager": "配置管理",
+    "configManager": "配置库",
     "clone": "复制",
     "disable": "停用",
     "enable": "启用",
@@ -46,7 +46,7 @@
     "resetWidths": "重置列宽",
     "removeFromView": "从视图移除",
     "viewRecord": "查看记录",
-    "moreActions": "更多操作",
+    "moreActions": "更多",
     "filter": "筛选",
     "copied": "已复制"
   },
@@ -81,93 +81,30 @@
       "view-secret": "查看或复制 Cabinet 受保护内容",
       "enable-auth": "开启 Cabinet 系统身份验证",
       "disable-auth": "关闭 Cabinet 系统身份验证",
-      "view-recovery": "查看或复制 Cabinet 恢复凭证",
-      "verify-host": "测试此设备上的 Cabinet 系统身份验证"
-    },
-    "capabilityReasons": {
-      "unimplemented": "设备不支持",
-      "unsupported-platform": "平台暂不支持",
-      "unavailable": "当前不可用",
-      "available": "可用"
-    },
-    "biometry": {
-      "none": "密码回退",
-      "touch-id": "Touch ID",
-      "face-id": "Face ID",
-      "optic-id": "Optic ID",
-      "unknown": "未知生物识别"
-    },
-    "testOutcome": {
-      "success": "成功",
-      "cancelled": "已取消",
-      "unavailable": "暂不可用",
-      "failed": "失败"
+      "view-recovery": "查看或复制 Cabinet 恢复凭证"
     }
   },
   "workbench": {
+    "title": "工作台",
+    "navAriaLabel": "页面导航",
     "ariaLabel": "工作台状态",
     "lockSessionAriaLabel": "锁定查看会话",
-    "window": {
-      "main": "主窗口",
-      "popout": "独立窗口"
-    },
-    "openPanes_other": "已打开面板：{{count}}",
     "badges": {
-      "unconfigured": "未配置目录",
-      "loading": "正在加载目录…",
-      "mounted": "已挂载",
-      "directoryError": "目录异常",
       "verifiedLock": "已验证 · 锁定",
-      "authorized": "已授权",
-      "unauthorized": "本机未授权",
-      "hasEncrypted": "包含加密字段",
-      "noEncrypted": "暂无加密字段",
-      "authSupported": "支持系统身份验证",
-      "authUnavailable": "系统验证不可用"
-    },
-    "statusBar": {
-      "unconfigured": "请先在设置中选择数据目录。",
-      "loading": "正在读取数据目录：{{path}}",
-      "ready": "已挂载数据目录：{{path}}",
-      "error": "数据目录读取异常"
+      "unauthorized": "本机未授权"
     },
     "directoryCard": {
       "title": "数据目录状态",
       "descUnconfigured": "请填写相对于当前仓库根目录的路径，例如 Cabinet。",
-      "descReady": "已读取当前目录元数据与记录索引。",
       "descLoading": "正在校验目录结构与密钥元数据…",
       "descError": "请在设置中检查或切换数据目录。",
       "newDirectory": "新建目录",
       "newDirectoryHint": "填写一个空目录或尚不存在的路径，确认后即可初始化。",
       "existingDirectory": "使用已有目录",
       "existingDirectoryHint": "填写包含 _config 和 records 的 Cabinet 目录路径。",
-      "currentDirLabel": "当前目录",
-      "recordCountLabel": "记录数量",
-      "encryptedFieldsLabel": "加密字段",
-      "encryptedFieldsPresent": "包含加密记录",
-      "encryptedFieldsNone": "暂无加密记录",
-      "deviceAuthLabel": "本机授权",
-      "deviceAuthAuthorizedVerified": "已授权 · 会话已验证",
-      "deviceAuthAuthorizedNeedsVerify": "已授权 · 查看需验证",
-      "deviceAuthAuthorized": "已授权",
-      "deviceAuthUnauthorized": "本机尚未授权",
       "checkingDir": "正在检查目录：{{path}}",
       "targetDirLabel": "目标目录",
       "mountFailedFallback": "无法挂载该数据目录。"
-    },
-    "authCard": {
-      "title": "系统身份验证",
-      "descSupported": "测试此设备能否验证你的身份。测试不会解锁受保护的内容。",
-      "descUnsupported": "你可以在支持的设备上启用查看验证，保护敏感内容。",
-      "platformLabel": "运行平台",
-      "biometryLabel": "生物识别类型",
-      "testButton": "测试系统身份验证",
-      "testingButton": "等待系统验证…",
-      "unsupportedNotice": "当前设备暂时无法使用系统身份验证。",
-      "probeLabel": "设备支持情况",
-      "probeLoading": "检测中…",
-      "probeFailed": "检测失败",
-      "probeSummary": "{{platform}} · {{reason}}"
     },
     "records": {
       "allTemplates": "全部记录",
@@ -260,7 +197,6 @@
       "filterTitle": "按列筛选",
       "tableActionsAria": "更多表格操作"
     },
-    "statusLabel": "目录与验证状态",
     "templateActions": "模板操作"
   },
   "viewEditor": {
@@ -357,7 +293,7 @@
     }
   },
   "configManager": {
-    "title": "配置管理",
+    "title": "配置库",
     "description": "集中管理当前数据目录的模板、公共字段库、选项列表与可移植本地图标。",
     "tabs": {
       "templates": "模板",
@@ -452,7 +388,7 @@
       "email-account": "邮箱",
       "access-key": "访问密钥"
     },
-    "back": "返回记录",
+    "back": "返回工作台",
     "search": "按名称或属性搜索",
     "noMatches": "没有找到匹配项。"
   },

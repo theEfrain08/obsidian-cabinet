@@ -80,12 +80,12 @@ const SAMPLE_SCHEMA: SchemaConfig = {
   options: {},
   lists: {},
   fields: {
-    f_title: { name: '标题', kind: 'text', property: 'title' },
-    f_secret: { name: '密钥', kind: 'text', property: 'api_secret' }
+    f_title: { name: 'Title', kind: 'text', property: 'title' },
+    f_secret: { name: 'Secret', kind: 'text', property: 'api_secret' }
   },
   templates: {
     t_api: {
-      name: 'API 记录',
+      name: 'API Record',
       enabled: true,
       fields: [
         { id: 'f_title', required: true, protection: 'public' },
@@ -226,7 +226,7 @@ describe('normalizeDirectoryPath & inspectDataDirectory', () => {
       templates: {
         t1: exampleSchema.templates.t_api,
         t2: {
-          name: '访问密钥',
+          name: 'Access Key',
           enabled: true,
           fields: [{ id: 'f_title' }, { id: 'f_secret' }, { id: 'f_secret', required: 'false' }]
         }
@@ -253,7 +253,7 @@ describe('normalizeDirectoryPath & inspectDataDirectory', () => {
     const badViewsRaw = JSON.stringify({
       version: 1,
       defaultView: 'v1',
-      views: [{ id: 'v1', name: '云服务', templates: 'not-an-array', tables: {} }]
+      views: [{ id: 'v1', name: 'Cloud Services', templates: 'not-an-array', tables: {} }]
     })
     badViewsFiles['Cabinet/_config/views.json'] = badViewsRaw
     const badViewsVault = createInMemoryVault(badViewsFiles)
@@ -273,7 +273,7 @@ describe('normalizeDirectoryPath & inspectDataDirectory', () => {
     const badSettingsFiles = validVault.getFiles()
     const badSettingsRaw = JSON.stringify({
       version: 1,
-      language: 'zh-CN',
+      language: 'en',
       requireSystemAuth: 'false'
     })
     badSettingsFiles['Cabinet/_config/settings.json'] = badSettingsRaw
@@ -294,7 +294,7 @@ describe('normalizeDirectoryPath & inspectDataDirectory', () => {
     const badVerFiles = validVault.getFiles()
     const badVerRaw = JSON.stringify({
       version: 99,
-      language: 'zh-CN',
+      language: 'en',
       requireSystemAuth: false
     })
     badVerFiles['Cabinet/_config/settings.json'] = badVerRaw
@@ -323,7 +323,7 @@ describe('initializeDataDirectory, writeQueue, and multi-directory switching', (
       io,
       'Cabinet',
       secretStorage,
-      { language: 'zh-CN', kdfIterations: TEST_KDF_ITERATIONS }
+      { language: 'en', kdfIterations: TEST_KDF_ITERATIONS }
     )
 
     expect(vault.listAllPaths()).toEqual([
@@ -359,9 +359,19 @@ describe('initializeDataDirectory, writeQueue, and multi-directory switching', (
     expect(raceVault.getFiles()).toEqual({ 'Race/notes.md': 'hello' })
   })
 
+  it('shares the injected vault and its write log with workspace leaves', async () => {
+    const vault = createInMemoryVault()
+    const app = createMockApp({ vault })
+    const leaf = app.workspace.getLeaf('tab')
+    expect(leaf.app).toBe(app)
+    await leaf.app.vault.create('example.md', 'example')
+    expect(vault.getFileText('example.md')).toBe('example')
+    expect(app.vaultWrites).toEqual(['vault.create(example.md)'])
+  })
+
   it('reports failed device authorization separately when initialization created the files', async () => {
     const vault = createInMemoryVault()
-    const app = { ...createMockApp(), vault }
+    const app = createMockApp({ vault })
     const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
     try {
       plugin.onload()
@@ -377,7 +387,7 @@ describe('initializeDataDirectory, writeQueue, and multi-directory switching', (
       expect(plugin.store.getState().deviceAuthorized).toBe(false)
       expect(plugin.store.getState().directoryPath).toBeNull()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -558,7 +568,7 @@ describe('records patching, duplicate recordId, and end-to-end machine migration
     const auth = makeAllowedAuth()
 
     const initA = await initializeDataDirectory(ioA, 'Cabinet', storageA, {
-      language: 'zh-CN',
+      language: 'en',
       kdfIterations: TEST_KDF_ITERATIONS
     })
     await ioA.process(
@@ -693,11 +703,11 @@ describe('Schema changes, encrypted creation and guarded deletion', () => {
     const nextSchema: SchemaConfig = {
       ...init.inspection.schema,
       fields: {
-        f_platform: { name: '平台', kind: 'text', property: 'platform' }
+        f_platform: { name: 'Platform', kind: 'text', property: 'platform' }
       },
       templates: {
         t_ak: {
-          name: '访问密钥',
+          name: 'Access Key',
           enabled: true,
           fields: [{ id: 'f_platform', required: true }]
         }
@@ -705,7 +715,7 @@ describe('Schema changes, encrypted creation and guarded deletion', () => {
     }
 
     const savedRaw = await saveDirectorySchema(io, 'Cabinet', nextSchema, init.inspection.schemaRaw)
-    expect(JSON.parse(savedRaw)).toMatchObject({ templates: { t_ak: { name: '访问密钥' } } })
+    expect(JSON.parse(savedRaw)).toMatchObject({ templates: { t_ak: { name: 'Access Key' } } })
 
     await expect(
       saveDirectorySchema(io, 'Cabinet', nextSchema, init.inspection.schemaRaw)
@@ -739,12 +749,12 @@ describe('Schema changes, encrypted creation and guarded deletion', () => {
     const schema: SchemaConfig = {
       ...init.inspection.schema,
       fields: {
-        f_name: { name: '名称', kind: 'text', property: 'name' },
-        f_secret: { name: '密钥', kind: 'password' }
+        f_name: { name: 'Name', kind: 'text', property: 'name' },
+        f_secret: { name: 'Secret', kind: 'password' }
       },
       templates: {
         t_ak: {
-          name: '访问密钥',
+          name: 'Access Key',
           enabled: true,
           fields: [{ id: 'f_name' }, { id: 'f_secret', required: true, protection: 'encrypted' }]
         }
@@ -998,11 +1008,11 @@ describe('Loading records and recovering from incomplete reads', () => {
       ...SAMPLE_SCHEMA,
       fields: {
         ...SAMPLE_SCHEMA.fields,
-        f_unused: { name: '未用', kind: 'text', property: 'unused_prop' }
+        f_unused: { name: 'Unused', kind: 'text', property: 'unused_prop' }
       },
       templates: {
         ...SAMPLE_SCHEMA.templates,
-        t_empty: { name: '空模板', enabled: true, fields: [] }
+        t_empty: { name: 'Empty Template', enabled: true, fields: [] }
       }
     }
     const schemaRaw = await saveDirectorySchema(
@@ -1083,7 +1093,7 @@ describe('Loading records and recovering from incomplete reads', () => {
   it('handles concurrent A/B refreshes, write A during delete B, transient retry + syncError, duplicate-ID parity, key mismatch lock, and frozen baselines in CabinetPlugin', async () => {
     const vault = createInMemoryVault()
     const storage = createStubSecretStorage()
-    const app = { ...createMockApp({ secretStorage: storage }), vault }
+    const app = createMockApp({ vault, secretStorage: storage })
     const io = createObsidianVaultIO(asObsidianVault(vault))
     const queue = createWriteQueue()
     const initA = await initializeDataDirectory(io, 'DirA', storage, {
@@ -1344,7 +1354,7 @@ describe('Loading records and recovering from incomplete reads', () => {
       await vault.adapter.rename('DirA/moved-out.md', recA.record.path)
       await waitUntil(() => plugin.store.getState().recordsByPath[recA.record.path] !== undefined)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
@@ -1353,7 +1363,7 @@ describe('Configuration saves and incremental indexing', () => {
   it('preserves unknown JSON keys across config saves, blocks bulk starter presets on non-blank zero-template dirs, and supports partial-save recovery via applyStarterViewsOnly', async () => {
     const vault = createInMemoryVault()
     const storage = createStubSecretStorage()
-    const app = { ...createMockApp({ secretStorage: storage }), vault }
+    const app = createMockApp({ vault, secretStorage: storage })
     const io = createObsidianVaultIO(asObsidianVault(vault))
     const init = await initializeDataDirectory(io, 'Cfg', storage, {
       language: 'en',
@@ -1514,17 +1524,17 @@ describe('Configuration saves and incremental indexing', () => {
         )
         expect((blankPlugin.store.getState().views?.views ?? []).length).toBeGreaterThan(0)
       } finally {
-        blankPlugin.onunload()
+        blankPlugin.unload()
       }
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
   it('updates derivedByPath incrementally for 1 record, drops old plaintext on protection tightening, and reads each record once on directory load', async () => {
     const vault = createInMemoryVault()
     const storage = createStubSecretStorage()
-    const app = { ...createMockApp({ secretStorage: storage }), vault }
+    const app = createMockApp({ vault, secretStorage: storage })
     const io = createObsidianVaultIO(asObsidianVault(vault))
     const queue = createWriteQueue()
     const init = await initializeDataDirectory(io, 'Perf', storage, {
@@ -1600,7 +1610,7 @@ describe('Configuration saves and incremental indexing', () => {
         plugin.store.getState().derivedByPath[r2.record.path]?.searchEntry.values
       ).not.toContain('Two-Stable')
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
@@ -1609,7 +1619,7 @@ describe('Changes during directory switches and queued writes', () => {
   it('cancels in-flight createRecord across DirA -> DirB (and DirA -> DirB -> DirA) switches with zero cross-key writes', async () => {
     const vault = createInMemoryVault()
     const storage = createStubSecretStorage()
-    const app = { ...createMockApp({ secretStorage: storage }), vault }
+    const app = createMockApp({ vault, secretStorage: storage })
     const io = createObsidianVaultIO(asObsidianVault(vault))
     const queue = createWriteQueue()
     const initA = await initializeDataDirectory(io, 'DirA', storage, {
@@ -1716,14 +1726,14 @@ describe('Changes during directory switches and queued writes', () => {
       expect(dirARecordsAfter).toHaveLength(dirARecordsBefore)
       expect(dirBRecordsAfter).toHaveLength(dirBRecordsBefore)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
   it('cancels createRecord during encryptField, during exists check, and across DirA -> DirB -> DirA while preserving normal write', async () => {
     const vault = createInMemoryVault()
     const storage = createStubSecretStorage()
-    const app = { ...createMockApp({ secretStorage: storage }), vault }
+    const app = createMockApp({ vault, secretStorage: storage })
     const io = createObsidianVaultIO(asObsidianVault(vault))
     const initA = await initializeDataDirectory(io, 'DirA', storage, {
       language: 'en',
@@ -1859,14 +1869,14 @@ describe('Changes during directory switches and queued writes', () => {
         vault.writes.slice(writesBefore).filter((w) => w.includes('DirB/records/'))
       ).toHaveLength(1)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
   it('aborts in-flight public createRecord when schema tightens protection to encrypted mid-create', async () => {
     const vault = createInMemoryVault()
     const storage = createStubSecretStorage()
-    const app = { ...createMockApp({ secretStorage: storage }), vault }
+    const app = createMockApp({ vault, secretStorage: storage })
     const io = createObsidianVaultIO(asObsidianVault(vault))
     const queue = createWriteQueue()
     const initA = await initializeDataDirectory(io, 'DirA', storage, {
@@ -1980,14 +1990,14 @@ describe('Changes during directory switches and queued writes', () => {
       const encFile = encCreate.ok && encCreate.data ? vault.getFileText(encCreate.data.path) : null
       expect(encFile).not.toContain('ThirdEnc')
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
   it('reconciles record edits, requireSystemAuth tightening, creates, deletes, chained renames, and config edits occurring during loading', async () => {
     const vault = createInMemoryVault()
     const storage = createStubSecretStorage()
-    const app = { ...createMockApp({ secretStorage: storage }), vault }
+    const app = createMockApp({ vault, secretStorage: storage })
     const io = createObsidianVaultIO(asObsidianVault(vault))
     const queue = createWriteQueue()
     const initA = await initializeDataDirectory(io, 'DirA', storage, {
@@ -2080,7 +2090,7 @@ describe('Changes during directory switches and queued writes', () => {
     } finally {
       vault.onRead = null
       release.resolve()
-      plugin.onunload()
+      plugin.unload()
     }
 
     // Read-error fail-safe: if settings.json changes during loading and re-read fails, never publish stale requireSystemAuth: false
@@ -2089,7 +2099,7 @@ describe('Changes during directory switches and queued writes', () => {
       'DirA/_config/settings.json',
       JSON.stringify({ version: 1, language: 'en', requireSystemAuth: false }, null, 2)
     )
-    const app2 = { ...createMockApp({ secretStorage: storage }), vault: vault2 }
+    const app2 = createMockApp({ vault: vault2, secretStorage: storage })
     app2.initialData = {
       activeDirectory: 'DirA',
       knownVaultKeys: { DirA: initA.inspection.vaultKey.keyId }
@@ -2125,14 +2135,14 @@ describe('Changes during directory switches and queued writes', () => {
     } finally {
       vault2.onRead = null
       errRelease.resolve()
-      plugin2.onunload()
+      plugin2.unload()
     }
   })
 
   it('rejects queued-before-start createRecord and sibling updateRecord/encryptPendingField after policy tightening', async () => {
     const vault = createInMemoryVault()
     const storage = createStubSecretStorage()
-    const app = { ...createMockApp({ secretStorage: storage }), vault }
+    const app = createMockApp({ vault, secretStorage: storage })
     const io = createObsidianVaultIO(asObsidianVault(vault))
     const queue = createWriteQueue()
     const initA = await initializeDataDirectory(io, 'DirA', storage, {
@@ -2344,14 +2354,14 @@ describe('Changes during directory switches and queued writes', () => {
       vault.setExternalFile('DirA/_config/schema.json', prevSchemaRaw)
     } finally {
       vault.onRead = null
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
   it('reconciles delete and schema edit with full-scan parity, discards old pending events on switch, and performs 0 extra reads when unchanged', async () => {
     const vault = createInMemoryVault()
     const storage = createStubSecretStorage()
-    const app = { ...createMockApp({ secretStorage: storage }), vault }
+    const app = createMockApp({ vault, secretStorage: storage })
     const io = createObsidianVaultIO(asObsidianVault(vault))
     const queue = createWriteQueue()
     const initA = await initializeDataDirectory(io, 'DirA', storage, {
@@ -2449,7 +2459,7 @@ describe('Changes during directory switches and queued writes', () => {
     } finally {
       vault.onRead = null
       release.resolve()
-      plugin.onunload()
+      plugin.unload()
     }
 
     // 2. Unchanged mount performs 0 extra reads/stats/lists
@@ -2492,7 +2502,7 @@ describe('Changes during directory switches and queued writes', () => {
       readSpy.mockRestore()
       statSpy.mockRestore()
       listSpy.mockRestore()
-      pluginClean.onunload()
+      pluginClean.unload()
     }
 
     // 3. Directory switch during loading discards old directory's pending events
@@ -2507,7 +2517,7 @@ describe('Changes during directory switches and queued writes', () => {
       }
       return run()
     }
-    const appSwitch = { ...createMockApp({ secretStorage: storage }), vault }
+    const appSwitch = createMockApp({ vault, secretStorage: storage })
     appSwitch.initialData = app.initialData
     const pluginSwitch = new CabinetPlugin(asObsidianApp(appSwitch), TEST_MANIFEST)
     try {
@@ -2541,7 +2551,7 @@ describe('Changes during directory switches and queued writes', () => {
     } finally {
       vault.onRead = null
       switchRelease.resolve()
-      pluginSwitch.onunload()
+      pluginSwitch.unload()
     }
   })
 })
@@ -2550,7 +2560,7 @@ describe('Reference checks before updating or deleting records and fields', () =
   it('rejects local-only, public, encrypted, and delete writes when record template is missing from schema', async () => {
     const vault = createInMemoryVault()
     const storage = createStubSecretStorage()
-    const app = { ...createMockApp({ secretStorage: storage }), vault }
+    const app = createMockApp({ vault, secretStorage: storage })
     const io = createObsidianVaultIO(asObsidianVault(vault))
     const queue = createWriteQueue()
     const initA = await initializeDataDirectory(io, 'DirA', storage, {
@@ -2668,7 +2678,7 @@ describe('Reference checks before updating or deleting records and fields', () =
       expect(recovered.ok).toBe(true)
       expect(vault.getFileText(alpha.record.path)).toContain('recovered')
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -2999,7 +3009,7 @@ describe('Concurrent configuration edits and unknown properties', () => {
 async function setupDirectoryRace() {
   const vault = createInMemoryVault()
   const storage = createStubSecretStorage()
-  const app = { ...createMockApp({ secretStorage: storage }), vault }
+  const app = createMockApp({ vault, secretStorage: storage })
   const io = createObsidianVaultIO(asObsidianVault(vault))
   const queue = createWriteQueue()
   const keys: Record<string, string> = {}
@@ -3046,7 +3056,7 @@ async function setupDirectoryRace() {
     release.resolve()
     vault.onRead = vault.onProcess = null
     vi.restoreAllMocks()
-    plugin.onunload()
+    plugin.unload()
   }
   return {
     vault,

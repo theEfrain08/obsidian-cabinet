@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import zhCNLocale from '@/locales/zh-CN.json'
 import { buildStarterPresetConfigs, getLocalizedTemplatePreset } from '@/presets'
 import {
   assertImmutableFieldLocks,
@@ -69,7 +70,7 @@ describe('Starter presets, field locks, options and icon validation', () => {
   it('localizes single preset metadata independently', () => {
     const zh = getLocalizedTemplatePreset('access-key', 'zh-CN')
     const en = getLocalizedTemplatePreset('access-key', 'en')
-    expect(zh.name).toBe('访问密钥')
+    expect(zh.name).toBe(zhCNLocale.configManager.presets['access-key'])
     expect(en.name).toBe('Access Key')
   })
 
@@ -97,12 +98,12 @@ describe('Starter presets, field locks, options and icon validation', () => {
   })
 
   it('matches hidden options and aliases and detects duplicate option values', () => {
-    const { schema } = buildStarterPresetConfigs('zh-CN')
+    const { schema } = buildStarterPresetConfigs('en')
     expect(findMatchingOption(schema, 'l_phone_codes', '+886')?.value).toBe('+886')
-    expect(findMatchingOption(schema, 'l_cloud_providers', 'Alibaba Cloud')?.value).toBe('阿里云')
+    expect(findMatchingOption(schema, 'l_cloud_providers', 'Alibaba Cloud')?.value).toBe('Aliyun')
     expect(
       findDuplicateOptionValues(schema, [{ id: 'o_plat_aliyun' }, { id: 'o_plat_aliyun' }])
-    ).toEqual(['阿里云'])
+    ).toEqual(['Aliyun'])
   })
 
   it('validates icon magic bytes and rejects empty, SVG, and oversized files', () => {

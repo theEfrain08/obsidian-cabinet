@@ -58,12 +58,12 @@ function makeNumericSchema(base: SchemaConfig): SchemaConfig {
     ...base,
     fields: {
       ...base.fields,
-      port: { name: '端口', kind: 'number', property: 'port' },
-      identifier: { name: '编号', kind: 'text', property: 'identifier' },
-      safe_max: { name: '安全上限', kind: 'number', property: 'safe_max' },
-      safe_min: { name: '安全下限', kind: 'number', property: 'safe_min' },
-      first_unsafe: { name: '首个越界整数', kind: 'number', property: 'first_unsafe' },
-      precise: { name: '精确整数', kind: 'number', property: 'precise' }
+      port: { name: 'Port', kind: 'number', property: 'port' },
+      identifier: { name: 'ID', kind: 'text', property: 'identifier' },
+      safe_max: { name: 'Maximum safe integer', kind: 'number', property: 'safe_max' },
+      safe_min: { name: 'Minimum safe integer', kind: 'number', property: 'safe_min' },
+      first_unsafe: { name: 'First unsafe integer', kind: 'number', property: 'first_unsafe' },
+      precise: { name: 'Exact integer', kind: 'number', property: 'precise' }
     },
     templates: {
       ...base.templates,
@@ -96,14 +96,14 @@ first_unsafe: 9007199254740992
 precise: 9007199254740993
 unknown:
   nested: [9007199254740993, -9007199254740993]
-  original: 0xFF # 需保留的未知属性
+  original: 0xFF # Preserve this unknown property
   decimal: 0.123456789012345678901
   scientific: 9.007199254740993e15
-record_enc_s3: "<密文占位>"
-memo: "修改前"
+record_enc_s3: "<ciphertext-placeholder>"
+memo: "Before edit"
 ---
 
-无关正文保留在这里。
+Keep this unrelated body text.
 
 \`\`\`json
 {"note": "unrelated json fence", "fake": "\`\`\`record-data"}
@@ -112,7 +112,7 @@ memo: "修改前"
 \`\`\`record-data
 {
   "local": [
-    {"id":"x9","name":"工单编号","kind":"text","value":"OPS-42"}
+    {"id":"x9","name":"Ticket ID","kind":"text","value":"OPS-42"}
   ]
 }
 \`\`\`
@@ -143,16 +143,20 @@ describe('Parsing Markdown records and preserving YAML values', () => {
     expect(record.templateId).toBe('t2')
     expect(record.issues).toEqual([])
     expect(record.unknownProperties).toEqual({})
-    expect(record.fields.p7).toEqual({ fieldId: 'p7', state: 'public', value: '阿里云' })
+    expect(record.fields.p7).toEqual({ fieldId: 'p7', state: 'public', value: 'Aliyun' })
     expect(record.fields.a2).toEqual({ fieldId: 'a2', state: 'public', value: 'DEMO-001' })
-    expect(record.fields.e4).toEqual({ fieldId: 'e4', state: 'public', value: ['生产'] })
+    expect(record.fields.e4).toEqual({ fieldId: 'e4', state: 'public', value: ['Production'] })
     expect(record.fields.d5).toEqual({ fieldId: 'd5', state: 'public', value: '2027-06-01' })
-    expect(record.fields.s3).toEqual({ fieldId: 's3', state: 'encrypted', encrypted: '<密文占位>' })
-    expect(record.fields.n6).toEqual({ fieldId: 'n6', state: 'public', value: '虚构的部署示例' })
+    expect(record.fields.s3).toEqual({
+      fieldId: 's3',
+      state: 'encrypted',
+      encrypted: '<ciphertext-placeholder>'
+    })
+    expect(record.fields.n6).toEqual({ fieldId: 'n6', state: 'public', value: 'Sample deployment' })
     expect(record.localFields).toEqual([
-      { id: 'x9', name: '工单编号', kind: 'text', value: 'OPS-42' }
+      { id: 'x9', name: 'Ticket ID', kind: 'text', value: 'OPS-42' }
     ])
-    expect(snapshot.encryptedValues).toEqual({ s3: '<密文占位>' })
+    expect(snapshot.encryptedValues).toEqual({ s3: '<ciphertext-placeholder>' })
     expect(snapshot.localEncryptedValues).toEqual({})
     expect(snapshot.rawContent).toBe(raw)
     assertNoBigInt(record)
@@ -199,14 +203,14 @@ describe('Parsing Markdown records and preserving YAML values', () => {
       currentMtime: 100,
       snapshot,
       schema,
-      patch: { fields: { n6: { op: 'set', value: '修改后' } } }
+      patch: { fields: { n6: { op: 'set', value: 'After edit' } } }
     })
 
     expect(updated.changed).toBe(true)
     const afterBlocks = splitMarkdownBlocks(updated.content)
     expect(afterBlocks.bodyRaw).toBe(beforeBlocks.bodyRaw)
-    expect(afterBlocks.frontmatterRaw).toContain('memo: "修改后"')
-    expect(afterBlocks.frontmatterRaw).not.toContain('memo: "修改前"')
+    expect(afterBlocks.frontmatterRaw).toContain('memo: "After edit"')
+    expect(afterBlocks.frontmatterRaw).not.toContain('memo: "Before edit"')
     expect(afterBlocks.frontmatterRaw).not.toContain('!')
     expect(afterBlocks.frontmatterRaw).not.toContain('exact-number')
     expect(afterBlocks.frontmatterRaw).not.toContain('kind:')
@@ -219,11 +223,11 @@ describe('Parsing Markdown records and preserving YAML values', () => {
       '9007199254740993',
       '-9007199254740993',
       '0xFF',
-      '# 需保留的未知属性',
+      '# Preserve this unknown property',
       '0.123456789012345678901',
       '9.007199254740993e15',
       'identifier: "00123"',
-      'record_enc_s3: "<密文占位>"',
+      'record_enc_s3: "<ciphertext-placeholder>"',
       'nested: [9007199254740993, -9007199254740993]'
     ]) {
       expect(afterBlocks.frontmatterRaw).toContain(token)
@@ -247,8 +251,11 @@ describe('applyRecordPatch block-scoped updates', () => {
       schema,
       patch: {
         local: [
-          { op: 'upsert', entry: { id: 'x9', name: '工单编号', kind: 'text', value: 'OPS-43' } },
-          { op: 'upsert', entry: { id: 'x10', name: '联系人', kind: 'text', value: '值班组' } }
+          { op: 'upsert', entry: { id: 'x9', name: 'Ticket ID', kind: 'text', value: 'OPS-43' } },
+          {
+            op: 'upsert',
+            entry: { id: 'x10', name: 'Contact', kind: 'text', value: 'On-call team' }
+          }
         ]
       }
     })
@@ -256,10 +263,10 @@ describe('applyRecordPatch block-scoped updates', () => {
     expect(updated.changed).toBe(true)
     expect(updatedBlocks.frontmatterRaw).toBe(initialBlocks.frontmatterRaw)
     expect(updated.content).toContain('{"note": "unrelated json fence", "fake": "```record-data"}')
-    expect(updated.content).toContain('无关正文保留在这里。')
+    expect(updated.content).toContain('Keep this unrelated body text.')
     expect(updated.record.localFields).toEqual([
-      { id: 'x9', name: '工单编号', kind: 'text', value: 'OPS-43' },
-      { id: 'x10', name: '联系人', kind: 'text', value: '值班组' }
+      { id: 'x9', name: 'Ticket ID', kind: 'text', value: 'OPS-43' },
+      { id: 'x10', name: 'Contact', kind: 'text', value: 'On-call team' }
     ])
 
     const emptied = applyRecordPatch({
@@ -277,7 +284,7 @@ describe('applyRecordPatch block-scoped updates', () => {
     expect(emptied.changed).toBe(true)
     expect(splitMarkdownBlocks(emptied.content).frontmatterRaw).toBe(initialBlocks.frontmatterRaw)
     expect(findRecordDataBlocks(splitMarkdownBlocks(emptied.content).bodyRaw)).toEqual([])
-    expect(emptied.content).toContain('无关正文保留在这里。')
+    expect(emptied.content).toContain('Keep this unrelated body text.')
     expect(emptied.content).toContain('{"note": "unrelated json fence", "fake": "```record-data"}')
     expect(emptied.record.localFields).toEqual([])
   })
@@ -295,20 +302,20 @@ describe('applyRecordPatch block-scoped updates', () => {
       snapshot: initial.snapshot,
       schema,
       patch: {
-        fields: { n6: { op: 'set', value: '同步更新' } },
+        fields: { n6: { op: 'set', value: 'Updated together' } },
         local: [
-          { op: 'upsert', entry: { id: 'x9', name: '工单编号', kind: 'text', value: 'OPS-99' } }
+          { op: 'upsert', entry: { id: 'x9', name: 'Ticket ID', kind: 'text', value: 'OPS-99' } }
         ]
       }
     })
 
     expect(updated.changed).toBe(true)
-    expect(updated.content).toContain('memo: "同步更新"')
-    expect(updated.content).toContain('original: 0xFF # 需保留的未知属性')
-    expect(updated.content).toContain('record_enc_s3: "<密文占位>"')
+    expect(updated.content).toContain('memo: "Updated together"')
+    expect(updated.content).toContain('original: 0xFF # Preserve this unknown property')
+    expect(updated.content).toContain('record_enc_s3: "<ciphertext-placeholder>"')
     expect(updated.content).toContain('identifier: "00123"')
     expect(updated.content).toContain('OPS-99')
-    expect(updated.content).toContain('无关正文保留在这里。')
+    expect(updated.content).toContain('Keep this unrelated body text.')
     expect(updated.content).toContain('{"note": "unrelated json fence", "fake": "```record-data"}')
   })
 
@@ -323,9 +330,9 @@ describe('applyRecordPatch block-scoped updates', () => {
       snapshot: initial.snapshot,
       schema,
       patch: {
-        fields: { n6: { op: 'set', value: '虚构的部署示例' } },
+        fields: { n6: { op: 'set', value: 'Sample deployment' } },
         local: [
-          { op: 'upsert', entry: { id: 'x9', name: '工单编号', kind: 'text', value: 'OPS-42' } }
+          { op: 'upsert', entry: { id: 'x9', name: 'Ticket ID', kind: 'text', value: 'OPS-42' } }
         ]
       }
     })
@@ -347,19 +354,19 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
       currentMtime: 1,
       snapshot: initial.snapshot,
       schema,
-      patch: createSingleFieldEncryptPatch('e4', '<环境密文>')
+      patch: createSingleFieldEncryptPatch('e4', '<environment-ciphertext>')
     })
 
     expect(encrypted.changed).toBe(true)
     expect(splitMarkdownBlocks(encrypted.content).bodyRaw).toBe(initialBlocks.bodyRaw)
-    expect(encrypted.content).toContain('record_enc_e4: "<环境密文>"')
+    expect(encrypted.content).toContain('record_enc_e4: "<environment-ciphertext>"')
     expect(encrypted.content).not.toContain('\nenvironment:')
-    expect(encrypted.content).toContain('record_enc_s3: "<密文占位>"')
-    expect(encrypted.content).toContain('platform: "阿里云"')
+    expect(encrypted.content).toContain('record_enc_s3: "<ciphertext-placeholder>"')
+    expect(encrypted.content).toContain('platform: "Aliyun"')
     expect(encrypted.record.fields.e4).toEqual({
       fieldId: 'e4',
       state: 'encrypted',
-      encrypted: '<环境密文>'
+      encrypted: '<environment-ciphertext>'
     })
 
     // Plain set refused even though template t2 keeps e4 public
@@ -369,7 +376,7 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
         currentMtime: 1,
         snapshot: encrypted.snapshot,
         schema,
-        patch: { fields: { e4: { op: 'set', value: ['测试'] } } }
+        patch: { fields: { e4: { op: 'set', value: ['Test'] } } }
       })
     ).toThrow(RecordConflictError)
 
@@ -380,12 +387,12 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
         currentMtime: 1,
         snapshot: encrypted.snapshot,
         schema,
-        patch: createSingleFieldEncryptPatch('e4', '<覆盖密文>')
+        patch: createSingleFieldEncryptPatch('e4', '<replacement-ciphertext>')
       })
     ).toThrow(RecordConflictError)
 
     // Manual single-field encryption refused when field is empty
-    const emptyEnvNote = raw.replace('environment: ["生产"]\n', '')
+    const emptyEnvNote = raw.replace('environment: ["Production"]\n', '')
     const emptyEnvParsed = parseRecordMarkdown(emptyEnvNote, schema, {
       path: 'records/7f3a9c2d84b6.md',
       mtime: 1
@@ -396,7 +403,7 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
         currentMtime: 1,
         snapshot: emptyEnvParsed.snapshot,
         schema,
-        patch: createSingleFieldEncryptPatch('e4', '<空字段密文>')
+        patch: createSingleFieldEncryptPatch('e4', '<empty-field-ciphertext>')
       })
     ).toThrow(RecordConflictError)
 
@@ -406,19 +413,19 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
       currentMtime: 1,
       snapshot: encrypted.snapshot,
       schema,
-      patch: { fields: { e4: { op: 'set-encrypted', ciphertext: '<更新密文>' } } }
+      patch: { fields: { e4: { op: 'set-encrypted', ciphertext: '<updated-ciphertext>' } } }
     })
     expect(rotated.changed).toBe(true)
     expect(rotated.record.fields.e4).toEqual({
       fieldId: 'e4',
       state: 'encrypted',
-      encrypted: '<更新密文>'
+      encrypted: '<updated-ciphertext>'
     })
 
     // Manual single-field encryption refused when in conflict
     const conflictNote = raw.replace(
-      'environment: ["生产"]\n',
-      'environment: ["生产"]\nrecord_enc_e4: "<冲突密文>"\n'
+      'environment: ["Production"]\n',
+      'environment: ["Production"]\nrecord_enc_e4: "<conflicting-ciphertext>"\n'
     )
     const conflictParsed = parseRecordMarkdown(conflictNote, schema, {
       path: 'records/7f3a9c2d84b6.md',
@@ -431,7 +438,7 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
         currentMtime: 1,
         snapshot: conflictParsed.snapshot,
         schema,
-        patch: createSingleFieldEncryptPatch('e4', '<新密文>')
+        patch: createSingleFieldEncryptPatch('e4', '<new-ciphertext>')
       })
     ).toThrow(RecordConflictError)
   })
@@ -443,7 +450,7 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
       path: 'records/7f3a9c2d84b6.md',
       mtime: 100
     })
-    const patch = { fields: { n6: { op: 'set' as const, value: '新备注' } } }
+    const patch = { fields: { n6: { op: 'set' as const, value: 'New memo' } } }
 
     const cases: readonly {
       readonly reason: StaleNoteError['reason']
@@ -458,7 +465,7 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
         reason: 'content-changed',
         run: () =>
           applyRecordPatch({
-            currentContent: raw.replace('虚构的部署示例', '外部修改'),
+            currentContent: raw.replace('Sample deployment', 'External edit'),
             currentMtime: 100,
             snapshot,
             schema,
@@ -494,7 +501,7 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
         reason: 'ciphertext-changed',
         run: () =>
           applyRecordPatch({
-            currentContent: raw.replace('<密文占位>', '<外部新密文>'),
+            currentContent: raw.replace('<ciphertext-placeholder>', '<external-ciphertext>'),
             currentMtime: 100,
             snapshot,
             schema,
@@ -524,7 +531,7 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
       currentContent: corrupt,
       snapshot: parsedCorrupt.snapshot,
       schema,
-      patch: { fields: { n6: { op: 'set', value: '仅改备注' } } }
+      patch: { fields: { n6: { op: 'set', value: 'Memo only' } } }
     })
     expect(splitMarkdownBlocks(yamlOnly.content).bodyRaw).toBe(splitMarkdownBlocks(corrupt).bodyRaw)
     expect(() =>
@@ -533,7 +540,7 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
         snapshot: parsedCorrupt.snapshot,
         schema,
         patch: {
-          local: [{ op: 'upsert', entry: { id: 'x9', name: '工单', kind: 'text', value: '1' } }]
+          local: [{ op: 'upsert', entry: { id: 'x9', name: 'Ticket', kind: 'text', value: '1' } }]
         }
       })
     ).toThrow(RecordCorruptError)
@@ -563,8 +570,8 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
       ...base,
       fields: {
         ...base.fields,
-        port: { name: '端口', kind: 'number', property: 'port' },
-        enabled: { name: '启用', kind: 'boolean', property: 'enabled' }
+        port: { name: 'Port', kind: 'number', property: 'port' },
+        enabled: { name: 'Enabled', kind: 'boolean', property: 'enabled' }
       },
       templates: {
         ...base.templates,
@@ -578,8 +585,8 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
     const created = createRecordMarkdown({
       schema,
       templateId: 't2',
-      values: { p7: '阿里云', port: 0, enabled: false },
-      encryptedValues: { s3: '<新建密文>' }
+      values: { p7: 'Aliyun', port: 0, enabled: false },
+      encryptedValues: { s3: '<initial-ciphertext>' }
     })
 
     expect(created.record.recordId).toMatch(/^[0-9a-f]{32}$/)
@@ -588,7 +595,7 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
     expect(created.record.fields.s3).toEqual({
       fieldId: 's3',
       state: 'encrypted',
-      encrypted: '<新建密文>'
+      encrypted: '<initial-ciphertext>'
     })
     expect(created.content).not.toContain('```record-data')
     expect(created.record.localFields).toEqual([])
@@ -598,8 +605,8 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
       createRecordMarkdown({
         schema,
         templateId: 't2',
-        values: { p7: '阿里云', enabled: false },
-        encryptedValues: { s3: '<新建密文>' }
+        values: { p7: 'Aliyun', enabled: false },
+        encryptedValues: { s3: '<initial-ciphertext>' }
       })
     ).toThrow(RecordWriteError)
 
@@ -607,7 +614,7 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
       createRecordMarkdown({
         schema,
         templateId: 't2',
-        values: { p7: '阿里云', port: 0, enabled: false, s3: 'plaintext-secret' }
+        values: { p7: 'Aliyun', port: 0, enabled: false, s3: 'plaintext-secret' }
       })
     ).toThrow(RecordConflictError)
   })
@@ -622,7 +629,7 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
       currentMtime: 5,
       snapshot: initial.snapshot,
       schema,
-      patch: { fields: { n6: { op: 'set', value: 'CRLF备注' } } }
+      patch: { fields: { n6: { op: 'set', value: 'CRLF memo' } } }
     })
     expect(yamlEdited.content).not.toMatch(/(?<!\r)\n/)
     expect(splitMarkdownBlocks(yamlEdited.content).bodyRaw).toBe(splitMarkdownBlocks(crlf).bodyRaw)
@@ -634,7 +641,7 @@ describe('protection guards, stale checks, corrupt record-data, creation, and CR
       schema,
       patch: {
         local: [
-          { op: 'upsert', entry: { id: 'x9', name: '工单编号', kind: 'text', value: 'OPS-50' } }
+          { op: 'upsert', entry: { id: 'x9', name: 'Ticket ID', kind: 'text', value: 'OPS-50' } }
         ]
       }
     })
@@ -652,9 +659,9 @@ function makeValidationSchema(base: SchemaConfig): SchemaConfig {
     ...base,
     fields: {
       ...base.fields,
-      port: { name: '端口', kind: 'number', property: 'port' },
-      retries: { name: '重试次数', kind: 'number', property: 'retries' },
-      enabled: { name: '启用', kind: 'boolean', property: 'enabled' }
+      port: { name: 'Port', kind: 'number', property: 'port' },
+      retries: { name: 'Retries', kind: 'number', property: 'retries' },
+      enabled: { name: 'Enabled', kind: 'boolean', property: 'enabled' }
     },
     templates: {
       ...base.templates,
@@ -677,8 +684,8 @@ describe('Zod write-path validation and historical-value preservation', () => {
     const created = createRecordMarkdown({
       schema,
       templateId: 't2',
-      values: { p7: '阿里云', port: 0, enabled: false, n6: '初始备注' },
-      encryptedValues: { s3: '<密文占位>' }
+      values: { p7: 'Aliyun', port: 0, enabled: false, n6: 'Initial memo' },
+      encryptedValues: { s3: '<ciphertext-placeholder>' }
     })
     expect(created.record.fields.port?.value).toBe(0)
     expect(created.record.fields.enabled?.value).toBe(false)
@@ -691,13 +698,13 @@ describe('Zod write-path validation and historical-value preservation', () => {
         fields: {
           port: { op: 'set', value: 0 },
           enabled: { op: 'set', value: false },
-          n6: { op: 'set', value: '已更新备注' }
+          n6: { op: 'set', value: 'Updated memo' }
         }
       }
     })
     expect(patched.record.fields.port?.value).toBe(0)
     expect(patched.record.fields.enabled?.value).toBe(false)
-    expect(patched.record.fields.n6?.value).toBe('已更新备注')
+    expect(patched.record.fields.n6?.value).toBe('Updated memo')
   })
 
   it('rejects "abc" on required, optional, and local number fields and "false" on boolean without applying sibling memo edit', () => {
@@ -705,8 +712,8 @@ describe('Zod write-path validation and historical-value preservation', () => {
     const created = createRecordMarkdown({
       schema,
       templateId: 't2',
-      values: { p7: '阿里云', port: 443, retries: 3, enabled: true, n6: '原始备注' },
-      encryptedValues: { s3: '<密文占位>' }
+      values: { p7: 'Aliyun', port: 443, retries: 3, enabled: true, n6: 'Original memo' },
+      encryptedValues: { s3: '<ciphertext-placeholder>' }
     })
 
     // createRecordMarkdown: required number, optional number, local number, boolean
@@ -723,7 +730,7 @@ describe('Zod write-path validation and historical-value preservation', () => {
             schema,
             templateId: 't2',
             values: { port: 'abc', enabled: false },
-            encryptedValues: { s3: '<密文占位>' }
+            encryptedValues: { s3: '<ciphertext-placeholder>' }
           })
       },
       {
@@ -734,7 +741,7 @@ describe('Zod write-path validation and historical-value preservation', () => {
             schema,
             templateId: 't2',
             values: { port: 0, retries: 'abc', enabled: false },
-            encryptedValues: { s3: '<密文占位>' }
+            encryptedValues: { s3: '<ciphertext-placeholder>' }
           })
       },
       {
@@ -745,8 +752,8 @@ describe('Zod write-path validation and historical-value preservation', () => {
             schema,
             templateId: 't2',
             values: { port: 0, enabled: false },
-            encryptedValues: { s3: '<密文占位>' },
-            localFields: [{ id: 'loc_num', name: '临时数值', kind: 'number', value: 'abc' }]
+            encryptedValues: { s3: '<ciphertext-placeholder>' },
+            localFields: [{ id: 'loc_num', name: 'Temporary number', kind: 'number', value: 'abc' }]
           })
       },
       {
@@ -757,7 +764,7 @@ describe('Zod write-path validation and historical-value preservation', () => {
             schema,
             templateId: 't2',
             values: { port: 0, enabled: 'false' },
-            encryptedValues: { s3: '<密文占位>' }
+            encryptedValues: { s3: '<ciphertext-placeholder>' }
           })
       }
     ]
@@ -787,7 +794,7 @@ describe('Zod write-path validation and historical-value preservation', () => {
             schema,
             patch: {
               fields: {
-                n6: { op: 'set', value: '不应写入' },
+                n6: { op: 'set', value: 'Must not be written' },
                 port: { op: 'set', value: 'abc' }
               }
             }
@@ -803,7 +810,7 @@ describe('Zod write-path validation and historical-value preservation', () => {
             schema,
             patch: {
               fields: {
-                n6: { op: 'set', value: '不应写入' },
+                n6: { op: 'set', value: 'Must not be written' },
                 retries: { op: 'set', value: 'abc' }
               }
             }
@@ -818,11 +825,11 @@ describe('Zod write-path validation and historical-value preservation', () => {
             snapshot: created.snapshot,
             schema,
             patch: {
-              fields: { n6: { op: 'set', value: '不应写入' } },
+              fields: { n6: { op: 'set', value: 'Must not be written' } },
               local: [
                 {
                   op: 'upsert',
-                  entry: { id: 'loc_num', name: '临时数值', kind: 'number', value: 'abc' }
+                  entry: { id: 'loc_num', name: 'Temporary number', kind: 'number', value: 'abc' }
                 }
               ]
             }
@@ -838,7 +845,7 @@ describe('Zod write-path validation and historical-value preservation', () => {
             schema,
             patch: {
               fields: {
-                n6: { op: 'set', value: '不应写入' },
+                n6: { op: 'set', value: 'Must not be written' },
                 enabled: { op: 'set', value: 'false' }
               }
             }
@@ -856,7 +863,7 @@ describe('Zod write-path validation and historical-value preservation', () => {
     }
 
     const reparsed = parseRecordMarkdown(created.content, schema, { path: created.record.path })
-    expect(reparsed.record.fields.n6?.value).toBe('原始备注')
+    expect(reparsed.record.fields.n6?.value).toBe('Original memo')
     expect(reparsed.record.fields.port?.value).toBe(443)
     expect(reparsed.record.fields.retries?.value).toBe(3)
     expect(reparsed.record.fields.enabled?.value).toBe(true)
@@ -867,12 +874,12 @@ describe('Zod write-path validation and historical-value preservation', () => {
     const created = createRecordMarkdown({
       schema: baseSchema,
       templateId: 't2',
-      values: { p7: '阿里云', e4: ['生产', '测试'], n6: '旧备注' },
-      encryptedValues: { s3: '<原始密文>' }
+      values: { p7: 'Aliyun', e4: ['Production', 'Test'], n6: 'Old memo' },
+      encryptedValues: { s3: '<original-ciphertext>' }
     })
     const noteWithExtras = created.content
-      .replace('\n---\n', '\nextra_unknown:\n  raw_hex: 0xFF # 保留注释\n---\n')
-      .concat('\n正文段落保持不变。\n')
+      .replace('\n---\n', '\nextra_unknown:\n  raw_hex: 0xFF # Keep this comment\n---\n')
+      .concat('\nThis paragraph stays unchanged.\n')
 
     const t2 = baseSchema.templates.t2
     const e4 = baseSchema.fields.e4
@@ -893,7 +900,7 @@ describe('Zod write-path validation and historical-value preservation', () => {
       fields: {
         ...baseSchema.fields,
         e4: { ...e4, multiple: false },
-        owner: { name: '负责人', kind: 'text', property: 'owner' }
+        owner: { name: 'Owner', kind: 'text', property: 'owner' }
       },
       templates: {
         ...baseSchema.templates,
@@ -915,18 +922,18 @@ describe('Zod write-path validation and historical-value preservation', () => {
       currentMtime: 10,
       snapshot: initial.snapshot,
       schema: tightenedSchema,
-      patch: { fields: { n6: { op: 'set', value: '仅改备注' } } }
+      patch: { fields: { n6: { op: 'set', value: 'Memo only' } } }
     })
 
-    expect(patched.record.fields.e4?.value).toEqual(['生产', '测试'])
+    expect(patched.record.fields.e4?.value).toEqual(['Production', 'Test'])
     expect(patched.record.fields.s3).toEqual({
       fieldId: 's3',
       state: 'encrypted',
-      encrypted: '<原始密文>'
+      encrypted: '<original-ciphertext>'
     })
-    expect(patched.record.fields.n6?.value).toBe('仅改备注')
-    expect(patched.content).toContain('raw_hex: 0xFF # 保留注释')
-    expect(patched.content).toContain('record_enc_s3: "<原始密文>"')
+    expect(patched.record.fields.n6?.value).toBe('Memo only')
+    expect(patched.content).toContain('raw_hex: 0xFF # Keep this comment')
+    expect(patched.content).toContain('record_enc_s3: "<original-ciphertext>"')
     expect(splitMarkdownBlocks(patched.content).bodyRaw).toBe(beforeBody)
 
     // Creating a new record missing the newly required field still fails
@@ -934,8 +941,8 @@ describe('Zod write-path validation and historical-value preservation', () => {
       createRecordMarkdown({
         schema: tightenedSchema,
         templateId: 't2',
-        values: { p7: '阿里云', e4: ['测试'], n6: '缺负责人' },
-        encryptedValues: { s3: '<新密文>' }
+        values: { p7: 'Aliyun', e4: ['Test'], n6: 'Missing owner' },
+        encryptedValues: { s3: '<new-ciphertext>' }
       })
     ).toThrow(RecordWriteError)
   })
@@ -948,7 +955,7 @@ describe('Zod write-path validation and historical-value preservation', () => {
       ...base,
       fields: {
         ...base.fields,
-        big_id: { name: '大整数', kind: 'number', property: 'big_id' }
+        big_id: { name: 'Large integer', kind: 'number', property: 'big_id' }
       },
       templates: {
         ...base.templates,
@@ -959,8 +966,8 @@ describe('Zod write-path validation and historical-value preservation', () => {
     const created = createRecordMarkdown({
       schema,
       templateId: 't2',
-      values: { p7: '阿里云', big_id: exact('9007199254740993') },
-      encryptedValues: { s3: '<密文>' }
+      values: { p7: 'Aliyun', big_id: exact('9007199254740993') },
+      encryptedValues: { s3: '<ciphertext>' }
     })
 
     const fm = splitMarkdownBlocks(created.content).frontmatterRaw
@@ -975,7 +982,7 @@ describe('Zod write-path validation and historical-value preservation', () => {
   it('flags structurally invalid record-data JSON via RecordDataBlockSchema', () => {
     const schema = loadExampleSchema()
     const baseFrontmatter = loadExampleRecordMarkdown().split('```record-data')[0] ?? ''
-    const badShape = `${baseFrontmatter}\`\`\`record-data\n{"local":[{"id":"x1","name":"坏类型","kind":"unknown-kind","value":"v"}]}\n\`\`\`\n`
+    const badShape = `${baseFrontmatter}\`\`\`record-data\n{"local":[{"id":"x1","name":"Invalid type","kind":"unknown-kind","value":"v"}]}\n\`\`\`\n`
     const parsed = parseRecordMarkdown(badShape, schema, { path: 'records/bad-shape.md' })
 
     const issue = parsed.record.issues.find((item) => item.kind === 'corrupt-record-data')
@@ -1064,7 +1071,7 @@ describe('Zod write-path validation and historical-value preservation', () => {
       '{',
       '  "future_root": 42,',
       '  "local": [',
-      '    { "id": "x9", "name": "工单编号", "kind": "text", "value": "OPS-42", "future_nested": true }',
+      '    { "id": "x9", "name": "Ticket ID", "kind": "text", "value": "OPS-42", "future_nested": true }',
       '  ]',
       '}',
       '```',
@@ -1371,7 +1378,7 @@ describe('Zod write-path validation and historical-value preservation', () => {
         schema,
         templateId: 't2',
         values: { f_num: parsedDraft.value, n6: `Create ${item.input}` },
-        encryptedValues: { s3: '<密文>' }
+        encryptedValues: { s3: '<ciphertext>' }
       })
       const createdVal = created.record.fields.f_num?.value
       if (typeof createdVal !== 'number' && !isExactNumberValue(createdVal)) {

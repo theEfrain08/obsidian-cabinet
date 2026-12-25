@@ -150,7 +150,10 @@ describe('FIELD_KIND_SPECS', () => {
     expect(FIELD_KIND_SPECS.totp.toSearchStrings('123456')).toEqual([])
     expect(FIELD_KIND_SPECS.boolean.toSearchStrings(false)).toEqual([])
     expect(FIELD_KIND_SPECS.boolean.toSearchStrings(true)).toEqual([])
-    expect(FIELD_KIND_SPECS.choice.toSearchStrings(['生产', '测试'])).toEqual(['生产', '测试'])
+    expect(FIELD_KIND_SPECS.choice.toSearchStrings(['Production', 'Test'])).toEqual([
+      'Production',
+      'Test'
+    ])
     expect(FIELD_KIND_SPECS.number.toSearchStrings(0)).toEqual(['0'])
     expect(FIELD_KIND_SPECS.number.toSearchStrings(-0)).toEqual(['0'])
     expect(FIELD_KIND_SPECS.number.toSearchStrings(exact('9007199254740993'))).toEqual([
@@ -171,14 +174,14 @@ describe('FIELD_KIND_SPECS', () => {
       options: {},
       lists: {},
       fields: {
-        num: { name: '端口', kind: 'number', property: 'port' },
-        flag: { name: '启用', kind: 'boolean', property: 'enabled' },
-        oldNum: { name: '旧计数', kind: 'number', property: 'old_count' },
-        oldFlag: { name: '旧开关', kind: 'boolean', property: 'old_flag' }
+        num: { name: 'Port', kind: 'number', property: 'port' },
+        flag: { name: 'Enabled', kind: 'boolean', property: 'enabled' },
+        oldNum: { name: 'Old count', kind: 'number', property: 'old_count' },
+        oldFlag: { name: 'Old toggle', kind: 'boolean', property: 'old_flag' }
       },
       templates: {
         t_req: {
-          name: '测试模板',
+          name: 'Test Template',
           enabled: true,
           fields: [
             { id: 'num', required: true },
@@ -190,8 +193,8 @@ describe('FIELD_KIND_SPECS', () => {
 
     expect(validateRequiredFields(schema, 't_req', { num: 0, flag: false })).toEqual([])
     expect(validateRequiredFields(schema, 't_req', { num: undefined, flag: undefined })).toEqual([
-      { fieldId: 'num', label: '端口' },
-      { fieldId: 'flag', label: '启用' }
+      { fieldId: 'num', label: 'Port' },
+      { fieldId: 'flag', label: 'Enabled' }
     ])
 
     const record = makeRecord({
@@ -294,10 +297,10 @@ describe('validateSchema', () => {
       ...base,
       fields: {
         ...base.fields,
-        dupProp: { name: '重复属性', kind: 'text', property: 'Platform' },
-        reserved: { name: '系统保留', kind: 'text', property: 'record_id' },
-        encPrefix: { name: '密文前缀', kind: 'text', property: 'record_enc_custom' },
-        wrongList: { name: '错配列表', kind: 'choice', property: 'wrong_list', list: 'l1' }
+        dupProp: { name: 'Duplicate property', kind: 'text', property: 'Platform' },
+        reserved: { name: 'Reserved property', kind: 'text', property: 'record_id' },
+        encPrefix: { name: 'Ciphertext prefix', kind: 'text', property: 'record_enc_custom' },
+        wrongList: { name: 'Mismatched list', kind: 'choice', property: 'wrong_list', list: 'l1' }
       },
       templates: {
         ...base.templates,
@@ -326,24 +329,24 @@ describe('Record identity, field values and presentation', () => {
       ...schema,
       options: {
         ...schema.options,
-        o1: { value: '阿里云' },
-        o6: { value: '华为云' }
+        o1: { value: 'Aliyun' },
+        o6: { value: 'Huawei Cloud' }
       },
       lists: {
         ...schema.lists,
         l2: {
-          name: '云服务商',
+          name: 'Cloud Providers',
           kind: 'platform',
           items: [{ id: 'o1', enabled: false }, { id: 'o5' }, { id: 'o6' }]
         }
       },
       fields: {
         ...schema.fields,
-        p7: { ...schema.fields.p7!, name: '服务商' },
-        extraCount: { name: '计数', kind: 'number', property: 'extra_count' },
-        extraFlag: { name: '标记', kind: 'boolean', property: 'extra_flag' },
-        extraSecret: { name: '旧密钥', kind: 'password' },
-        extraEmpty: { name: '空旧字段', kind: 'text', property: 'extra_empty' }
+        p7: { ...schema.fields.p7!, name: 'Provider' },
+        extraCount: { name: 'Count', kind: 'number', property: 'extra_count' },
+        extraFlag: { name: 'Flag', kind: 'boolean', property: 'extra_flag' },
+        extraSecret: { name: 'Old secret', kind: 'password' },
+        extraEmpty: { name: 'Empty old field', kind: 'text', property: 'extra_empty' }
       },
       templates: {
         ...schema.templates,
@@ -352,7 +355,7 @@ describe('Record identity, field values and presentation', () => {
           fields: schema.templates
             .t2!.fields.filter((usage) => usage.id !== 'e4')
             .map((usage) =>
-              usage.id === 'p7' ? Object.assign({}, usage, { label: '服务商' }) : usage
+              usage.id === 'p7' ? Object.assign({}, usage, { label: 'Provider' }) : usage
             )
         }
       }
@@ -360,27 +363,27 @@ describe('Record identity, field values and presentation', () => {
 
     const withValues = makeRecord({
       fields: {
-        p7: { fieldId: 'p7', state: 'public', value: '阿里云' },
-        e4: { fieldId: 'e4', state: 'public', value: ['生产'] },
-        s3: { fieldId: 's3', state: 'encrypted', encrypted: '<密文占位>' },
+        p7: { fieldId: 'p7', state: 'public', value: 'Aliyun' },
+        e4: { fieldId: 'e4', state: 'public', value: ['Production'] },
+        s3: { fieldId: 's3', state: 'encrypted', encrypted: '<ciphertext-placeholder>' },
         extraCount: { fieldId: 'extraCount', state: 'public', value: 0 },
         extraFlag: { fieldId: 'extraFlag', state: 'public', value: false },
-        extraSecret: { fieldId: 'extraSecret', state: 'encrypted', encrypted: '<旧密文>' },
+        extraSecret: { fieldId: 'extraSecret', state: 'encrypted', encrypted: '<old-ciphertext>' },
         extraEmpty: { fieldId: 'extraEmpty', state: 'empty' }
       }
     })
 
     const view = buildRecordFormView(mutated, withValues)
     assertNoBigInt(view)
-    expect(view.templateFields.find((field) => field.fieldId === 'p7')?.value).toBe('阿里云')
-    expect(view.templateFields.find((field) => field.fieldId === 'p7')?.label).toBe('服务商')
+    expect(view.templateFields.find((field) => field.fieldId === 'p7')?.value).toBe('Aliyun')
+    expect(view.templateFields.find((field) => field.fieldId === 'p7')?.label).toBe('Provider')
     expect(view.removedFields.map((field) => field.fieldId).toSorted()).toEqual(
       ['e4', 'extraCount', 'extraFlag', 'extraSecret'].toSorted()
     )
 
     const emptyRemoved = makeRecord({
       fields: {
-        p7: { fieldId: 'p7', state: 'public', value: '阿里云' },
+        p7: { fieldId: 'p7', state: 'public', value: 'Aliyun' },
         e4: { fieldId: 'e4', state: 'public', value: [] },
         extraEmpty: { fieldId: 'extraEmpty', state: 'empty' }
       }
@@ -417,24 +420,24 @@ describe('Record identity, field values and presentation', () => {
 
     const splitT1 = resolveTableColumns(schema, ['t1'], false)
     const splitT2 = resolveTableColumns(schema, ['t2'], false)
-    expect(splitT1.find((col) => col.fieldId === 'p7')?.label).toBe('平台')
-    expect(splitT2.find((col) => col.fieldId === 'p7')?.label).toBe('云平台')
+    expect(splitT1.find((col) => col.fieldId === 'p7')?.label).toBe('Platform')
+    expect(splitT2.find((col) => col.fieldId === 'p7')?.label).toBe('Cloud Platform')
 
     const merged = resolveTableColumns(schema, ['t1', 't2'], true)
     const p7Cols = merged.filter((col) => col.fieldId === 'p7')
     expect(p7Cols).toHaveLength(1)
-    expect(p7Cols[0]?.label).toBe('平台')
+    expect(p7Cols[0]?.label).toBe('Platform')
     expect(p7Cols[0]?.aliases).toEqual([
-      { templateId: 't1', templateName: '登录账号', label: '平台' },
-      { templateId: 't2', templateName: '访问密钥', label: '云平台' }
+      { templateId: 't1', templateName: 'Login Account', label: 'Platform' },
+      { templateId: 't2', templateName: 'Access Key', label: 'Cloud Platform' }
     ])
 
     const withSameName: SchemaConfig = {
       ...schema,
       fields: {
         ...schema.fields,
-        projA: { name: '项目', kind: 'text', property: 'project_a' },
-        projB: { name: '项目', kind: 'text', property: 'project_b' }
+        projA: { name: 'Project', kind: 'text', property: 'project_a' },
+        projB: { name: 'Project', kind: 'text', property: 'project_b' }
       },
       templates: {
         ...schema.templates,
@@ -449,11 +452,11 @@ describe('Record identity, field values and presentation', () => {
       }
     }
     const disambiguated = resolveTableColumns(withSameName, ['t1', 't2'], true)
-    const projCols = disambiguated.filter((col) => col.label === '项目')
+    const projCols = disambiguated.filter((col) => col.label === 'Project')
     expect(projCols).toHaveLength(2)
     expect(projCols.map((col) => col.disambiguatedLabel)).toEqual([
-      '项目（登录账号）',
-      '项目（访问密钥）'
+      'Project（Login Account）',
+      'Project（Access Key）'
     ])
 
     const withoutEnvInT2: SchemaConfig = {
@@ -468,7 +471,7 @@ describe('Record identity, field values and presentation', () => {
     }
     const record = makeRecord({
       fields: {
-        e4: { fieldId: 'e4', state: 'public', value: ['生产'] }
+        e4: { fieldId: 'e4', state: 'public', value: ['Production'] }
       }
     })
     expect(getTableCellValue(withoutEnvInT2, record, 'e4')).toBeNull()
@@ -494,31 +497,31 @@ describe('Record identity, field values and presentation', () => {
 
     const demo001 = makeRecord({
       fields: {
-        p7: { fieldId: 'p7', state: 'public', value: '阿里云' },
+        p7: { fieldId: 'p7', state: 'public', value: 'Aliyun' },
         a2: { fieldId: 'a2', state: 'public', value: 'DEMO-001' },
-        e4: { fieldId: 'e4', state: 'public', value: ['生产'] },
+        e4: { fieldId: 'e4', state: 'public', value: ['Production'] },
         s3: { fieldId: 's3', state: 'encrypted', encrypted: 'CIPHER_SECRET_TOKEN' },
-        n6: { fieldId: 'n6', state: 'public', value: '虚构的部署示例' }
+        n6: { fieldId: 'n6', state: 'public', value: 'Sample deployment' }
       },
       localFields: [
-        { id: 'x9', name: '工单编号', kind: 'text', value: 'OPS-42' },
-        { id: 'x10', name: '内部暗号', kind: 'text', encrypted: 'LOCAL_CIPHER_TOKEN' }
+        { id: 'x9', name: 'Ticket ID', kind: 'text', value: 'OPS-42' },
+        { id: 'x10', name: 'Internal code', kind: 'text', encrypted: 'LOCAL_CIPHER_TOKEN' }
       ]
     })
 
     const publicEntry = buildSearchIndexEntry(schema, demo001)
     assertNoBigInt(publicEntry)
-    expect(matchesSearchQuery(publicEntry, '阿里云 生产')).toBe(true)
-    expect(matchesSearchQuery(publicEntry, '阿里云 ops-42')).toBe(true)
-    expect(matchesSearchQuery(publicEntry, 'OPS-42 阿里云')).toBe(true)
-    expect(matchesSearchQuery(publicEntry, '腾讯云 生产')).toBe(false)
-    expect(matchesSearchQuery(publicEntry, '阿云')).toBe(false)
+    expect(matchesSearchQuery(publicEntry, 'Aliyun Production')).toBe(true)
+    expect(matchesSearchQuery(publicEntry, 'Aliyun ops-42')).toBe(true)
+    expect(matchesSearchQuery(publicEntry, 'OPS-42 Aliyun')).toBe(true)
+    expect(matchesSearchQuery(publicEntry, 'Tencent Cloud Production')).toBe(false)
+    expect(matchesSearchQuery(publicEntry, 'Ayun')).toBe(false)
     expect(matchesSearchQuery(publicEntry, 'CIPHER_SECRET_TOKEN')).toBe(false)
     expect(matchesSearchQuery(publicEntry, 'LOCAL_CIPHER_TOKEN')).toBe(false)
-    expect(matchesSearchQuery(publicEntry, '云DEMO')).toBe(false)
+    expect(matchesSearchQuery(publicEntry, 'yunDEMO')).toBe(false)
 
     const pendingEntry = buildSearchIndexEntry(withPendingEnv, demo001)
-    expect(matchesSearchQuery(pendingEntry, '生产')).toBe(false)
+    expect(matchesSearchQuery(pendingEntry, 'Production')).toBe(false)
     expect(getTableCellValue(withPendingEnv, demo001, 'e4')).toEqual({
       status: 'pending-encryption'
     })
@@ -535,17 +538,17 @@ describe('Record identity, field values and presentation', () => {
     }
     const record = makeRecord({
       fields: {
-        e4: { fieldId: 'e4', state: 'public', value: ['生产', '测试'] }
+        e4: { fieldId: 'e4', state: 'public', value: ['Production', 'Test'] }
       }
     })
 
     const formView = buildRecordFormView(singleChoiceSchema, record)
     const envField = formView.templateFields.find((field) => field.fieldId === 'e4')
     expect(envField?.multiple).toBe(false)
-    expect(envField?.value).toEqual(['生产', '测试'])
+    expect(envField?.value).toEqual(['Production', 'Test'])
     expect(getTableCellValue(singleChoiceSchema, record, 'e4')).toEqual({
       status: 'public',
-      value: ['生产', '测试']
+      value: ['Production', 'Test']
     })
   })
 
@@ -585,17 +588,17 @@ describe('Record identity, field values and presentation', () => {
       }
     }
 
-    const plainEntry: StoredFieldEntry = { fieldId: 'e4', state: 'public', value: ['生产'] }
+    const plainEntry: StoredFieldEntry = { fieldId: 'e4', state: 'public', value: ['Production'] }
     const encryptedEntry: StoredFieldEntry = {
       fieldId: 'e4',
       state: 'encrypted',
-      encrypted: '<密文占位>'
+      encrypted: '<ciphertext-placeholder>'
     }
     const conflictEntry: StoredFieldEntry = {
       fieldId: 'e4',
       state: 'conflict',
-      value: ['生产'],
-      encrypted: '<密文占位>'
+      value: ['Production'],
+      encrypted: '<ciphertext-placeholder>'
     }
 
     expect(computeFieldProtectionStatus(encryptedEnvSchema, 't2', 'e4', plainEntry)).toBe(
@@ -612,8 +615,8 @@ describe('Record identity, field values and presentation', () => {
       ...base,
       fields: {
         ...base.fields,
-        legacy: { name: '工单编号', kind: 'text', property: 'legacy_ticket' },
-        unused: { name: '未使用', kind: 'text', property: 'unused_prop' }
+        legacy: { name: 'Ticket ID', kind: 'text', property: 'legacy_ticket' },
+        unused: { name: 'Unused', kind: 'text', property: 'unused_prop' }
       }
     }
 
@@ -631,7 +634,7 @@ describe('Record identity, field values and presentation', () => {
       return makeRecord({
         recordId: hex,
         fields: legacyEntry ? { legacy: legacyEntry } : {},
-        localFields: [{ id: `loc-${idx}`, name: '未使用', kind: 'text', value: `LOCAL-${idx}` }]
+        localFields: [{ id: `loc-${idx}`, name: 'Unused', kind: 'text', value: `LOCAL-${idx}` }]
       })
     })
 
@@ -815,12 +818,15 @@ describe('Configuration structure and cross-reference validation', () => {
       code: 'invalid-boolean'
     })
 
-    expect(validateFieldValue('choice', ['生产'])).toEqual({ ok: true, value: ['生产'] })
-    expect(validateFieldValue('choice', '生产')).toMatchObject({
+    expect(validateFieldValue('choice', ['Production'])).toEqual({
+      ok: true,
+      value: ['Production']
+    })
+    expect(validateFieldValue('choice', 'Production')).toMatchObject({
       ok: false,
       code: 'invalid-choice'
     })
-    expect(validateFieldValue('choice', ['生产', 42])).toMatchObject({
+    expect(validateFieldValue('choice', ['Production', 42])).toMatchObject({
       ok: false,
       code: 'invalid-choice-item'
     })
@@ -847,7 +853,7 @@ describe('Configuration structure and cross-reference validation', () => {
       {
         version: 1,
         defaultView: 'v1',
-        views: [{ id: 'v1', name: '云服务', templates: 't1', tables: {} }]
+        views: [{ id: 'v1', name: 'Cloud Services', templates: 't1', tables: {} }]
       },
       '_config/views.json'
     )
@@ -857,7 +863,7 @@ describe('Configuration structure and cross-reference validation', () => {
     expect(badViews.issues.some((issue) => issue.path.includes('views[0].templates'))).toBe(true)
 
     const badSettings = parseDirectorySettings(
-      { version: 1, language: 'zh-CN', requireSystemAuth: 'false' },
+      { version: 1, language: 'en', requireSystemAuth: 'false' },
       '_config/settings.json'
     )
     if (badSettings.ok) throw new Error('Expected settings validation failure')

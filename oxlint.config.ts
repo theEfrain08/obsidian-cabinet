@@ -1,5 +1,27 @@
 import { defineConfig } from 'oxlint'
 
+const domainModules = [
+  'data-format',
+  'json-fidelity',
+  'presets',
+  'record-form',
+  'records',
+  'totp',
+  'views'
+]
+
+// Oxlint matches the written specifier, before TypeScript resolves aliases or extensions.
+function allowedImports(modules: string[], packages: string[], message: string) {
+  const local = modules.flatMap((name) => [
+    `!./${name}`,
+    `!./${name}.ts`,
+    `!@/${name}`,
+    `!@/${name}.ts`
+  ])
+  const group = ['**', ...packages.map((name) => `!${name}`), ...local]
+  return { patterns: [{ group, message }] }
+}
+
 export default defineConfig({
   plugins: ['typescript', 'react', 'jsx-a11y', 'oxc', 'unicorn', 'import', 'promise'],
   jsPlugins: ['eslint-plugin-better-tailwindcss'],
@@ -57,74 +79,15 @@ export default defineConfig({
       }
     },
     {
-      files: [
-        'src/records.ts',
-        'src/views.ts',
-        'src/presets.ts',
-        'src/totp.ts',
-        'src/record-form.ts',
-        'src/domain/**/*.ts'
-      ],
+      files: domainModules.map((name) => `src/${name}.ts`),
       rules: {
         'no-restricted-imports': [
           'error',
-          {
-            paths: [
-              {
-                name: 'obsidian',
-                message: 'Pure domain modules must not import obsidian.'
-              },
-              {
-                name: 'react',
-                message: 'Pure domain modules must not import react.'
-              },
-              {
-                name: 'react-dom',
-                message: 'Pure domain modules must not import react-dom.'
-              },
-              {
-                name: 'yaml',
-                message: 'Pure domain modules must not import yaml.'
-              },
-              {
-                name: 'i18next',
-                message: 'Pure domain modules must not import i18next.'
-              },
-              {
-                name: 'react-i18next',
-                message: 'Pure domain modules must not import react-i18next.'
-              }
-            ],
-            patterns: [
-              {
-                group: [
-                  'react/*',
-                  'react-dom/*',
-                  'yaml/*',
-                  'i18next/*',
-                  'react-i18next/*',
-                  'node:*',
-                  'zustand',
-                  'zustand/*',
-                  '@/components/**',
-                  '@/features/**',
-                  '@/app/**',
-                  '@/adapters/**',
-                  '@/stores/**',
-                  '@/hooks/**',
-                  '@/styles/**',
-                  '@/i18n',
-                  '@/i18n/**',
-                  './i18n',
-                  './i18n.ts',
-                  './locales',
-                  './locales/**',
-                  '@/locales/**'
-                ],
-                message: 'Pure domain modules must not depend on runtime or UI layers.'
-              }
-            ]
-          }
+          allowedImports(
+            domainModules,
+            ['zod'],
+            'Domain modules may only import other domain modules and zod.'
+          )
         ]
       }
     },
@@ -133,58 +96,11 @@ export default defineConfig({
       rules: {
         'no-restricted-imports': [
           'error',
-          {
-            paths: [
-              {
-                name: 'obsidian',
-                message: 'Markdown codec must not import obsidian.'
-              },
-              {
-                name: 'react',
-                message: 'Markdown codec must not import react.'
-              },
-              {
-                name: 'react-dom',
-                message: 'Markdown codec must not import react-dom.'
-              },
-              {
-                name: 'i18next',
-                message: 'Markdown codec must not import i18next.'
-              },
-              {
-                name: 'react-i18next',
-                message: 'Markdown codec must not import react-i18next.'
-              }
-            ],
-            patterns: [
-              {
-                group: [
-                  'react/*',
-                  'react-dom/*',
-                  'i18next/*',
-                  'react-i18next/*',
-                  'node:*',
-                  'zustand',
-                  'zustand/*',
-                  '@/components/**',
-                  '@/features/**',
-                  '@/app/**',
-                  '@/adapters/**',
-                  '@/stores/**',
-                  '@/hooks/**',
-                  '@/styles/**',
-                  '@/i18n',
-                  '@/i18n/**',
-                  './i18n',
-                  './i18n.ts',
-                  './locales',
-                  './locales/**',
-                  '@/locales/**'
-                ],
-                message: 'Markdown codec may only import yaml, zod, and pure relative modules.'
-              }
-            ]
-          }
+          allowedImports(
+            domainModules,
+            ['yaml', 'zod'],
+            'The Markdown codec may only import domain modules, yaml, and zod.'
+          )
         ]
       }
     },
@@ -193,59 +109,11 @@ export default defineConfig({
       rules: {
         'no-restricted-imports': [
           'error',
-          {
-            paths: [
-              {
-                name: 'obsidian',
-                message: 'Protection module must not import obsidian.'
-              },
-              {
-                name: 'react',
-                message: 'Protection module must not import react.'
-              },
-              {
-                name: 'react-dom',
-                message: 'Protection module must not import react-dom.'
-              },
-              {
-                name: 'i18next',
-                message: 'Protection module must not import i18next.'
-              },
-              {
-                name: 'react-i18next',
-                message: 'Protection module must not import react-i18next.'
-              }
-            ],
-            patterns: [
-              {
-                group: [
-                  'react/*',
-                  'react-dom/*',
-                  'i18next/*',
-                  'react-i18next/*',
-                  'node:*',
-                  'zustand',
-                  'zustand/*',
-                  '@/components/**',
-                  '@/features/**',
-                  '@/app/**',
-                  '@/adapters/**',
-                  '@/stores/**',
-                  '@/hooks/**',
-                  '@/styles/**',
-                  '@/i18n',
-                  '@/i18n/**',
-                  './i18n',
-                  './i18n.ts',
-                  './locales',
-                  './locales/**',
-                  '@/locales/**'
-                ],
-                message:
-                  'Protection module may only import yaml, zod, ./records, and ./system-auth.'
-              }
-            ]
-          }
+          allowedImports(
+            ['data-format', 'records', 'system-auth'],
+            ['yaml', 'zod'],
+            'Protection may only import data-format, records, system-auth, yaml, and zod.'
+          )
         ]
       }
     },
@@ -257,7 +125,14 @@ export default defineConfig({
           {
             patterns: [
               {
-                group: ['@/app/**', '@/features/**', '@/stores/**', '@/adapters/**'],
+                group: [
+                  '@/**',
+                  '../**',
+                  '**/../**',
+                  '!@/components/ui/**',
+                  '!../ui/**',
+                  '!../../components/ui/**'
+                ],
                 message: 'Keep UI primitives independent of workbench features and stores.'
               }
             ]

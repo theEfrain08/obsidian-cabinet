@@ -12,12 +12,11 @@ export function isExplicitlyUnsupportedSystemAuth(capability: SystemAuthCapabili
   )
 }
 
-export { CIPHER_PREFIX }
-export const VAULT_KEY_FORMAT = DATA_FORMAT.vaultKey.format
-export const VAULT_KEY_VERSION = DATA_FORMAT.vaultKey.version
-export const VAULT_KEY_KDF = 'pbkdf2-sha256' as const
-export const DEFAULT_KDF_ITERATIONS = 600_000
-export const MIN_KDF_ITERATIONS = 100_000
+const VAULT_KEY_FORMAT = DATA_FORMAT.vaultKey.format
+const VAULT_KEY_VERSION = DATA_FORMAT.vaultKey.version
+const VAULT_KEY_KDF = 'pbkdf2-sha256' as const
+const DEFAULT_KDF_ITERATIONS = 600_000
+const MIN_KDF_ITERATIONS = 100_000
 
 const KEY_ID_BYTES = 16
 const SALT_BYTES = 16
@@ -97,7 +96,7 @@ export interface DeviceAuthStorage {
   setSecret(id: string, value: string): void
 }
 
-export interface ProtectionSessionState {
+interface ProtectionSessionState {
   readonly directoryEpoch: number
   readonly sessionEpoch: number
   readonly directoryPath: string | null
@@ -119,11 +118,11 @@ export type ProtectionFailureReason =
   | 'cancelled'
   | 'failed'
 
-export type ProtectionAccessResult =
+type ProtectionAccessResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: ProtectionFailureReason; readonly message?: string }
 
-export type ConfigureDirectoryResult = {
+type ConfigureDirectoryResult = {
   readonly deviceAuthorized: boolean
   readonly needsRecoveryPrompt: boolean
   readonly stale: boolean
@@ -156,7 +155,7 @@ export type RecoveryCredentialDisplayResult =
   | { readonly ok: true; readonly credential: string }
   | { readonly ok: false; readonly reason: ProtectionFailureReason; readonly message?: string }
 
-export type DecryptFieldResult =
+type DecryptFieldResult =
   | { readonly ok: true; readonly value: FieldValue }
   | {
       readonly ok: false
@@ -164,7 +163,7 @@ export type DecryptFieldResult =
       readonly message?: string
     }
 
-export interface ConfigureDirectoryInput {
+interface ConfigureDirectoryInput {
   readonly directoryPath: string
   readonly vaultKey: VaultKeyConfig
   readonly requireSystemAuth: boolean
@@ -438,7 +437,7 @@ export function inspectVaultKeyMarkdown(
   return { ok: true, key: record }
 }
 
-export function serializeVaultKeyMarkdown(config: VaultKeyConfig): string {
+function serializeVaultKeyMarkdown(config: VaultKeyConfig): string {
   const doc = new Document({
     format: config.format,
     version: config.version,

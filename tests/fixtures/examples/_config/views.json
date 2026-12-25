@@ -2,7 +2,7 @@
   "version": 1,
   "defaultView": "v1",
   "views": [{
-    "id": "v1", "name": "云服务",
+    "id": "v1", "name": "Cloud Services",
     "templates": ["t1", "t2"],
     "tables": {
       "t1": {"columns":["p7","u8"]},

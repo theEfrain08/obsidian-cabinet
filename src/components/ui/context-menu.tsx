@@ -20,12 +20,15 @@ export function ContextMenuContent({
   return (
     <ContextMenuPrimitive.Portal container={container ?? undefined}>
       <ContextMenuPrimitive.Positioner
-        className={cn(!container && 'cb-root', 'pointer-events-auto z-(--cb-z-popover)')}
+        className={cn(
+          !container && 'cb-root',
+          'pointer-events-auto isolate z-(--cb-z-popover) outline-none'
+        )}
       >
         <ContextMenuPrimitive.Popup
           data-slot="context-menu-content"
           className={cn(
-            'min-w-[176px] rounded-cb-panel border border-solid border-cb-line bg-cb-bg p-1 text-cb-text shadow-cb-pop outline-none',
+            'relative min-w-[180px] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-solid border-cb-line/80 bg-cb-bg/75 p-1.5 text-cb-text shadow-cb-pop outline-none before:pointer-events-none before:absolute before:inset-0 before:-z-2 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 data-closed:overflow-hidden',
             className
           )}
           {...props}

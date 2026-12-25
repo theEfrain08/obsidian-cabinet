@@ -32,7 +32,7 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "remove": "Remove",
-    "configManager": "Manage config",
+    "configManager": "Config library",
     "clone": "Clone",
     "disable": "Disable",
     "enable": "Enable",
@@ -46,7 +46,7 @@
     "resetWidths": "Reset widths",
     "removeFromView": "Remove from view",
     "viewRecord": "View record",
-    "moreActions": "More actions",
+    "moreActions": "More",
     "filter": "Filter",
     "copied": "Copied"
   },
@@ -82,94 +82,30 @@
       "view-secret": "View or copy protected Cabinet content",
       "enable-auth": "Enable system authentication for Cabinet",
       "disable-auth": "Disable system authentication for Cabinet",
-      "view-recovery": "View or copy Cabinet recovery credential",
-      "verify-host": "Test system authentication for Cabinet on this device"
-    },
-    "capabilityReasons": {
-      "unimplemented": "Unsupported device",
-      "unsupported-platform": "Unsupported platform",
-      "unavailable": "Currently unavailable",
-      "available": "Available"
-    },
-    "biometry": {
-      "none": "Password fallback",
-      "touch-id": "Touch ID",
-      "face-id": "Face ID",
-      "optic-id": "Optic ID",
-      "unknown": "Unknown biometry"
-    },
-    "testOutcome": {
-      "success": "Success",
-      "cancelled": "Cancelled",
-      "unavailable": "Unavailable",
-      "failed": "Failed"
+      "view-recovery": "View or copy Cabinet recovery credential"
     }
   },
   "workbench": {
+    "title": "Workbench",
+    "navAriaLabel": "Page navigation",
     "ariaLabel": "Workbench status",
     "lockSessionAriaLabel": "Lock viewing session",
-    "window": {
-      "main": "Main window",
-      "popout": "Pop-out window"
-    },
-    "openPanes_one": "{{count}} open pane",
-    "openPanes_other": "{{count}} open panes",
     "badges": {
-      "unconfigured": "No directory configured",
-      "loading": "Loading directory…",
-      "mounted": "Mounted",
-      "directoryError": "Directory error",
       "verifiedLock": "Verified · Lock",
-      "authorized": "Authorized",
-      "unauthorized": "Device not authorized",
-      "hasEncrypted": "Contains encrypted fields",
-      "noEncrypted": "No encrypted fields",
-      "authSupported": "System authentication available",
-      "authUnavailable": "System authentication unavailable"
-    },
-    "statusBar": {
-      "unconfigured": "Choose a data directory in Settings to get started.",
-      "loading": "Reading data directory: {{path}}",
-      "ready": "Mounted data directory: {{path}}",
-      "error": "Failed to read data directory"
+      "unauthorized": "Device not authorized"
     },
     "directoryCard": {
       "title": "Data directory status",
       "descUnconfigured": "Enter a path relative to the vault root, such as Cabinet.",
-      "descReady": "Current directory metadata and record index are loaded.",
       "descLoading": "Validating directory structure and key metadata…",
       "descError": "Check or switch the data directory in Settings.",
       "newDirectory": "New directory",
       "newDirectoryHint": "Enter a path to an empty or new folder, then confirm to initialize it.",
       "existingDirectory": "Existing directory",
       "existingDirectoryHint": "Enter the path to the Cabinet folder containing _config and records.",
-      "currentDirLabel": "Current directory",
-      "recordCountLabel": "Record count",
-      "encryptedFieldsLabel": "Encrypted fields",
-      "encryptedFieldsPresent": "Contains encrypted records",
-      "encryptedFieldsNone": "No encrypted records",
-      "deviceAuthLabel": "Device authorization",
-      "deviceAuthAuthorizedVerified": "Authorized · Session verified",
-      "deviceAuthAuthorizedNeedsVerify": "Authorized · Verification required to view",
-      "deviceAuthAuthorized": "Authorized",
-      "deviceAuthUnauthorized": "This device is not authorized yet",
       "checkingDir": "Checking directory: {{path}}",
       "targetDirLabel": "Target directory",
       "mountFailedFallback": "Unable to mount this data directory."
-    },
-    "authCard": {
-      "title": "System authentication",
-      "descSupported": "Try system authentication on this device. This check leaves your viewing session unchanged.",
-      "descUnsupported": "You can require system authentication to view protected values on supported devices.",
-      "platformLabel": "Platform",
-      "biometryLabel": "Biometry type",
-      "testButton": "Test system authentication",
-      "testingButton": "Waiting for system prompt…",
-      "unsupportedNotice": "System authentication is currently unavailable on this device.",
-      "probeLabel": "Device support",
-      "probeLoading": "Checking…",
-      "probeFailed": "Check failed",
-      "probeSummary": "{{platform}} · {{reason}}"
     },
     "records": {
       "allTemplates": "All records",
@@ -262,7 +198,6 @@
       "filterTitle": "Filter by column",
       "tableActionsAria": "Table actions"
     },
-    "statusLabel": "Directory and verification",
     "templateActions": "Template actions"
   },
   "viewEditor": {
@@ -359,7 +294,7 @@
     }
   },
   "configManager": {
-    "title": "Configuration manager",
+    "title": "Config library",
     "description": "Manage templates, shared fields, option lists, and portable local icons for this data directory.",
     "tabs": {
       "templates": "Templates",
@@ -454,7 +389,7 @@
       "email-account": "Email Account",
       "access-key": "Access Key"
     },
-    "back": "Back to records",
+    "back": "Back to workbench",
     "search": "Search by name or property",
     "noMatches": "No results found."
   },

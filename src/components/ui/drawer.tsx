@@ -9,8 +9,6 @@ import { cn } from '@/components/ui/cn'
 export function Drawer(props: DrawerPrimitive.Root.Props) {
   return <DrawerPrimitive.Root swipeDirection="right" {...props} />
 }
-export const DrawerTrigger = DrawerPrimitive.Trigger
-export const DrawerClose = DrawerPrimitive.Close
 
 export interface DrawerContentProps extends DrawerPrimitive.Popup.Props {
   readonly container?: HTMLElement | null

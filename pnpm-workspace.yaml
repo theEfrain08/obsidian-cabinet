@@ -1,0 +1,3 @@
+# The root prepare script installs the hooks once.
+allowBuilds:
+  simple-git-hooks: false

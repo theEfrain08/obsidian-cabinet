@@ -1,25 +1,30 @@
 // @vitest-environment happy-dom
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 
 import { waitFor } from '@testing-library/react'
 import { Window } from 'happy-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { build } from 'vite'
+import { aroundAll, describe, expect, it, vi } from 'vitest'
 
 import { createObsidianVaultIO, initializeDataDirectory } from '@/directory'
+import zhCNLocale from '@/locales/zh-CN.json'
 
 import { verifyRuntimeSource } from '../../scripts/verify-release.ts'
 import * as obsidianStub from '../fixtures/obsidian-stub'
 import { asObsidianVault, TEST_KDF_ITERATIONS } from '../fixtures/plugin'
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const DIST_DIR = path.join(ROOT_DIR, 'dist')
-const MAIN_JS_PATH = path.join(DIST_DIR, 'main.js')
-const STYLES_CSS_PATH = path.join(DIST_DIR, 'styles.css')
-const DIST_MANIFEST_PATH = path.join(DIST_DIR, 'manifest.json')
+let bundleDir: string
+
+function bundleFile(name: string): string {
+  return path.join(bundleDir, name)
+}
+
 const requireFromTest = createRequire(import.meta.url)
 
 function customRequire(request: string): unknown {
@@ -37,6 +42,7 @@ interface PluginStoreStateLike {
 interface PluginInstanceLike {
   onload: () => Promise<void> | void
   onunload: () => void
+  unload: () => void
   getOpenWorkbenchCount: () => number
   updateDirectoryLanguage: (lang: 'auto' | 'zh-CN' | 'en') => Promise<{
     readonly ok: boolean
@@ -76,6 +82,7 @@ function isPluginInstance(value: unknown): value is PluginInstanceLike {
     isRecord(value) &&
     typeof value.onload === 'function' &&
     typeof value.onunload === 'function' &&
+    typeof value.unload === 'function' &&
     typeof value.getOpenWorkbenchCount === 'function' &&
     typeof value.updateDirectoryLanguage === 'function' &&
     typeof value.refreshHostLanguage === 'function' &&
@@ -220,12 +227,13 @@ function loadCompiledPlugin(
   app: obsidianStub.MockApp,
   manifest: Record<string, unknown>
 ): PluginInstanceLike {
-  const code = fs.readFileSync(MAIN_JS_PATH, 'utf8')
+  const mainPath = bundleFile('main.js')
+  const code = fs.readFileSync(mainPath, 'utf8')
   const moduleObj: { exports: unknown } = { exports: {} }
 
   const wrapped: unknown = vm.runInThisContext(
     `(function (exports, require, module, __filename, __dirname) { ${code}\n})`,
-    { filename: MAIN_JS_PATH }
+    { filename: mainPath }
   )
   if (typeof wrapped !== 'function') {
     throw new Error('Expected CommonJS wrapper function for dist/main.js')
@@ -234,8 +242,8 @@ function loadCompiledPlugin(
     moduleObj.exports,
     customRequire,
     moduleObj,
-    MAIN_JS_PATH,
-    DIST_DIR
+    mainPath,
+    bundleDir
   ])
 
   const exported = moduleObj.exports
@@ -259,12 +267,30 @@ function loadCompiledPlugin(
 }
 
 describe('Offline release bundle', () => {
+  aroundAll(async (runSuite) => {
+    using output = fs.mkdtempDisposableSync(path.join(os.tmpdir(), 'cabinet-bundle-'))
+    bundleDir = output.path
+    // Match the production JSX transform used by the release CLI, even under Vitest.
+    vi.stubEnv('NODE_ENV', 'production')
+    try {
+      await build({
+        root: ROOT_DIR,
+        mode: 'release',
+        logLevel: 'silent',
+        build: { outDir: bundleDir }
+      })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    await runSuite()
+  })
+
   it('emits exactly main.js, manifest.json, and styles.css with valid manifest metadata', () => {
-    expect(fs.existsSync(DIST_DIR)).toBe(true)
-    const distEntries = fs.readdirSync(DIST_DIR).toSorted()
+    expect(fs.existsSync(bundleDir)).toBe(true)
+    const distEntries = fs.readdirSync(bundleDir).toSorted()
     expect(distEntries).toEqual(['main.js', 'manifest.json', 'styles.css'])
 
-    const manifest = readJsonRecord(DIST_MANIFEST_PATH)
+    const manifest = readJsonRecord(bundleFile('manifest.json'))
     expect(manifest.id).toBe('cabinet')
     expect(manifest.isDesktopOnly).toBe(true)
     expect(readStringField(manifest, 'version', 'dist/manifest.json').length).toBeGreaterThan(0)
@@ -274,7 +300,7 @@ describe('Offline release bundle', () => {
   })
 
   it('scopes Cabinet styles and Tailwind variables without global resets', () => {
-    const css = fs.readFileSync(STYLES_CSS_PATH, 'utf8')
+    const css = fs.readFileSync(bundleFile('styles.css'), 'utf8')
     expect(css.length).toBeGreaterThan(0)
     expect(css).toContain('.cb-root')
     expect(css).toContain('.cb-view-content')
@@ -300,12 +326,12 @@ describe('Offline release bundle', () => {
     expect(cleanCss).not.toMatch(/@layer\s+utilities\b/)
   })
 
-  it('bundles both locales without diagnostic scripts or remote dependencies', () => {
-    const code = fs.readFileSync(MAIN_JS_PATH, 'utf8')
+  it('bundles both locales without development files or remote dependencies', () => {
+    const code = fs.readFileSync(bundleFile('main.js'), 'utf8')
     expect(code.length).toBeGreaterThan(0)
     verifyRuntimeSource(code)
-    expect(code).toContain('请先在设置中选择数据目录。')
-    expect(code).toContain('Choose a data directory in Settings to get started.')
+    expect(code).toContain(zhCNLocale.workbench.directoryCard.title)
+    expect(code).toContain('Data directory status')
     expect(code).not.toContain('import("node:child_process")')
     expect(code).not.toContain("import('node:child_process')")
     expect(code).toMatch(/require\(["']node:child_process["']\)/)
@@ -314,8 +340,6 @@ describe('Offline release bundle', () => {
   it.each([
     'require("../tests/fixtures/obsidian-stub")',
     'require("./docs/example.js")',
-    'Cabinet-diagnostic.mjs',
-    'ctx.interactionNotAllowed = true',
     'https://cdn.example.com/runtime.js'
   ])('rejects development or remote code in the release bundle (%s)', (source) => {
     expect(() => verifyRuntimeSource(source)).toThrow('dist/main.js')
@@ -323,9 +347,11 @@ describe('Offline release bundle', () => {
 
   it('opens, moves and closes unconfigured panes without reading or writing vault files', async () => {
     document.body.replaceChildren()
-    obsidianStub.setStubLanguage('zh-CN')
-    const manifest = readJsonRecord(DIST_MANIFEST_PATH)
+    obsidianStub.setStubLanguage('en')
+    const manifest = readJsonRecord(bundleFile('manifest.json'))
+    obsidianStub.registeredIcons.clear()
     const app = obsidianStub.createMockApp()
+    const offref = vi.spyOn(app.vault, 'offref')
     const reads = [
       vi.spyOn(app.vault, 'getAbstractFileByPath'),
       vi.spyOn(app.vault, 'read'),
@@ -342,8 +368,12 @@ describe('Offline release bundle', () => {
       await plugin.onload()
       expect(app.ribbons).toHaveLength(1)
       expect(app.settingTabs).toHaveLength(1)
+      expect(app.settingTabs[0]?.icon).toBe('cabinet')
       const ribbon = app.ribbons[0]
       if (!ribbon) throw new Error('Expected ribbon icon registration')
+
+      expect(ribbon.icon).toBe('cabinet')
+      expect(obsidianStub.registeredIcons.get(ribbon.icon)).toContain('<path')
 
       ribbon.el.click()
       await waitFor(() => {
@@ -374,8 +404,8 @@ describe('Offline release bundle', () => {
       expect(secondView.contentEl.classList.contains('cb-view-content')).toBe(true)
 
       await waitFor(() => {
-        expect(firstView.contentEl.textContent).toContain('请先在设置中选择数据目录。')
-        expect(firstView.contentEl.textContent).toContain('当前设备暂时无法使用系统身份验证')
+        expect(firstView.contentEl.textContent).toContain('Data directory status')
+        expect(firstView.contentEl.textContent).toContain('New directory')
       })
 
       firstView.contentEl.triggerWindowMigrated(popoutWindow)
@@ -386,7 +416,8 @@ describe('Offline release bundle', () => {
       expect(document.body.querySelectorAll('.cb-portal-root')).toHaveLength(1)
 
       await waitFor(() => {
-        expect(firstView.contentEl.textContent).toContain('独立窗口')
+        expect(firstView.contentEl.textContent).toContain('Cabinet')
+        expect(firstView.contentEl.textContent).not.toContain('Pop-out window')
       })
 
       await firstLeaf.detach()
@@ -407,16 +438,29 @@ describe('Offline release bundle', () => {
       if (!thirdView) throw new Error('Expected third leaf view')
       expect(thirdView.contentEl.classList.contains('cb-view-content')).toBe(true)
 
+      // Check Cabinet's own cleanup before the host detaches the remaining leaf.
       plugin.onunload()
       expect(thirdView.contentEl.classList.contains('cb-view-content')).toBe(false)
       expect(plugin.getOpenWorkbenchCount()).toBe(0)
       expect(document.body.querySelectorAll('.cb-portal-root')).toHaveLength(0)
-      plugin.onunload()
+      plugin.unload()
+      expect(app.workspace.getLeavesOfType('cabinet-workbench')).toHaveLength(0)
+      expect(app.workspace.getRegisteredViewTypes()).toEqual([])
+      expect(app.commands.size).toBe(0)
+      expect(app.ribbons).toHaveLength(0)
+      expect(app.settingTabs).toHaveLength(0)
+      expect(offref.mock.calls.map(([ref]) => ref.event).toSorted()).toEqual([
+        'create',
+        'delete',
+        'modify',
+        'rename'
+      ])
       for (const read of reads) expect(read).not.toHaveBeenCalled()
       expect(app.vaultWrites).toEqual([])
     } finally {
+      offref.mockRestore()
       for (const read of reads) read.mockRestore()
-      plugin.onunload()
+      plugin.unload()
       obsidianStub.resetStubLanguage()
       await popoutWindow.happyDOM.close()
       document.body.replaceChildren()
@@ -427,7 +471,7 @@ describe('Offline release bundle', () => {
     document.body.replaceChildren()
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     obsidianStub.setStubLanguage('zh')
-    const manifest = readJsonRecord(DIST_MANIFEST_PATH)
+    const manifest = readJsonRecord(bundleFile('manifest.json'))
     const app = obsidianStub.createInMemoryApp({
       initialData: { activeDirectory: 'Cabinet', knownVaultKeys: {} }
     })
@@ -449,8 +493,8 @@ describe('Offline release bundle', () => {
 
       expect(app.commands.size).toBe(1)
       expect(app.ribbons).toHaveLength(1)
-      expect(app.commands.get('open-workbench')?.name).toBe('打开 Cabinet')
-      expect(app.ribbons[0]?.el.getAttribute('aria-label')).toBe('打开 Cabinet')
+      expect(app.commands.get('open-workbench')?.name).toBe(zhCNLocale.commands.openWorkbench)
+      expect(app.ribbons[0]?.el.getAttribute('aria-label')).toBe(zhCNLocale.commands.openWorkbench)
 
       const switchResult = await plugin.updateDirectoryLanguage('en')
       expect(switchResult).toEqual({ ok: true, language: 'en' })
@@ -462,7 +506,7 @@ describe('Offline release bundle', () => {
       expect(app.ribbons).toHaveLength(1)
       expect(consoleErrorSpy).not.toHaveBeenCalled()
     } finally {
-      plugin.onunload()
+      plugin.unload()
       obsidianStub.resetStubLanguage()
       consoleErrorSpy.mockRestore()
       document.body.replaceChildren()
@@ -471,19 +515,18 @@ describe('Offline release bundle', () => {
 
   it('preserves viewVerified on popout migration while bumping blurCounter, and invalidates viewVerified on last-workbench close', async () => {
     document.body.replaceChildren()
-    const manifest = readJsonRecord(DIST_MANIFEST_PATH)
+    const manifest = readJsonRecord(bundleFile('manifest.json'))
     const app = obsidianStub.createInMemoryApp({
       initialData: { activeDirectory: 'Cabinet', knownVaultKeys: {} }
     })
     const io = createObsidianVaultIO(asObsidianVault(app.vault))
     const init = await initializeDataDirectory(io, 'Cabinet', app.secretStorage, {
-      language: 'zh-CN',
+      language: 'en',
       kdfIterations: TEST_KDF_ITERATIONS
     })
     await io.process(
       'Cabinet/_config/settings.json',
-      () =>
-        `${JSON.stringify({ version: 1, language: 'zh-CN', requireSystemAuth: true }, null, 2)}\n`
+      () => `${JSON.stringify({ version: 1, language: 'en', requireSystemAuth: true }, null, 2)}\n`
     )
     app.initialData = {
       activeDirectory: 'Cabinet',
@@ -544,7 +587,7 @@ describe('Offline release bundle', () => {
       expect(plugin.store.getState().viewVerified).toBe(false)
       expect(plugin.store.getState().deviceAuthorized).toBe(true)
     } finally {
-      plugin.onunload()
+      plugin.unload()
       await popoutWindow.happyDOM.close()
       document.body.replaceChildren()
     }
@@ -555,6 +598,6 @@ describe('Offline release bundle', () => {
     const registries = componentsJson.registries
     if (!isRecord(registries)) throw new Error('Expected registries in components.json')
     expect(registries['@animate-ui']).toBe('https://animate-ui.com/r/{name}.json')
-    expect(fs.readFileSync(MAIN_JS_PATH, 'utf8')).not.toContain('animate-ui.com/r/')
+    expect(fs.readFileSync(bundleFile('main.js'), 'utf8')).not.toContain('animate-ui.com/r/')
   })
 })

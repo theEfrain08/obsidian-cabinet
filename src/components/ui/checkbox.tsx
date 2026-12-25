@@ -5,7 +5,7 @@ export function Checkbox(props: Primitive.Root.Props) {
   return (
     <Primitive.Root
       data-slot="checkbox"
-      className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border border-solid border-cb-control-edge-hover bg-cb-bg text-cb-on outline-none data-checked:border-cb-action data-checked:bg-cb-action data-disabled:opacity-50"
+      className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border border-solid border-cb-outline bg-cb-bg text-cb-on transition-colors outline-none hover:border-cb-control-edge-hover data-checked:border-cb-action data-checked:bg-cb-action data-disabled:opacity-50"
       {...props}
     >
       <Primitive.Indicator className="inline-flex">

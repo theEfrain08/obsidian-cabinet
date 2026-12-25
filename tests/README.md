@@ -1,17 +1,22 @@
-# Cabinet 测试指南
+# Cabinet testing guide
 
-## 运行测试
+## Running tests
 
-在仓库根目录安装依赖后执行以下命令。冒烟测试会直接加载 `dist/` 中的插件，修改运行时代码后要重新构建。
+After installing dependencies, run these commands from the repository root. The bundle smoke tests build the release in a temporary directory and clean it up afterward. You can run them while `pnpm dev` is watching for changes.
+
+```sh
+pnpm check
+pnpm test
+```
+
+To verify the release files in `dist/`, build them first.
 
 ```sh
 pnpm build:release
-pnpm check
-pnpm test
 pnpm verify:release
 ```
 
-调试时可以按文件或行为筛选。例如以下命令分别检查记录写回、工作台中的受保护字段，以及系统验证后的窗口焦点。
+When debugging, filter tests by file or behavior. The following commands check record writes, protected fields in the workbench, and window focus after system authentication, respectively.
 
 ```sh
 pnpm exec vitest run tests/markdown.test.ts
@@ -19,38 +24,38 @@ pnpm exec vitest run tests/workbench/protected-fields.test.tsx
 pnpm exec vitest run tests/workbench -t 'originating window|regains focus'
 ```
 
-## 用例放在哪里
+## Where to add tests
 
-用例名称写明触发条件和可观察的结果。修复缺陷时，优先在能复现问题的最小范围添加回归用例。
+Name each test after the condition that triggers the behavior and the observable result. When fixing a bug, add a regression test at the narrowest level that reproduces it.
 
-| 改动范围                               | 测试入口                                                                                                                                                                                                                 |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 字段、模板、检索、视图和表单状态       | [记录](records.test.ts)、[预设](presets.test.ts)、[视图](views.test.ts)、[表单](record-form.test.ts)                                                                                                                     |
-| 文件格式、无损写回、外部修改与版本检查 | [Markdown](markdown.test.ts)、[数据目录](directory.test.ts)                                                                                                                                                              |
-| 本机授权、查看验证与动态码             | [字段保护](protection.test.ts)、[系统验证](system-auth.test.ts)、[TOTP](totp.test.ts)                                                                                                                                    |
-| 用户操作与多面板交互                   | [记录编辑](workbench/records.test.tsx)、[配置管理](workbench/configuration.test.tsx)、[查看与复制](workbench/protected-fields.test.tsx)、[视图](workbench/views.test.tsx)、[工作台状态与设置](workbench/status.test.tsx) |
-| 语言跟随、切换和格式化                 | [国际化](i18n.test.ts)                                                                                                                                                                                                   |
-| 三文件交付、样式隔离、离线加载与卸载   | [发行包](smoke/bundle.test.ts)                                                                                                                                                                                           |
+| Area of change                                                      | Test files                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fields, templates, search, views, and form state                    | [Records](records.test.ts), [Presets](presets.test.ts), [Views](views.test.ts), [Record forms](record-form.test.ts)                                                                                                                                                 |
+| File formats, lossless edits, external changes, and version checks  | [Markdown](markdown.test.ts), [Data directories](directory.test.ts)                                                                                                                                                                                                 |
+| Device authorization, viewing verification, and one-time codes      | [Field protection](protection.test.ts), [System authentication](system-auth.test.ts), [TOTP](totp.test.ts)                                                                                                                                                          |
+| User actions and interactions across panes                          | [Record editing](workbench/records.test.tsx), [Configuration](workbench/configuration.test.tsx), [Revealing and copying values](workbench/protected-fields.test.tsx), [Views](workbench/views.test.tsx), [Workbench status and settings](workbench/status.test.tsx) |
+| Following the host language, switching languages, and formatting    | [Internationalization](i18n.test.ts)                                                                                                                                                                                                                                |
+| Three-file release, style isolation, offline loading, and unloading | [Release bundle](smoke/bundle.test.ts)                                                                                                                                                                                                                              |
 
-### 测试数据
+### Test data
 
-- [示例记录](fixtures/examples/records/7f3a9c2d84b6.md) 使用[模板配置](fixtures/examples/_config/schema.json)中的 `t2`，也出现在[云服务视图](fixtures/examples/_config/views.json)中。它的密文是占位符。这三个文件供[解析测试](fixtures/examples.ts)使用，缺少挂载目录所需的密钥和设置。
-- 需要读写时，用 [Obsidian 替身](fixtures/obsidian-stub.ts) 创建内存仓库和独立的 SecretStorage，再用 `initializeDataDirectory` 初始化目录。只用虚构的记录和凭证。通过[工作台辅助函数](workbench/fixtures.ts)打开面板，在测试结束后清理窗口状态。
-- 并发测试用 [`createDeferred`](fixtures/plugin.ts) 暂停读取或提交，触发外部编辑、锁定或切换目录后再放行。核对磁盘内容、当前视图和迟到的操作结果，避免用固定延时猜测执行顺序。
+- The [sample record](fixtures/examples/records/7f3a9c2d84b6.md) uses template `t2` from the [schema](fixtures/examples/_config/schema.json) and appears in the [Cloud Services view](fixtures/examples/_config/views.json). Its ciphertext is a placeholder. These three files support [parsing tests](fixtures/examples.ts). They lack the key and settings required to open a data directory.
+- For read and write tests, use the [Obsidian stub](fixtures/obsidian-stub.ts) to create an in-memory vault and a separate `SecretStorage` instance. Initialize the directory with `initializeDataDirectory`. Use only fictional records and credentials. Open panes with the [workbench helpers](workbench/fixtures.ts) and clear window state after each test.
+- For concurrency tests, use [`createDeferred`](fixtures/plugin.ts) to pause a read or commit. Trigger an external edit, lock the session, or switch directories before resuming the operation. Check the file contents, the current view, and the result of the delayed operation. Avoid fixed delays that assume a particular execution order.
 
-### 性能
+### Performance
 
-`pnpm bench` 使用 5,050 条合成记录。先检查启动和确认已有目录的写入次数均为零、单条修改只重建对应记录的索引、增量更新与全量读取结果一致。比较速度时，在同一台机器上多次运行，记录中位数和第 95 百分位。
+`pnpm bench` uses 5,050 synthetic records. First verify that startup and confirmation of an existing directory both produce zero writes, editing one record rebuilds only its index entry, and incremental updates match a full scan. To compare performance, run the benchmark several times on the same machine and record the median and 95th percentile.
 
-## Obsidian 实机检查
+## Manual checks in Obsidian
 
-涉及宿主、系统验证或发布兼容性时，在测试仓库中用独立的合成数据目录验证。记录插件、Obsidian 和操作系统版本，区分通过、失败和未测。日志和截图中不要包含凭证、密码、种子或动态码。
+For changes involving Obsidian integration, system authentication, or release compatibility, use a separate directory of synthetic data in a test vault. Record the plugin, Obsidian, and operating system versions. Mark each check as passed, failed, or untested. Keep credentials, passwords, TOTP seeds, and one-time codes out of logs and screenshots.
 
-- [ ] **离线安装与重启** 仅安装发行三文件。通过命令和侧栏打开工作台，创建记录、检索并打开原笔记。重启 Obsidian 后确认目录和本机授权保留，查看会话已锁定。卸载后检查命令、面板和弹层均已清理。
-- [ ] **写回与冲突** 只改备注，核对 `9007199254740993`、带前导零的文本、未知属性、密文和正文保持原值。编辑期间从外部修改同一字段，确认保存提示冲突且不覆盖外部改动。切换目录后旧草稿和弹窗应消失。
-- [ ] **系统验证与焦点** 在 macOS 上分别尝试 Touch ID、登录密码、取消和超时。系统提示造成一次失焦后，只有原窗口恢复焦点且原操作仍有效，才能显示或复制。切换记录、关闭面板或锁定后，迟到的成功回调不得交付内容。自动化只模拟原生桥接，无法验证系统弹窗或实际焦点时序。
-- [ ] **多面板与剪贴板** 同一目录的面板共享查看会话，各自控制显示。失焦时收起明文，返回时不自动展开。锁定或关闭最后一个面板后应重新验证。设置页查看恢复凭证需单独验证。用测试剪贴板核对 TOTP 只交付当前动态码，取消后剪贴板保持原值。
-- [ ] **换机与格式兼容** 在未授权设备上打开完整目录副本，确认需要独立恢复凭证。区分系统验证暂时失败与设备明确不支持，后者恢复授权后可选择保留或关闭验证。在副本中分别模拟过新的配置、记录和密文版本，确认停止写入并指出相关文件。
-- [ ] **桌面兼容性** 覆盖 [manifest](../manifest.json) 声明的最低版本、无指纹设备、Windows 和 Linux。检查同窗双面板与独立窗口之间的迁移、原生图标选择、浅色与深色主题、窄面板、第三方主题、键盘与读屏操作。长表在中段和末尾滚动时检查可变行高、选中项和列宽。
+- [ ] **Offline installation and restart** — Install only the three release files. Open the workbench from both the command palette and the ribbon. Create a record, search for it, and open its source note. Restart Obsidian and verify that the directory selection and device authorization persist and the viewing session is locked. Unload the plugin and check that its commands, panes, and overlays are gone.
+- [ ] **Saving edits and handling conflicts** — Edit only the memo. Verify that `9007199254740993`, text with leading zeros, unknown properties, ciphertext, and the note body retain their original values. While editing, change the same field externally. Saving should report a conflict and preserve the external change. Switch directories and check that previous drafts and dialogs disappear.
+- [ ] **System authentication and window focus** — On macOS, test Touch ID, the login password, cancellation, and timeout separately. If the system prompt takes focus, a reveal or copy action may proceed only when the originating window regains focus and the action is still valid. If you switch records, close the pane, or lock the session, a late success callback must never reveal or copy the value. Automated tests simulate the native bridge and cannot verify system prompts or actual focus timing.
+- [ ] **Multiple panes and the clipboard** — Panes in the same directory share a viewing session. Each pane controls which values it reveals. Verify that losing focus hides plaintext and regaining focus leaves it hidden. Locking the session or closing the last pane should require verification again. Revealing the recovery credential in Settings requires separate verification. Use a test clipboard to check that copying a TOTP value delivers only the current code and that cancellation leaves the clipboard unchanged.
+- [ ] **Device migration and format compatibility** — Open a complete copy of the directory on an unauthorized device and verify that it requires the separately stored recovery credential. Test both temporary authentication failure and a device that explicitly reports no support for system authentication. On an unsupported device, restoring authorization should let you keep or disable viewing verification. In the copy, simulate unsupported newer versions of the configuration, record, and ciphertext formats one at a time. Verify that Cabinet stops writing and identifies the affected files.
+- [ ] **Desktop compatibility** — Test the minimum Obsidian version specified in the [manifest](../manifest.json), devices without fingerprint readers, Windows, and Linux. Start with two panes in one window and move a pane to a pop-out window and back. Check the native icon picker, light and dark themes, narrow panes, third-party themes, keyboard navigation, and screen reader support. Scroll through the middle and end of long tables and check variable row heights, selection, and column widths.
 
-结束后恢复原来的目录和设置，只清理本次创建的合成数据与相应的本机授权。
+Restore the original directory and settings when finished. Remove only the synthetic data and corresponding device authorization created during this run.

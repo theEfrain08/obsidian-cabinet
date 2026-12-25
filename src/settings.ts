@@ -40,6 +40,7 @@ import type {
 import type { CabinetStore } from './store'
 import type { SystemAuthCapability, SystemAuthProvider } from './system-auth'
 
+export const CABINET_ICON_ID = 'cabinet'
 export const MASKED_RECOVERY_PLACEHOLDER = `${RECOVERY_PREFIX}-••••-••••-…-••••`
 
 export type DirectoryCandidateResult = DirectoryInspectionResult | { readonly kind: 'invalid-path' }
@@ -1398,6 +1399,7 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
 }
 
 export class CabinetSettingTab extends PluginSettingTab {
+  override icon = CABINET_ICON_ID
   private readonly controller: CabinetSettingsController
   private root: Root | null = null
   private hostEl: HTMLDivElement | null = null

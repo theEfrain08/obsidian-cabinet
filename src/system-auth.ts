@@ -5,12 +5,7 @@ import zhCNLocale from './locales/zh-CN.json'
 
 export type SystemAuthLanguage = 'en' | 'zh-CN'
 
-export type SystemAuthReasonKey =
-  | 'view-secret'
-  | 'enable-auth'
-  | 'disable-auth'
-  | 'view-recovery'
-  | 'verify-host'
+export type SystemAuthReasonKey = 'view-secret' | 'enable-auth' | 'disable-auth' | 'view-recovery'
 
 export const SYSTEM_AUTH_REASONS_BY_LOCALE: Readonly<
   Record<SystemAuthLanguage, Readonly<Record<SystemAuthReasonKey, string>>>
@@ -19,7 +14,7 @@ export const SYSTEM_AUTH_REASONS_BY_LOCALE: Readonly<
   'zh-CN': Object.freeze({ ...zhCNLocale.systemAuth.reasons })
 })
 
-export type SystemAuthBiometryType = 'none' | 'touch-id' | 'face-id' | 'optic-id' | 'unknown'
+type SystemAuthBiometryType = 'none' | 'touch-id' | 'face-id' | 'optic-id' | 'unknown'
 
 export interface SystemAuthCapability {
   readonly supported: boolean

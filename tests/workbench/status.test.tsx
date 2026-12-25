@@ -5,15 +5,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ConfigManager } from '@/ConfigManager'
 import { createCabinetI18n } from '@/i18n'
+import zhCNLocale from '@/locales/zh-CN.json'
 import { CabinetSettingsPanel } from '@/settings'
 import type { CabinetSettingsController } from '@/settings'
 import { createCabinetStore } from '@/store'
-import { createStubSystemAuthProvider } from '@/system-auth'
-import type { SystemAuthOutcome, SystemAuthProvider } from '@/system-auth'
+import type { SystemAuthProvider } from '@/system-auth'
 import { Workbench } from '@/Workbench'
 import type { WorkbenchActions } from '@/Workbench'
 
-import { cleanupWorkbench, findDetailRow } from './fixtures'
+import { cleanupWorkbench, findDetailRow, openRecordDetail } from './fixtures'
 
 afterEach(cleanupWorkbench)
 
@@ -32,17 +32,13 @@ function makeSupportedSystemAuth(): SystemAuthProvider {
 }
 
 describe('Workbench status and settings', () => {
-  it('shows the unconfigured directory, pane count, main window label, and unsupported OS notice without toggles', async () => {
+  it('shows the unconfigured directory guidance without diagnostic chrome or toggles', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      const i18n = createCabinetI18n('zh-CN')
+      const i18n = createCabinetI18n('en')
       const store = createCabinetStore()
       store.getState().setOpenPaneCount(1)
-      const systemAuth = createStubSystemAuthProvider('darwin')
       const onLockSession = vi.fn<() => void>()
-      const onTestSystemAuth = vi.fn<() => Promise<SystemAuthOutcome>>(() =>
-        Promise.resolve({ ok: false, reason: 'unimplemented' })
-      )
       const onOpenSettings = vi.fn<() => void>()
 
       const { container, unmount } = render(
@@ -50,10 +46,7 @@ describe('Workbench status and settings', () => {
           <div className="cb-root">
             <Workbench
               store={store}
-              isPopoutWindow={false}
-              systemAuth={systemAuth}
               onLockSession={onLockSession}
-              onTestSystemAuth={onTestSystemAuth}
               onOpenSettings={onOpenSettings}
             />
           </div>
@@ -61,28 +54,33 @@ describe('Workbench status and settings', () => {
       )
 
       expect(screen.getByRole('heading', { name: /Cabinet/i })).toBeTruthy()
-      expect(screen.getByText('未配置目录')).toBeTruthy()
-      expect(screen.getByText('新建目录')).toBeTruthy()
-      expect(screen.getByText('使用已有目录')).toBeTruthy()
-      expect(screen.getByText(/填写包含 _config 和 records/)).toBeTruthy()
-      expect(screen.getByText(/已打开面板：1/)).toBeTruthy()
-      expect(screen.getByText(/主窗口/)).toBeTruthy()
-      expect(await screen.findByText(/当前设备暂时无法使用系统身份验证/)).toBeTruthy()
+      expect(screen.getByText('Data directory status')).toBeTruthy()
+      expect(screen.getByText('New directory')).toBeTruthy()
+      expect(screen.getByText('Existing directory')).toBeTruthy()
+      expect(
+        screen.getByText(/Enter the path to the Cabinet folder containing _config and records/)
+      ).toBeTruthy()
+
+      expect(screen.queryByText(/open pane/i)).toBeNull()
+      expect(screen.queryByText(/Main window/)).toBeNull()
+      expect(screen.queryByText(/Test system authentication/)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Directory and verification' })).toBeNull()
 
       expect(screen.queryByRole('switch')).toBeNull()
       expect(screen.queryByRole('checkbox')).toBeNull()
       expect(container.querySelector('input[type="checkbox"]')).toBeNull()
 
-      fireEvent.click(screen.getByRole('button', { name: /设置/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'More' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Settings' }))
       expect(onOpenSettings).toHaveBeenCalledTimes(1)
-      expect(onTestSystemAuth).not.toHaveBeenCalled()
 
       await act(async () => {
-        await i18n.changeLanguage('en')
+        await i18n.changeLanguage('zh-CN')
       })
-      expect(screen.getByText('No directory configured')).toBeTruthy()
-      expect(screen.getByText('New directory')).toBeTruthy()
-      expect(screen.getByText('Existing directory')).toBeTruthy()
+      const card = zhCNLocale.workbench.directoryCard
+      expect(screen.getByText(card.title)).toBeTruthy()
+      expect(screen.getByText(card.newDirectory)).toBeTruthy()
+      expect(screen.getByText(card.existingDirectory)).toBeTruthy()
 
       unmount()
       expect(consoleErrorSpy).not.toHaveBeenCalled()
@@ -91,113 +89,11 @@ describe('Workbench status and settings', () => {
     }
   })
 
-  it('shows popout window indicator, manual auth test flow, blur clearing, and lock action without toggles', async () => {
+  it('keeps the ready header silent when authorized & locked, and surfaces lock/recovery actions only when needed', () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const store = createCabinetStore()
       store.getState().setOpenPaneCount(2)
-      store.getState().setDirectoryLoaded({
-        directoryPath: 'Cabinet',
-        schema: {
-          format: 'template-records',
-          version: 1,
-          options: {},
-          lists: {},
-          fields: {},
-          templates: {}
-        },
-        views: { version: 1, defaultView: 'all', views: [] },
-        settings: { version: 1, language: 'zh-CN', requireSystemAuth: true },
-        settingsRaw: '{"version":1,"language":"zh-CN","requireSystemAuth":true}\n',
-        vaultKeyMeta: { keyId: '0123456789abcdef0123456789abcdef', mtime: 100 },
-        recordsByPath: {},
-        snapshotsByPath: {},
-        hasEncryptedData: false,
-        deviceAuthorized: true,
-        viewVerified: true
-      })
-
-      const systemAuth = makeSupportedSystemAuth()
-      const onLockSession = vi.fn<() => void>()
-      const onTestSystemAuth = vi.fn<() => Promise<SystemAuthOutcome>>(() =>
-        Promise.resolve({ ok: true })
-      )
-      const onOpenSettings = vi.fn<() => void>()
-
-      const { container, unmount } = render(
-        <I18nextProvider i18n={createCabinetI18n('zh-CN')}>
-          <div className="cb-root">
-            <Workbench
-              store={store}
-              isPopoutWindow={true}
-              systemAuth={systemAuth}
-              onLockSession={onLockSession}
-              onTestSystemAuth={onTestSystemAuth}
-              onOpenSettings={onOpenSettings}
-            />
-          </div>
-        </I18nextProvider>
-      )
-
-      fireEvent.click(screen.getByRole('button', { name: '目录与验证状态' }))
-      expect(screen.getByText(/独立窗口/)).toBeTruthy()
-      expect(screen.getByText(/已打开面板：2/)).toBeTruthy()
-      expect(await screen.findByText('Touch ID')).toBeTruthy()
-      expect(onTestSystemAuth).not.toHaveBeenCalled()
-
-      // Still zero switches/checkboxes in Workbench
-      expect(screen.queryByRole('switch')).toBeNull()
-      expect(screen.queryByRole('checkbox')).toBeNull()
-      expect(container.querySelector('input[type="checkbox"]')).toBeNull()
-
-      // Manual auth test button
-      fireEvent.click(screen.getByRole('button', { name: '测试系统身份验证' }))
-      await waitFor(() => {
-        expect(onTestSystemAuth).toHaveBeenCalledTimes(1)
-        expect(screen.getByText('成功')).toBeTruthy()
-      })
-
-      // Window blur clears displayed test outcome
-      act(() => {
-        store.getState().notifyWindowBlur()
-      })
-      await waitFor(() => {
-        expect(screen.queryByText('成功')).toBeNull()
-      })
-
-      // Lock button invokes onLockSession
-      fireEvent.click(screen.getByRole('button', { name: '锁定查看会话' }))
-      expect(onLockSession).toHaveBeenCalledTimes(1)
-
-      unmount()
-      expect(consoleErrorSpy).not.toHaveBeenCalled()
-    } finally {
-      consoleErrorSpy.mockRestore()
-    }
-  })
-
-  it('renders English copy, badges, buttons, and CLDR plurals for 0, 1, and 2 records & open panes', async () => {
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    try {
-      const store = createCabinetStore()
-      const baseRecord = {
-        path: 'Cabinet/records/r1.md',
-        recordId: '0123456789abcdef0123456789abcdef',
-        recordType: 'record' as const,
-        recordVersion: 1 as const,
-        templateId: 't1',
-        fields: {},
-        unknownProperties: {},
-        localFields: [],
-        issues: []
-      }
-      const secondRecord = {
-        ...baseRecord,
-        path: 'Cabinet/records/r2.md',
-        recordId: 'fedcba9876543210fedcba9876543210'
-      }
-
-      store.getState().setOpenPaneCount(1)
       store.getState().setDirectoryLoaded({
         directoryPath: 'Cabinet',
         schema: {
@@ -216,89 +112,121 @@ describe('Workbench status and settings', () => {
         snapshotsByPath: {},
         hasEncryptedData: false,
         deviceAuthorized: true,
-        viewVerified: true
+        viewVerified: false
       })
 
-      const systemAuth = makeSupportedSystemAuth()
+      const onLockSession = vi.fn<() => void>()
+      const onOpenSettings = vi.fn<() => void>()
+
+      const { container, unmount } = render(
+        <I18nextProvider i18n={createCabinetI18n('en')}>
+          <div className="cb-root">
+            <Workbench
+              store={store}
+              onLockSession={onLockSession}
+              onOpenSettings={onOpenSettings}
+            />
+          </div>
+        </I18nextProvider>
+      )
+
+      // Normal authorized & locked state stays silent without diagnostic badges
+      expect(screen.getByRole('heading', { name: 'Cabinet' })).toBeTruthy()
+      expect(screen.queryByText('Authorized')).toBeNull()
+      expect(screen.queryByText(/Pop-out window/)).toBeNull()
+      expect(screen.queryByText(/Main window/)).toBeNull()
+      expect(screen.queryByText(/open pane/i)).toBeNull()
+      expect(screen.queryByText(/0 records/)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Directory and verification' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Test system authentication' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Lock viewing session' })).toBeNull()
+
+      // Still zero switches/checkboxes in Workbench
+      expect(screen.queryByRole('switch')).toBeNull()
+      expect(screen.queryByRole('checkbox')).toBeNull()
+      expect(container.querySelector('input[type="checkbox"]')).toBeNull()
+
+      // Active verified session surfaces the lock button
+      act(() => {
+        store.getState().setProtectionFlags({ viewVerified: true })
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Lock viewing session' }))
+      expect(onLockSession).toHaveBeenCalledTimes(1)
+
+      // Unauthorized device surfaces clickable recovery trigger to Settings
+      act(() => {
+        store.getState().setProtectionFlags({ deviceAuthorized: false, viewVerified: false })
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Device not authorized' }))
+      expect(onOpenSettings).toHaveBeenCalledTimes(1)
+
+      unmount()
+      expect(consoleErrorSpy).not.toHaveBeenCalled()
+    } finally {
+      consoleErrorSpy.mockRestore()
+    }
+  })
+
+  it('renders clean English header actions across normal, verified, and unauthorized states', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const store = createCabinetStore()
+      store.getState().setDirectoryLoaded({
+        directoryPath: 'Cabinet',
+        schema: {
+          format: 'template-records',
+          version: 1,
+          options: {},
+          lists: {},
+          fields: {},
+          templates: {}
+        },
+        views: { version: 1, defaultView: 'all', views: [] },
+        settings: { version: 1, language: 'en', requireSystemAuth: true },
+        settingsRaw: '{"version":1,"language":"en","requireSystemAuth":true}\n',
+        vaultKeyMeta: { keyId: '0123456789abcdef0123456789abcdef', mtime: 100 },
+        recordsByPath: {},
+        snapshotsByPath: {},
+        hasEncryptedData: false,
+        deviceAuthorized: true,
+        viewVerified: false
+      })
+
+      const onLockSession = vi.fn<() => void>()
+      const onOpenSettings = vi.fn<() => void>()
       const { unmount } = render(
         <I18nextProvider i18n={createCabinetI18n('en')}>
           <div className="cb-root">
             <Workbench
               store={store}
-              isPopoutWindow={false}
-              systemAuth={systemAuth}
-              onLockSession={vi.fn<() => void>()}
-              onTestSystemAuth={vi.fn<() => Promise<SystemAuthOutcome>>(() =>
-                Promise.resolve({ ok: true })
-              )}
-              onOpenSettings={vi.fn<() => void>()}
+              onLockSession={onLockSession}
+              onOpenSettings={onOpenSettings}
             />
           </div>
         </I18nextProvider>
       )
 
       expect(screen.getByRole('heading', { name: 'Cabinet' })).toBeTruthy()
-      fireEvent.click(screen.getByRole('button', { name: 'Directory and verification' }))
-      expect(screen.getByText('Main window')).toBeTruthy()
-      expect(screen.getByText('1 open pane')).toBeTruthy()
-      expect(screen.getByText('0 records')).toBeTruthy()
-      expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy()
-      expect(screen.getByRole('button', { name: 'Lock viewing session' })).toBeTruthy()
-      expect(await screen.findByText('System authentication available')).toBeTruthy()
-      expect(await screen.findByRole('button', { name: 'Test system authentication' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'More' }))
+      expect(await screen.findByRole('menuitem', { name: 'Settings' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'More' }))
+      expect(screen.queryByText('Authorized')).toBeNull()
+      expect(screen.queryByText('Main window')).toBeNull()
+      expect(screen.queryByText(/open pane/i)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Directory and verification' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Test system authentication' })).toBeNull()
 
       act(() => {
-        store.getState().setOpenPaneCount(2)
-        store.getState().setDirectoryLoaded({
-          directoryPath: 'Cabinet',
-          schema: {
-            format: 'template-records',
-            version: 1,
-            options: {},
-            lists: {},
-            fields: {},
-            templates: {}
-          },
-          views: { version: 1, defaultView: 'all', views: [] },
-          settings: { version: 1, language: 'en', requireSystemAuth: true },
-          settingsRaw: '{"version":1,"language":"en","requireSystemAuth":true}\n',
-          vaultKeyMeta: { keyId: '0123456789abcdef0123456789abcdef', mtime: 100 },
-          recordsByPath: { [baseRecord.path]: baseRecord },
-          snapshotsByPath: {},
-          hasEncryptedData: false,
-          deviceAuthorized: true,
-          viewVerified: true
-        })
+        store.getState().setProtectionFlags({ viewVerified: true })
       })
-      expect(screen.getByText('1 record')).toBeTruthy()
-      expect(screen.getByText('2 open panes')).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Lock viewing session' }))
+      expect(onLockSession).toHaveBeenCalledTimes(1)
 
       act(() => {
-        store.getState().setDirectoryLoaded({
-          directoryPath: 'Cabinet',
-          schema: {
-            format: 'template-records',
-            version: 1,
-            options: {},
-            lists: {},
-            fields: {},
-            templates: {}
-          },
-          views: { version: 1, defaultView: 'all', views: [] },
-          settings: { version: 1, language: 'en', requireSystemAuth: true },
-          settingsRaw: '{"version":1,"language":"en","requireSystemAuth":true}\n',
-          vaultKeyMeta: { keyId: '0123456789abcdef0123456789abcdef', mtime: 100 },
-          recordsByPath: {
-            [baseRecord.path]: baseRecord,
-            [secondRecord.path]: secondRecord
-          },
-          snapshotsByPath: {},
-          hasEncryptedData: false,
-          deviceAuthorized: true,
-          viewVerified: true
-        })
+        store.getState().setProtectionFlags({ deviceAuthorized: false, viewVerified: false })
       })
-      expect(screen.getByText('2 records')).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Device not authorized' }))
+      expect(onOpenSettings).toHaveBeenCalledTimes(1)
 
       unmount()
       expect(consoleErrorSpy).not.toHaveBeenCalled()
@@ -393,20 +321,16 @@ describe('Workbench status and settings', () => {
         <div className="cb-root">
           <Workbench
             store={store}
-            isPopoutWindow={false}
-            systemAuth={makeSupportedSystemAuth()}
             actions={actions}
             onLockSession={vi.fn<() => void>()}
-            onTestSystemAuth={vi.fn<() => Promise<SystemAuthOutcome>>(() =>
-              Promise.resolve({ ok: true })
-            )}
             onOpenSettings={vi.fn<() => void>()}
           />
         </div>
       </I18nextProvider>
     )
 
-    // Reveal initial secret
+    // Open detail drawer and reveal initial secret
+    await openRecordDetail()
     fireEvent.click(screen.getByRole('button', { name: 'Show Password' }))
     await waitFor(() => expect(screen.getByText('SECRET-ONE')).toBeTruthy())
     expect(decryptField).toHaveBeenCalledTimes(1)
@@ -638,13 +562,8 @@ describe('Workbench status and settings', () => {
         <div className="cb-root">
           <Workbench
             store={store}
-            isPopoutWindow={false}
-            systemAuth={makeSupportedSystemAuth()}
             actions={actions}
             onLockSession={vi.fn<() => void>()}
-            onTestSystemAuth={vi.fn<() => Promise<SystemAuthOutcome>>(() =>
-              Promise.resolve({ ok: true })
-            )}
             onOpenSettings={vi.fn<() => void>()}
           />
         </div>

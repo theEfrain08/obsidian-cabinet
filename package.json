@@ -2,18 +2,22 @@
   "name": "obsidian-cabinet",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "author": "Efrain",
   "type": "module",
   "scripts": {
+    "prepare": "simple-git-hooks",
     "dev": "vite build --watch --mode development",
     "build": "vite build",
     "build:release": "vite build --mode release",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
+    "knip": "knip",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
-    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck",
+    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm knip",
+    "check:all": "pnpm check && pnpm test",
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:release": "node scripts/verify-release.ts",
@@ -47,15 +51,26 @@
     "@vitejs/plugin-react": "^6.3.1",
     "eslint-plugin-better-tailwindcss": "^4.12.0",
     "happy-dom": "^21.0.4",
+    "knip": "^6.58.0",
+    "lint-staged": "^17.7.1",
     "obsidian": "1.16.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "oxlint-tsgolint": "^7.0.2009",
     "postcss": "8.5.35",
+    "simple-git-hooks": "^2.14.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm exec lint-staged",
+    "pre-push": "pnpm run check:all",
+    "preserveUnused": true
+  },
+  "lint-staged": {
+    "*": "oxfmt --write --no-error-on-unmatched-pattern"
   },
   "engines": {
     "node": ">=26"

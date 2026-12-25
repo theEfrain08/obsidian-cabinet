@@ -38,8 +38,6 @@ export const BUILTIN_ICON_IDS = [
   'cpu'
 ] as const
 
-export type BuiltinIconId = (typeof BUILTIN_ICON_IDS)[number]
-
 const BUILTIN_ICON_MAP: Readonly<Record<string, LucideIcon>> = {
   globe: Globe,
   cloud: Cloud,
@@ -58,8 +56,6 @@ const BUILTIN_ICON_MAP: Readonly<Record<string, LucideIcon>> = {
 }
 
 export const OPTION_COLOR_KEYS = ['orange', 'blue', 'green', 'red', 'purple', 'teal'] as const
-
-export type OptionColorKey = (typeof OPTION_COLOR_KEYS)[number]
 
 export const OPTION_COLOR_CHIP_CLASSES: Readonly<Record<string, string>> = {
   orange: 'data-pressed:border-cb-warn/50 data-pressed:bg-cb-warn-bg data-pressed:text-cb-warn',

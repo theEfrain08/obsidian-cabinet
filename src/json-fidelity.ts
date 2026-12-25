@@ -5,21 +5,21 @@ export class JsonFidelityError extends Error {
   }
 }
 
-export interface JsonAstNull {
+interface JsonAstNull {
   readonly kind: 'null'
 }
 
-export interface JsonAstBoolean {
+interface JsonAstBoolean {
   readonly kind: 'boolean'
   readonly value: boolean
 }
 
-export interface JsonAstNumber {
+interface JsonAstNumber {
   readonly kind: 'number'
   readonly raw: string
 }
 
-export interface JsonAstString {
+interface JsonAstString {
   readonly kind: 'string'
   readonly value: string
 }
@@ -29,7 +29,7 @@ export interface JsonAstArray {
   readonly items: readonly JsonAstNode[]
 }
 
-export interface JsonAstObjectEntry {
+interface JsonAstObjectEntry {
   readonly key: string
   readonly value: JsonAstNode
 }

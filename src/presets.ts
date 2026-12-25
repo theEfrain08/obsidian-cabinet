@@ -17,7 +17,7 @@ export type PresetLanguage = 'en' | 'zh-CN'
 
 export type BuiltinPresetId = 'login-account' | 'email-account' | 'access-key'
 
-export type QuickFieldPresetId = 'tags' | 'port' | 'endpoint' | 'private-key' | 'recovery-codes'
+type QuickFieldPresetId = 'tags' | 'port' | 'endpoint' | 'private-key' | 'recovery-codes'
 
 export const BUILTIN_TEMPLATE_PRESET_IDS: readonly BuiltinPresetId[] = [
   'login-account',
@@ -74,7 +74,7 @@ export const QUICK_FIELD_PRESETS: readonly QuickFieldPreset[] = [
   }
 ]
 
-export interface PresetOptionSpec {
+interface PresetOptionSpec {
   readonly key: string
   readonly value: Readonly<Record<PresetLanguage, string>>
   readonly color?: string
@@ -83,14 +83,14 @@ export interface PresetOptionSpec {
   readonly enabled?: boolean
 }
 
-export interface PresetListSpec {
+interface PresetListSpec {
   readonly key: string
   readonly name: Readonly<Record<PresetLanguage, string>>
   readonly kind: OptionListKind
   readonly items: readonly PresetOptionSpec[]
 }
 
-export interface PresetFieldSpec {
+interface PresetFieldSpec {
   readonly key: string
   readonly name: Readonly<Record<PresetLanguage, string>>
   readonly kind: FieldKind
@@ -105,7 +105,7 @@ export interface PresetFieldSpec {
   readonly includeTimezone?: boolean
 }
 
-export interface PresetTemplateFieldUsageSpec {
+interface PresetTemplateFieldUsageSpec {
   readonly fieldKey: string
   readonly label?: Readonly<Record<PresetLanguage, string>>
   readonly description?: Readonly<Record<PresetLanguage, string>>
@@ -120,7 +120,7 @@ export interface PresetTemplateFieldUsageSpec {
   readonly includeTimezone?: boolean
 }
 
-export interface LocalizedPresetList {
+interface LocalizedPresetList {
   readonly key: string
   readonly name: string
   readonly kind: OptionListKind

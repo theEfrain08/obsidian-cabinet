@@ -1,5 +1,7 @@
+import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { performance } from 'node:perf_hooks'
+import { isDeepStrictEqual } from 'node:util'
 
 import type { VaultIO } from '../src/directory.ts'
 import type { ParsedRecord, SchemaConfig, ViewsConfig } from '../src/records.ts'
@@ -53,8 +55,8 @@ const LOGIN_COUNT = 2000
 const EMAIL_COUNT = 1050
 const ACCESS_KEY_COUNT = 2000
 const TOTAL_RECORDS = LOGIN_COUNT + EMAIL_COUNT + ACCESS_KEY_COUNT
-const PLATFORMS = ['阿里云', '腾讯云', 'AWS', 'Cloudflare', 'GitHub', 'OpenAI'] as const
-const ENVS = ['生产', '预发', '测试'] as const
+const PLATFORMS = ['Aliyun', 'Tencent Cloud', 'AWS', 'Cloudflare', 'GitHub', 'OpenAI'] as const
+const ENVS = ['Production', 'Staging', 'Development'] as const
 const BENCH_KEY_ITERATIONS = 100_000
 
 function createLcg(seed: number): () => number {
@@ -78,6 +80,7 @@ interface BenchMemoryVault {
   readonly counters: { reads: number; stats: number; lists: number; writes: number }
   resetCounters: () => void
   seedText: (path: string, content: string) => void
+  removeExternal: (path: string) => void
 }
 
 function createBenchVault(): BenchMemoryVault {
@@ -141,7 +144,10 @@ function createBenchVault(): BenchMemoryVault {
       files.set(p, { content, mtime: clock })
       return Promise.resolve()
     },
-    writeBinary: () => Promise.resolve(),
+    writeBinary: () => {
+      counters.writes += 1
+      return Promise.reject(new Error('No binary assets in benchmark'))
+    },
     process: (p, fn) => {
       counters.reads += 1
       const entry = files.get(p)
@@ -153,10 +159,12 @@ function createBenchVault(): BenchMemoryVault {
       return Promise.resolve(next)
     },
     mkdir: (p) => {
+      counters.writes += 1
       folders.add(p)
       return Promise.resolve()
     },
     remove: (p) => {
+      counters.writes += 1
       files.delete(p)
       return Promise.resolve()
     }
@@ -174,6 +182,9 @@ function createBenchVault(): BenchMemoryVault {
     seedText: (p, content) => {
       clock += 1
       files.set(p, { content, mtime: clock })
+    },
+    removeExternal: (p) => {
+      files.delete(p)
     }
   }
 }
@@ -198,7 +209,7 @@ async function seedVault(bench: BenchMemoryVault): Promise<{
   readonly sampleRecordPath: string
   readonly keyId: string
 }> {
-  const starter = buildStarterPresetConfigs('zh-CN')
+  const starter = buildStarterPresetConfigs('en')
   const schema: SchemaConfig = {
     ...starter.schema,
     format: SCHEMA_FORMAT,
@@ -212,7 +223,7 @@ async function seedVault(bench: BenchMemoryVault): Promise<{
   bench.seedText('Cabinet/_config/views.json', `${JSON.stringify(views, null, 2)}\n`)
   bench.seedText(
     'Cabinet/_config/settings.json',
-    `${JSON.stringify({ version: 1, language: 'zh-CN', requireSystemAuth: false }, null, 2)}\n`
+    `${JSON.stringify({ version: 1, language: 'en', requireSystemAuth: false }, null, 2)}\n`
   )
   bench.seedText('Cabinet/_config/vault-key.md', bundle.markdown)
 
@@ -223,8 +234,8 @@ async function seedVault(bench: BenchMemoryVault): Promise<{
   const addBatch = (count: number, templateId: string, indexOffset: number) => {
     for (let i = 0; i < count; i += 1) {
       const idx = indexOffset + i
-      const platform = PLATFORMS[idx % PLATFORMS.length] ?? '阿里云'
-      const env = ENVS[idx % ENVS.length] ?? '生产'
+      const platform = PLATFORMS[idx % PLATFORMS.length] ?? 'Aliyun'
+      const env = ENVS[idx % ENVS.length] ?? 'Production'
       const withLocal = idx % 4 === 0
       const withEnc = templateId === 't_access_key' || idx % 4 === 0
       const created = createRecordMarkdown({
@@ -268,7 +279,7 @@ async function seedVault(bench: BenchMemoryVault): Promise<{
               localFields: [
                 {
                   id: `x_${String(idx).padStart(6, '0')}`,
-                  name: '工单号',
+                  name: 'Ticket ID',
                   kind: 'text',
                   value: `OPS-${idx}`
                 }
@@ -350,6 +361,8 @@ async function main(): Promise<void> {
     }
     indexEntries = Object.values(store.getState().derivedByPath).map((d) => d.searchEntry)
     openSamples.push(performance.now() - t0)
+    assert.equal(bench.counters.writes, 0, 'Opening the directory must not write to the vault')
+    assert.equal(indexEntries.length, TOTAL_RECORDS, 'Expected all records to be indexed')
     openCounts = { ...bench.counters }
     loadedRecords = loaded.recordsByPath
     loadedSnapshots = loaded.snapshotsByPath
@@ -387,6 +400,12 @@ async function main(): Promise<void> {
       throw new Error('Benchmark records must be readable in the current Cabinet format.')
     }
     confirmSamples.push(performance.now() - t0)
+    assert.equal(
+      bench.counters.writes,
+      0,
+      'Confirming an existing directory must not write to the vault'
+    )
+    assert.equal(Object.keys(loaded.recordsByPath).length, TOTAL_RECORDS)
     confirmCounts = { ...bench.counters }
   }
   console.info(
@@ -398,11 +417,11 @@ async function main(): Promise<void> {
   let searchHits = 0
   for (let run = 0; run < 15; run += 1) {
     const t0 = performance.now()
-    searchHits = indexEntries.filter((entry) => matchesSearchQuery(entry, '阿里云 ops-')).length
+    searchHits = indexEntries.filter((entry) => matchesSearchQuery(entry, 'Aliyun ops-')).length
     searchSamples.push(performance.now() - t0)
   }
   console.info(
-    `  3. Cross-field search ("阿里云 ops-"): ${formatStats(searchSamples)} | hits=${searchHits}`
+    `  3. Cross-field search ("Aliyun ops-"): ${formatStats(searchSamples)} | hits=${searchHits}`
   )
 
   // 4. Merged Cloud table model + Schwartzian sort (4,000 rows) + exact parity check
@@ -472,9 +491,11 @@ async function main(): Promise<void> {
   let patchCounts = { reads: 0, stats: 0, lists: 0, writes: 0 }
   let unchangedRefs = 0
   let rebuiltRefs = 0
+  let latestMemo = ''
   for (let run = 0; run < 15; run += 1) {
     bench.resetCounters()
     const prevDerived = store.getState().derivedByPath
+    latestMemo = `updated memo run ${run}`
     const t0 = performance.now()
     // oxlint-disable-next-line eslint/no-await-in-loop
     const patched = await applyRecordPatchInDirectory(
@@ -485,7 +506,7 @@ async function main(): Promise<void> {
       schema,
       {
         fields: {
-          f_memo: { op: 'set', value: `updated memo run ${run}` }
+          f_memo: { op: 'set', value: latestMemo }
         }
       }
     )
@@ -495,12 +516,13 @@ async function main(): Promise<void> {
     store.getState().updateRecord(patched.record, patched.snapshot)
     storePatchSamples.push(tPatch + (performance.now() - tStore0))
     const nextDerived = store.getState().derivedByPath
-    if (run === 0) {
-      for (const p of Object.keys(prevDerived)) {
-        if (prevDerived[p] === nextDerived[p]) unchangedRefs += 1
-        else rebuiltRefs += 1
-      }
-    }
+    const rebuilt = Object.keys(prevDerived).filter((p) => prevDerived[p] !== nextDerived[p])
+    assert.deepEqual(rebuilt, [sampleRecordPath], 'Only the edited record should be reindexed')
+    assert.equal(Object.keys(nextDerived).length, TOTAL_RECORDS)
+    assert.equal(patched.record.fields.f_memo?.value, latestMemo)
+    assert.equal(bench.counters.writes, 1, 'Expected one record write')
+    rebuiltRefs = rebuilt.length
+    unchangedRefs = TOTAL_RECORDS - rebuiltRefs
     patchCounts = { ...bench.counters }
     currentSnap = patched.snapshot
   }
@@ -532,6 +554,7 @@ async function main(): Promise<void> {
       saveDirectoryViews(bench.io, 'Cabinet', nextViews, activeViewsRaw)
     )
     widthSamples.push(performance.now() - t0)
+    assert.equal(bench.counters.writes, 1, 'Expected one views.json write')
     widthCounts = { ...bench.counters }
     activeViews = nextViews
   }
@@ -542,27 +565,28 @@ async function main(): Promise<void> {
   // 7. Mount + external change reconciliation (1 modified + 1 created + 1 deleted during load) vs full scan parity
   const extModifyPath = sampleRecordPath
   const allLoadedPaths = Object.keys(loadedRecords).toSorted()
-  const extDeletePath = allLoadedPaths[allLoadedPaths.length - 1]
+  const extDeletePath = allLoadedPaths.findLast((p) => p !== extModifyPath)
   if (!extDeletePath) throw new Error('Expected at least one loaded record for delete')
   const extCreatePath = 'Cabinet/records/bench-ext-created.md'
-  const origModifyRaw = loadedSnapshots[extModifyPath]?.rawContent
-  const origModifyId = loadedSnapshots[extModifyPath]?.recordId
+  const origModifyRaw = currentSnap.rawContent
+  const origModifyId = currentSnap.recordId
   const origDeleteRaw = loadedSnapshots[extDeletePath]?.rawContent
   if (!origModifyRaw || !origModifyId || !origDeleteRaw) {
     throw new Error('Expected snapshots for external change bench')
   }
+  const extCreateId = 'deadbeefdeadbeefdeadbeefdeadbeef'
+  const extModifyRaw = origModifyRaw.replace(latestMemo, 'ext-load-updated')
   const extCreateRaw = origModifyRaw
-    .replace(origModifyId, 'deadbeefdeadbeefdeadbeefdeadbeef')
-    .replace('updated memo run 14', 'created during load')
+    .replace(origModifyId, extCreateId)
+    .replace(latestMemo, 'created during load')
   const reconcileSamples: number[] = []
   let reconcileCounts = { reads: 0, stats: 0, lists: 0, writes: 0 }
-  let parityOk = false
 
   const runReconcilePass = async (run: number): Promise<void> => {
     if (run >= 5) return
     bench.seedText(extModifyPath, origModifyRaw)
     bench.seedText(extDeletePath, origDeleteRaw)
-    await bench.io.remove(extCreatePath)
+    bench.removeExternal(extCreatePath)
     bench.resetCounters()
     const t0 = performance.now()
     const inspection = await inspectDataDirectory(bench.io, 'Cabinet', {
@@ -579,9 +603,9 @@ async function main(): Promise<void> {
       inspection.vaultKey.keyId
     )
     // Simulate external modify + create + delete occurring during loading
-    bench.seedText(extModifyPath, origModifyRaw.replace('updated memo run 14', 'ext-load-updated'))
+    bench.seedText(extModifyPath, extModifyRaw)
     bench.seedText(extCreatePath, extCreateRaw)
-    await bench.io.remove(extDeletePath)
+    bench.removeExternal(extDeletePath)
     const dirtyPaths = [extModifyPath, extCreatePath, extDeletePath]
     const working: Record<string, ParsedRecord> = { ...loaded.recordsByPath }
     await Promise.all(
@@ -603,23 +627,38 @@ async function main(): Promise<void> {
     const finalized = finalizeLoadedRecords(working, inspection.vaultKey.keyId)
     reconcileSamples.push(performance.now() - t0)
     reconcileCounts = { ...bench.counters }
-    if (run === 4) {
-      const full = await loadDirectoryRecords(
-        bench.io,
-        'Cabinet',
-        inspection.schema,
-        inspection.vaultKey.keyId
-      )
-      const recKeys = Object.keys(finalized.recordsByPath).toSorted()
-      const fullKeys = Object.keys(full.recordsByPath).toSorted()
-      parityOk =
-        recKeys.length === fullKeys.length && recKeys.every((k, idx) => k === fullKeys[idx])
-    }
+    assert.equal(reconcileCounts.writes, 0, 'Reconciliation must not write to the vault')
+    assert.equal(loaded.recordsByPath[extModifyPath]?.fields.f_memo?.value, latestMemo)
+    assert.equal(finalized.recordsByPath[extModifyPath]?.fields.f_memo?.value, 'ext-load-updated')
+    assert.equal(finalized.recordsByPath[extCreatePath]?.recordId, extCreateId)
+    assert.equal(
+      finalized.recordsByPath[extCreatePath]?.fields.f_memo?.value,
+      'created during load'
+    )
+    assert.ok(loaded.recordsByPath[extDeletePath])
+    assert.equal(finalized.recordsByPath[extDeletePath], undefined)
+
+    // The reference scan is outside the timed section and its I/O counters.
+    const full = await loadDirectoryRecords(
+      bench.io,
+      'Cabinet',
+      inspection.schema,
+      inspection.vaultKey.keyId
+    )
+    assert.equal(full.unreadablePaths.length, 0)
+    assert.equal(full.versionError, undefined)
+    assert.ok(
+      isDeepStrictEqual(finalized.recordsByPath, full.recordsByPath),
+      'Reconciled records differ from full scan'
+    )
+    assert.equal(finalized.hasEncryptedData, full.hasEncryptedData)
+    assert.deepEqual(finalized.mismatchedKeyPaths, full.mismatchedKeyPaths)
+    assert.equal(finalized.versionError, full.versionError)
     await runReconcilePass(run + 1)
   }
   await runReconcilePass(0)
   console.info(
-    `  7. Startup open + external change (mod/add/del): ${formatStats(reconcileSamples)} | reads=${reconcileCounts.reads} stats=${reconcileCounts.stats} lists=${reconcileCounts.lists} writes=${reconcileCounts.writes} | parity=${parityOk}`
+    `  7. Startup open + external change (mod/add/del): ${formatStats(reconcileSamples)} | reads=${reconcileCounts.reads} stats=${reconcileCounts.stats} lists=${reconcileCounts.lists} writes=${reconcileCounts.writes} | parity=true`
   )
 }
 

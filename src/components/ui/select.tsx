@@ -8,7 +8,7 @@ import { cn } from './cn'
 
 export const SelectPortal = createContext<HTMLElement | null>(null)
 
-export interface SelectItemOption {
+interface SelectItemOption {
   readonly value: string
   readonly label: string
   readonly leading?: ReactNode
@@ -81,7 +81,7 @@ function Picker({
         type="button"
         data-slot="select"
         className={cn(
-          'group/select inline-flex h-9 max-w-full min-w-0 items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-control-edge bg-cb-bg px-2.5 text-left text-[13px] text-cb-ink transition-colors outline-none hover:border-cb-control-edge-hover disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive data-popup-open:border-cb-accent',
+          'group/select inline-flex h-9 max-w-full min-w-0 items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-control-edge bg-cb-bg px-2.5 text-left text-[13px] text-cb-ink transition-colors outline-none hover:border-cb-control-edge-hover disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive data-popup-open:border-cb-control-edge-focus',
           className
         )}
       >
@@ -120,7 +120,7 @@ function Picker({
                   value={item.value}
                   label={item.label}
                   data-value={item.value}
-                  className="relative z-0 flex min-h-8 cursor-pointer items-center gap-2 rounded-cb-item px-2.5 py-1.5 text-[13px] outline-none select-none data-highlighted:bg-cb-soft data-selected:font-cb-body data-selected:text-cb-accent"
+                  className="relative flex min-h-8 cursor-pointer items-center gap-2 rounded-cb-item px-2.5 py-1.5 text-[13px] outline-none select-none data-highlighted:bg-cb-soft data-selected:font-cb-body data-selected:text-cb-accent"
                 >
                   {item.leading ? (
                     <span className="inline-flex shrink-0 items-center">{item.leading}</span>

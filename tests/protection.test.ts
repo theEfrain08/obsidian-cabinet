@@ -84,12 +84,12 @@ describe('protection crypto primitives', () => {
     }
     const exact: ExactNumberValue = { kind: 'exact-number', raw: '9007199254740993.1200' }
     const values: [FieldKind, FieldValue][] = [
-      ['text', '秘密文本'],
+      ['text', 'Confidential text'],
       ['number', 42.5],
       ['number', exact],
       ['boolean', true],
       ['boolean', false],
-      ['choice', ['生产', '测试']]
+      ['choice', ['Production', 'Test']]
     ]
 
     try {
@@ -442,7 +442,7 @@ describe('ProtectionSession lifecycle and authorization invariants', () => {
     })
     expect(persist).not.toHaveBeenCalled()
 
-    // Case 1: recover then choose "保留验证"
+    // Case 1: recover then choose "Keep verification"
     const rec1 = await session.recoverWithCredential(
       bundle.recoveryCredential,
       emptyStorage,
@@ -466,7 +466,7 @@ describe('ProtectionSession lifecycle and authorization invariants', () => {
     const blockedDecrypt = await session.decryptField(ct, ctx, unsupportedAuth)
     expect(blockedDecrypt.ok).toBe(false)
 
-    // Case 2: recover on a fresh session then choose "关闭此目录的查看验证"
+    // Case 2: recover on a fresh session then choose "Disable viewing verification for this directory"
     const session2 = createProtectionSession()
     const storage2 = createStubSecretStorage()
     await session2.configureDirectory({

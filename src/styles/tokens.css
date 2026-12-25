@@ -7,10 +7,12 @@
   --cb-bg: light-dark(#ffffff, #19191e);
   --cb-surface: light-dark(#f9fafe, #1f1f26);
   --cb-subtle: light-dark(#f2f4fa, #26262f);
+  --cb-rail: light-dark(#e9edf7, #17171d);
+  --cb-rail-active: light-dark(#ffffff, #282834);
   --cb-soft: light-dark(#eeecff, #322c4c);
   --cb-tag: light-dark(#eef0f7, #2f2f39);
   --cb-line: light-dark(#e6e9f4, #31313c);
-  --cb-outline: light-dark(#d8dded, #434352);
+  --cb-outline: light-dark(#d6dbef, #434354);
 
   /* Ink levels */
   --cb-ink: light-dark(#151a3a, #f4f5ff);
@@ -41,8 +43,11 @@
   --cb-star: light-dark(#e55b00, #ff9f2e);
 
   /* Controls, edges, shadows, focus and interactive states */
-  --cb-control-edge: light-dark(#cfd4e2, #41414f);
-  --cb-control-edge-hover: light-dark(#99a3bd, #59596c);
+  --cb-control-edge: light-dark(#e2e5f3, #353544);
+  --cb-control-edge-hover: light-dark(#bcb6ef, #5f588c);
+  --cb-control-edge-focus: light-dark(#7b61e8, #a594ff);
+  --cb-btn-hover: light-dark(#eceffa, #262632);
+  --cb-ghost-hover: light-dark(#e8ebf8, #272733);
   --cb-scroll-thumb: light-dark(#78829e, #86869a);
   --cb-focus-ring: 2px solid var(--cb-accent);
   --cb-focus-offset: 2px;
@@ -74,7 +79,7 @@
   --cb-radius-tool: 7px;
   --cb-radius-pill: 999px;
   --cb-gap: clamp(12px, 1.55cqi, 18px);
-  --cb-pad: clamp(16px, 2cqi, 24px);
+  --cb-pad: clamp(20px, 2.5cqi, 32px);
   --cb-workbench-bottom: 64px;
   --cb-motion: 170ms cubic-bezier(0.2, 0.62, 0.4, 1);
   --cb-press: 120ms cubic-bezier(0.2, 0.62, 0.4, 1);

@@ -25,10 +25,7 @@ export interface PublicDerivedRecord {
   readonly summary: readonly string[]
 }
 
-export function buildPublicDerivedRecord(
-  schema: SchemaConfig,
-  record: ParsedRecord
-): PublicDerivedRecord {
+function buildPublicDerivedRecord(schema: SchemaConfig, record: ParsedRecord): PublicDerivedRecord {
   const templateName =
     getCompiledSchema(schema).templateNames.get(record.templateId) ?? record.templateId
   return {
@@ -40,14 +37,14 @@ export function buildPublicDerivedRecord(
   }
 }
 
-export type CabinetDirectoryStatus = 'unconfigured' | 'loading' | 'ready' | 'error'
+type CabinetDirectoryStatus = 'unconfigured' | 'loading' | 'ready' | 'error'
 
-export interface VaultKeyMeta {
+interface VaultKeyMeta {
   readonly keyId: string
   readonly mtime: number
 }
 
-export interface DirectoryLoadedPayload {
+interface DirectoryLoadedPayload {
   readonly directoryPath: string
   readonly schema: SchemaConfig
   readonly schemaRaw?: string
@@ -82,12 +79,12 @@ export interface CabinetDirectoryError {
   readonly detail?: string
 }
 
-export interface DirectoryErrorPayload {
+interface DirectoryErrorPayload {
   readonly directoryPath: string | null
   readonly error: CabinetDirectoryError
 }
 
-export interface ProtectionFlagsPatch {
+interface ProtectionFlagsPatch {
   readonly deviceAuthorized?: boolean
   readonly viewVerified?: boolean
   readonly needsRecoveryPrompt?: boolean

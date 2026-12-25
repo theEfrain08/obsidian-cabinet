@@ -1,9 +1,7 @@
-export function normalizePath(raw: string): string {
-  const cleaned = raw
-    .replaceAll('\\', '/')
-    .replaceAll(/\/+/g, '/')
-    .replace(/^\/+|\/+$/g, '')
-  return cleaned.length > 0 ? cleaned : raw.includes('/') ? '/' : ''
+export const registeredIcons = new Map<string, string>()
+
+export function addIcon(iconId: string, svgContent: string): void {
+  registeredIcons.set(iconId, svgContent)
 }
 
 function normalizeKeyPath(raw: string): string {
@@ -73,7 +71,7 @@ export interface EventRef {
   readonly callback: (...args: unknown[]) => unknown
 }
 
-export class Events {
+class Events {
   private readonly listeners = new Map<string, Set<EventRef>>()
 
   on(name: string, callback: (...args: unknown[]) => unknown): EventRef {
@@ -131,13 +129,13 @@ export interface StubViewState {
   active?: boolean
 }
 
-export interface StubWindowLike {
+interface StubWindowLike {
   readonly document: {
     readonly adoptNode?: unknown
   }
 }
 
-export type StubWindowMigratedCallback = (win: Window) => void
+type StubWindowMigratedCallback = (win: Window) => void
 
 export interface StubContentEl extends HTMLDivElement {
   empty: () => void
@@ -154,7 +152,7 @@ export interface StubCommand {
   callback?: () => unknown
 }
 
-export interface StubRibbonEntry {
+interface StubRibbonEntry {
   icon: string
   title: string
   el: HTMLDivElement
@@ -197,8 +195,6 @@ export class Scope {
   }
 }
 
-export const recordedNotices: string[] = []
-
 let stubHostLanguage = 'en'
 
 export function getLanguage(): string {
@@ -217,16 +213,7 @@ export function setTooltip(el: HTMLElement, tooltip: string): void {
   el.setAttribute('aria-label', tooltip)
 }
 
-export class Notice {
-  readonly message: string
-
-  constructor(message: string | DocumentFragment) {
-    this.message = typeof message === 'string' ? message : (message.textContent ?? '')
-    recordedNotices.push(this.message)
-  }
-}
-
-export function createStubContentEl(ownerDoc: Document = document): StubContentEl {
+function createStubContentEl(ownerDoc: Document = document): StubContentEl {
   const base = ownerDoc.createElement('div')
   const listeners = new Set<StubWindowMigratedCallback>()
 
@@ -342,7 +329,7 @@ export class WorkspaceLeaf {
   }
 }
 
-export class MockWorkspace {
+class MockWorkspace {
   private readonly app: MockApp
   private readonly factories = new Map<string, ViewFactory>()
   private readonly leaves: WorkspaceLeaf[] = []
@@ -354,8 +341,13 @@ export class MockWorkspace {
     this.app = app
   }
 
-  registerView(viewType: string, factory: ViewFactory): void {
+  registerView(viewType: string, factory: ViewFactory): () => void {
     this.factories.set(viewType, factory)
+    return () => {
+      if (this.factories.get(viewType) !== factory) return
+      this.factories.delete(viewType)
+      for (const leaf of this.getLeavesOfType(viewType)) void leaf.detach()
+    }
   }
 
   getViewFactory(viewType: string): ViewFactory | undefined {
@@ -396,7 +388,7 @@ export class MockWorkspace {
   }
 }
 
-export interface StubSettingApi {
+interface StubSettingApi {
   open: () => void
   openTabById: (id: string) => void
 }
@@ -417,7 +409,7 @@ export interface MockVaultAdapter {
   rename: (normalizedPath: string, newPath: string) => Promise<void>
 }
 
-export interface StubVault {
+interface StubVault {
   getAbstractFileByPath: (path: string) => TAbstractFile | null
   read: (file: TFile) => Promise<string>
   create: (path: string, data: string) => Promise<TFile>
@@ -431,7 +423,7 @@ export interface StubVault {
   adapter: MockVaultAdapter
 }
 
-export interface MockVault extends StubVault {
+interface MockVault extends StubVault {
   create: (path: string, data: string) => Promise<never>
   modify: (file: TFile, data: string) => Promise<never>
   process: (file: TFile, fn: (data: string) => string) => Promise<never>
@@ -448,7 +440,7 @@ export interface MockVault extends StubVault {
   }
 }
 
-export interface StubKeymap {
+interface StubKeymap {
   readonly scopes: Scope[]
   pushScope: (scope: Scope) => void
   popScope: (scope: Scope) => void
@@ -484,6 +476,7 @@ export interface MockApp {
 }
 
 export interface MockAppOptions {
+  readonly vault?: InMemoryVault
   readonly secretStorage?: SecretStorage
   readonly setting?: StubSettingApi
   readonly initialData?: unknown
@@ -897,14 +890,9 @@ function recordForbiddenWrite(vaultWrites: string[], method: string, args: reado
   throw new Error(`Unexpected write to a read-only vault: ${entry}`)
 }
 
-export function createMockApp(options: MockAppOptions = {}): MockApp {
-  const vaultWrites: string[] = []
+function createReadOnlyVault(vaultWrites: string[]): MockVault {
   const vaultEvents = new Events()
-  const commands = new Map<string, StubCommand>()
-  const ribbons: StubRibbonEntry[] = []
-  const settingTabs: PluginSettingTab[] = []
-
-  const vault: MockVault = {
+  return {
     getAbstractFileByPath: () => null,
     read: (file: TFile) => Promise.reject(new Error(`ENOENT: unexpected read "${file.path}"`)),
     create: (path: string) => {
@@ -969,7 +957,14 @@ export function createMockApp(options: MockAppOptions = {}): MockApp {
       }
     }
   }
+}
 
+export function createMockApp(options: MockAppOptions & { vault: InMemoryVault }): MockApp & {
+  readonly vault: InMemoryVault
+}
+export function createMockApp(options?: MockAppOptions): MockApp
+export function createMockApp(options: MockAppOptions = {}): MockApp {
+  const vaultWrites = options.vault?.writes ?? []
   let workspace: MockWorkspace | undefined
   const app: MockApp = {
     scope: new Scope(),
@@ -979,14 +974,14 @@ export function createMockApp(options: MockAppOptions = {}): MockApp {
       return workspace
     },
     vaultWrites,
-    commands,
-    ribbons,
-    settingTabs,
+    commands: new Map(),
+    ribbons: [],
+    settingTabs: [],
     contentEl: createStubContentEl(document),
     secretStorage: options.secretStorage,
     setting: options.setting,
     initialData: options.initialData,
-    vault
+    vault: options.vault ?? createReadOnlyVault(vaultWrites)
   }
 
   workspace = new MockWorkspace(app)
@@ -1045,7 +1040,7 @@ export function createInMemoryApp(options?: {
   return app
 }
 
-export abstract class SettingTab {
+abstract class SettingTab {
   app: MockApp
   containerEl: StubContentEl
   icon = ''
@@ -1073,6 +1068,7 @@ export class Plugin {
   readonly app: MockApp
   readonly manifest: Record<string, unknown>
   private readonly disposers: (() => void)[] = []
+  private unloaded = false
   private storedData: unknown
 
   constructor(app: MockApp, manifest: Record<string, unknown>) {
@@ -1086,17 +1082,23 @@ export class Plugin {
   }
 
   registerEvent(ref: EventRef): void {
-    this.disposers.push(() => {
+    this.register(() => {
       this.app.vault.offref(ref)
     })
   }
 
   registerView(viewType: string, factory: ViewFactory): void {
-    this.app.workspace.registerView(viewType, factory)
+    this.register(this.app.workspace.registerView(viewType, factory))
   }
 
   addSettingTab(tab: PluginSettingTab): void {
     this.app.settingTabs.push(tab)
+    this.register(() => {
+      const index = this.app.settingTabs.indexOf(tab)
+      if (index !== -1) this.app.settingTabs.splice(index, 1)
+      tab.hide()
+      tab.containerEl.remove()
+    })
   }
 
   loadData(): Promise<unknown> {
@@ -1112,15 +1114,23 @@ export class Plugin {
   addRibbonIcon(icon: string, title: string, callback: (evt: MouseEvent) => unknown): HTMLElement {
     const el = document.createElement('div')
     el.setAttribute('aria-label', title)
-    el.addEventListener('click', (evt) => {
-      callback(evt)
+    el.addEventListener('click', callback)
+    const entry = { icon, title, el, callback }
+    this.app.ribbons.push(entry)
+    this.register(() => {
+      el.removeEventListener('click', callback)
+      el.remove()
+      const index = this.app.ribbons.indexOf(entry)
+      if (index !== -1) this.app.ribbons.splice(index, 1)
     })
-    this.app.ribbons.push({ icon, title, el, callback })
     return el
   }
 
   addCommand(command: StubCommand): StubCommand {
     this.app.commands.set(command.id, command)
+    this.register(() => {
+      if (this.app.commands.get(command.id) === command) this.removeCommand(command.id)
+    })
     return command
   }
 
@@ -1128,7 +1138,15 @@ export class Plugin {
     this.app.commands.delete(commandId)
   }
 
+  onunload(): void {}
+
   unload(): void {
-    for (const dispose of this.disposers.splice(0)) dispose()
+    if (this.unloaded) return
+    this.unloaded = true
+    try {
+      this.onunload()
+    } finally {
+      for (const dispose of this.disposers.splice(0)) dispose()
+    }
   }
 }

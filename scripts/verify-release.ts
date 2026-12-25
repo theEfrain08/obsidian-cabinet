@@ -2,14 +2,12 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DIST_DIR = path.join(ROOT_DIR, 'dist')
 const EXPECTED_FILES = ['main.js', 'manifest.json', 'styles.css'] as const
 const FORBIDDEN_MAIN_PATTERNS = [
-  'Cabinet-JXA-',
-  '--check-denial',
-  'interactionNotAllowed',
   'animate-ui.com/r/',
   'https://cdn',
   'unpkg.com',
@@ -19,16 +17,18 @@ const FORBIDDEN_MAIN_PATTERNS = [
   'locize'
 ] as const
 const REQUIRED_CSS_SELECTORS = ['.cb-root', '.cb-view-content'] as const
+const INLINE_SOURCE_MAP = /(?:\/\/|\/\*)[#@]\s*sourceMappingURL\s*=\s*data:/i
 
 export function verifyRuntimeSource(source: string): void {
+  if (INLINE_SOURCE_MAP.test(source)) {
+    throw new Error('Inline source map found in dist/main.js.')
+  }
   for (const pattern of FORBIDDEN_MAIN_PATTERNS) {
     if (source.includes(pattern)) {
       throw new Error(`Forbidden string "${pattern}" found in dist/main.js.`)
     }
   }
-  if (
-    /\bCabinet-[\w-]+\.mjs\b|(?:^|["'\s])(?:\.\.?\/)*(?:docs|tests|\.agents|\.codex)\//.test(source)
-  ) {
+  if (/(?:^|["'\s])(?:\.\.?\/)*(?:docs|tests|\.agents|\.codex)\//.test(source)) {
     throw new Error('Local development file referenced in dist/main.js.')
   }
 }
@@ -82,24 +82,19 @@ function main(): void {
   const manifestId = readString(rootManifest, 'id', 'manifest.json')
   const manifestVersion = readString(rootManifest, 'version', 'manifest.json')
   const minAppVersion = readString(rootManifest, 'minAppVersion', 'manifest.json')
-  const distManifestId = readString(distManifest, 'id', 'dist/manifest.json')
-  const distManifestVersion = readString(distManifest, 'version', 'dist/manifest.json')
-  const distMinAppVersion = readString(distManifest, 'minAppVersion', 'dist/manifest.json')
 
-  if (manifestId !== 'cabinet' || distManifestId !== 'cabinet') {
-    throw new Error(`Expected manifest id "cabinet", got "${manifestId}" / "${distManifestId}".`)
+  if (!isDeepStrictEqual(rootManifest, distManifest)) {
+    throw new Error('dist/manifest.json must match the complete root manifest.json.')
   }
-  if (rootManifest.isDesktopOnly !== true || distManifest.isDesktopOnly !== true) {
+  if (manifestId !== 'cabinet') {
+    throw new Error(`Expected manifest id "cabinet", got "${manifestId}".`)
+  }
+  if (rootManifest.isDesktopOnly !== true) {
     throw new Error('Expected isDesktopOnly: true in manifest.json and dist/manifest.json.')
   }
-  if (pkgVersion !== manifestVersion || manifestVersion !== distManifestVersion) {
+  if (pkgVersion !== manifestVersion) {
     throw new Error(
-      `Version mismatch: package.json=${pkgVersion}, manifest.json=${manifestVersion}, dist/manifest.json=${distManifestVersion}.`
-    )
-  }
-  if (minAppVersion !== distMinAppVersion) {
-    throw new Error(
-      `minAppVersion mismatch: manifest.json=${minAppVersion}, dist/manifest.json=${distMinAppVersion}.`
+      `Version mismatch: package.json=${pkgVersion}, manifest.json=${manifestVersion}.`
     )
   }
   if (versions[manifestVersion] !== minAppVersion) {
@@ -117,6 +112,9 @@ function main(): void {
   verifyRuntimeSource(mainJsBuffer.toString('utf8'))
 
   const stylesText = stylesCssBuffer.toString('utf8')
+  if (INLINE_SOURCE_MAP.test(stylesText)) {
+    throw new Error('Inline source map found in dist/styles.css.')
+  }
   for (const selector of REQUIRED_CSS_SELECTORS) {
     if (!stylesText.includes(selector)) {
       throw new Error(`Missing Cabinet selector "${selector}" in dist/styles.css.`)

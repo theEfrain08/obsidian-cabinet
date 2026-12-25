@@ -4,7 +4,6 @@ import { cn } from '@/components/ui/cn'
 
 export const Popover = PopoverPrimitive.Root
 export const PopoverTrigger = PopoverPrimitive.Trigger
-export const PopoverClose = PopoverPrimitive.Close
 
 export interface PopoverContentProps extends PopoverPrimitive.Popup.Props {
   readonly container?: HTMLElement | null

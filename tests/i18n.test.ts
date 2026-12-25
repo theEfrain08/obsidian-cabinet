@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, waitFor, within } from '@testing-library/react'
-import { createInstance } from 'i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -181,7 +180,11 @@ describe('Language selection at startup and across directories', () => {
         return el
       })
       fireEvent.change(dirInput, { target: { value: 'EnDir' } })
-      fireEvent.click(within(tab.containerEl).getByRole('button', { name: /确认使用此目录/ }))
+      fireEvent.click(
+        within(tab.containerEl).getByRole('button', {
+          name: zhCNLocale.settings.directory.confirmButton
+        })
+      )
       await waitFor(() => {
         expect(plugin.store.getState().directoryPath).toBe('EnDir')
         expect(plugin.i18n.resolvedLanguage).toBe('en')
@@ -205,7 +208,9 @@ describe('Language selection at startup and across directories', () => {
 
       // Switch back to AutoDir under host 'zh-CN', then switch host to 'en'
       const confirmZhBtn = await waitFor(() =>
-        within(tab.containerEl).getByRole('button', { name: /确认使用此目录/ })
+        within(tab.containerEl).getByRole('button', {
+          name: zhCNLocale.settings.directory.confirmButton
+        })
       )
       fireEvent.change(dirInput, { target: { value: 'AutoDir' } })
       fireEvent.click(confirmZhBtn)
@@ -230,8 +235,9 @@ describe('Language selection at startup and across directories', () => {
         JSON.parse(app.vault.getFiles()['AutoDir/_config/settings.json'] ?? '{}')
       ).toMatchObject({ language: 'auto' })
 
-      tab.hide()
-      plugin.onunload()
+      plugin.unload()
+      expect(tab.containerEl.isConnected).toBe(false)
+      expect(tab.containerEl.childElementCount).toBe(0)
 
       // Reload a fresh plugin instance pointing at ZhDir while host is 'en'
       app.initialData = {
@@ -245,16 +251,19 @@ describe('Language selection at startup and across directories', () => {
       const reloaded = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
       try {
         reloaded.onload()
+        expect(app.ribbons).toHaveLength(1)
+        expect(app.settingTabs).toHaveLength(1)
+        expect(app.settingTabs[0]?.plugin).toBe(reloaded)
         await waitFor(() => {
           expect(reloaded.store.getState().directoryPath).toBe('ZhDir')
           expect(reloaded.i18n.resolvedLanguage).toBe('zh-CN')
         })
       } finally {
-        reloaded.onunload()
+        reloaded.unload()
       }
       expect(consoleErrorSpy).not.toHaveBeenCalled()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
@@ -314,32 +323,24 @@ describe('Dictionary integrity, plurals and fallback', () => {
     expect(enI18n.t('records.count', { count: 1 })).toBe('1 record')
     expect(enI18n.t('records.count', { count: 2 })).toBe('2 records')
 
-    expect(zhI18n.t('records.count', { count: 0 })).toBe('0 条记录')
-    expect(zhI18n.t('records.count', { count: 1 })).toBe('1 条记录')
-    expect(zhI18n.t('records.count', { count: 2 })).toBe('2 条记录')
+    for (const count of [0, 1, 2]) {
+      expect(zhI18n.t('records.count', { count })).toBe(
+        zhCNLocale.records.count_other.replace('{{count}}', String(count))
+      )
+    }
 
     // Missing key in cloned zh-CN bundle falls back to English
     const zhClone = structuredClone(zhCNLocale)
     const mutableCommands = zhClone.commands as Record<string, string>
     delete mutableCommands.openWorkbench
-    const fallbackI18n = createInstance()
-    void fallbackI18n.init({
-      initAsync: false,
-      lng: 'zh-CN',
-      fallbackLng: 'en',
-      defaultNS: CABINET_I18N_NAMESPACE,
-      ns: [CABINET_I18N_NAMESPACE],
-      resources: {
-        en: { [CABINET_I18N_NAMESPACE]: enLocale },
-        'zh-CN': { [CABINET_I18N_NAMESPACE]: zhClone }
-      },
-      returnNull: false,
-      returnEmptyString: false
-    })
+    const fallbackI18n = zhI18n.cloneInstance({ forkResourceStore: true })
+    fallbackI18n.removeResourceBundle('zh-CN', CABINET_I18N_NAMESPACE)
+    fallbackI18n.addResourceBundle('zh-CN', CABINET_I18N_NAMESPACE, zhClone)
     expect(fallbackI18n.t('commands.openWorkbench')).toBe('Open Cabinet')
+    expect(zhI18n.t('commands.openWorkbench')).toBe(zhCNLocale.commands.openWorkbench)
 
     expect(formatValidationError(zhI18n.t, { kind: 'required', fieldLabel: 'AccessKeyId' })).toBe(
-      '请填写 AccessKeyId'
+      zhCNLocale.validation.required.replace('{{field}}', 'AccessKeyId')
     )
     expect(formatValidationError(enI18n.t, { kind: 'required', fieldLabel: 'AccessKeyId' })).toBe(
       'Enter AccessKeyId'
@@ -416,9 +417,13 @@ describe('Live language changes in the workbench and settings', () => {
       // Trigger invalid-path error banner while keeping focus on the directory input
       dirInput.focus()
       fireEvent.change(dirInput, { target: { value: '../bad' } })
-      fireEvent.click(within(tab.containerEl).getByRole('button', { name: '确认使用此目录' }))
+      fireEvent.click(
+        within(tab.containerEl).getByRole('button', {
+          name: zhCNLocale.settings.directory.confirmButton
+        })
+      )
       await waitFor(() => {
-        expect(tab.containerEl.textContent).toContain('请输入有效的 Vault 相对目录路径')
+        expect(tab.containerEl.textContent).toContain(zhCNLocale.errors.invalidPath)
       })
       dirInput.focus()
       expect(document.activeElement).toBe(dirInput)
@@ -426,7 +431,8 @@ describe('Live language changes in the workbench and settings', () => {
       // Switch zh-CN -> en live
       await chooseOption(langSelect, 'en')
       await waitFor(() => {
-        expect(view.contentEl.textContent).toContain('Mounted data directory: Cabinet')
+        expect(view.contentEl.textContent).toContain('All records')
+        expect(view.contentEl.textContent).toContain('Verified · Lock')
         expect(tab.containerEl.textContent).toContain('Backup & migration')
         expect(tab.containerEl.textContent).toContain('Enter a valid vault-relative directory path')
         expect(app.commands.get('open-workbench')?.name).toBe('Open Cabinet')
@@ -448,10 +454,13 @@ describe('Live language changes in the workbench and settings', () => {
         await plugin.updateDirectoryLanguage('zh-CN')
       })
       await waitFor(() => {
-        expect(view.contentEl.textContent).toContain('已挂载数据目录：Cabinet')
-        expect(tab.containerEl.textContent).toContain('备份与迁移')
-        expect(app.commands.get('open-workbench')?.name).toBe('打开 Cabinet')
-        expect(app.ribbons[0]?.el.getAttribute('aria-label')).toBe('打开 Cabinet')
+        expect(view.contentEl.textContent).toContain(zhCNLocale.workbench.views.allRecords)
+        expect(view.contentEl.textContent).toContain(zhCNLocale.workbench.badges.verifiedLock)
+        expect(tab.containerEl.textContent).toContain(zhCNLocale.settings.header.title)
+        expect(app.commands.get('open-workbench')?.name).toBe(zhCNLocale.commands.openWorkbench)
+        expect(app.ribbons[0]?.el.getAttribute('aria-label')).toBe(
+          zhCNLocale.commands.openWorkbench
+        )
       })
 
       expect(tab.containerEl.contains(dirInput)).toBe(true)
@@ -466,7 +475,7 @@ describe('Live language changes in the workbench and settings', () => {
       await leaf.detach()
       expect(consoleErrorSpy).not.toHaveBeenCalled()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
@@ -485,19 +494,23 @@ describe('Preserving records and configuration during language changes', () => {
       format: 'template-records',
       version: 1,
       options: {
-        env_prod: { value: '生产' }
+        env_prod: { value: 'Production' }
       },
       lists: {
-        l_env: { name: '环境', kind: 'choice', items: [{ id: 'env_prod', label: '生产' }] }
+        l_env: {
+          name: 'Environment',
+          kind: 'choice',
+          items: [{ id: 'env_prod', label: 'Production' }]
+        }
       },
       fields: {
-        f_cloud: { name: '云平台', kind: 'text', property: 'cloud_platform' },
-        f_env: { name: '环境', kind: 'choice', property: 'environment', list: 'l_env' },
-        f_secret: { name: '密钥', kind: 'password', property: 'api_secret' }
+        f_cloud: { name: 'Cloud Platform', kind: 'text', property: 'cloud_platform' },
+        f_env: { name: 'Environment', kind: 'choice', property: 'environment', list: 'l_env' },
+        f_secret: { name: 'Secret', kind: 'password', property: 'api_secret' }
       },
       templates: {
         t_ak: {
-          name: '访问密钥',
+          name: 'Access Key',
           enabled: true,
           fields: [
             { id: 'f_cloud', required: true, protection: 'public' },
@@ -510,7 +523,7 @@ describe('Preserving records and configuration during language changes', () => {
     const customViews = {
       version: 1,
       defaultView: 'v_cloud',
-      views: [{ id: 'v_cloud', name: '云服务', templates: ['t_ak'], tables: {} }]
+      views: [{ id: 'v_cloud', name: 'Cloud Services', templates: ['t_ak'], tables: {} }]
     }
     await io.process(
       'History/_config/schema.json',
@@ -531,7 +544,7 @@ describe('Preserving records and configuration during language changes', () => {
     const created = await createRecordInDirectory(io, queue, queue.getEpoch(), 'History', {
       schema: customSchema,
       templateId: 't_ak',
-      values: { f_cloud: '阿里云', f_env: ['生产'] }
+      values: { f_cloud: 'Aliyun', f_env: ['Production'] }
     })
     const ciphertext = await session.encryptField(
       'demo-secret-token-123',
@@ -552,7 +565,7 @@ describe('Preserving records and configuration during language changes', () => {
     )
     app.vault.setExternalFile(
       patched.record.path,
-      `${patched.content.replace('\n---', '\nlegacy_note: keep-me\n---')}\n保留原始正文备注\n`
+      `${patched.content.replace('\n---', '\nlegacy_note: keep-me\n---')}\nKeep the original body text\n`
     )
 
     const beforeFiles = app.vault.getFiles()
@@ -597,9 +610,9 @@ describe('Preserving records and configuration during language changes', () => {
       const reloadedRecord = loaded.recordsByPath[patched.record.path]
       if (!reloadedRecord) throw new Error('Expected record after language switch')
       const entry = buildSearchIndexEntry(customSchema, reloadedRecord)
-      expect(matchesSearchQuery(entry, '生产')).toBe(true)
+      expect(matchesSearchQuery(entry, 'Production')).toBe(true)
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -631,7 +644,7 @@ describe('Preserving records and configuration during language changes', () => {
         JSON.parse(app.vault.getFiles()['Cabinet/_config/settings.json'] ?? '{}')
       ).toMatchObject({ language: 'en', future: 42 })
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
@@ -670,7 +683,7 @@ describe('Concurrent changes to the directory language', () => {
       expect(plugin.store.getState().settings?.language).toBe('zh-CN')
       expect(plugin.i18n.resolvedLanguage).toBe('zh-CN')
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 
@@ -731,7 +744,11 @@ describe('Concurrent changes to the directory language', () => {
         return el
       })
       fireEvent.change(dirInput, { target: { value: 'DirB' } })
-      fireEvent.click(within(tab.containerEl).getByRole('button', { name: /确认使用此目录/ }))
+      fireEvent.click(
+        within(tab.containerEl).getByRole('button', {
+          name: zhCNLocale.settings.directory.confirmButton
+        })
+      )
       await waitFor(() => {
         expect(plugin.store.getState().status).toBe('ready')
         expect(plugin.store.getState().directoryPath).toBe('DirB')
@@ -747,7 +764,7 @@ describe('Concurrent changes to the directory language', () => {
       })
       tab.hide()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
@@ -763,7 +780,12 @@ describe('Locale-aware formatting', () => {
     expect(zhDate).toContain('2027')
     expect(zhDate).toContain('6')
     expect(zhDate).toContain('1')
-    expect(zhDate).not.toContain('5月')
+    expect(zhDate).toBe(
+      new Date('2027-06-01T00:00:00Z').toLocaleDateString('zh-CN', {
+        dateStyle: 'medium',
+        timeZone: 'UTC'
+      })
+    )
 
     const enOffset = formatDisplayDate('2027-06-01T09:30:00+08:00', 'en')
     const zhOffset = formatDisplayDate('2027-06-01T09:30:00+08:00', 'zh-CN')
@@ -840,9 +862,15 @@ describe('Protecting recovery credentials during language changes', () => {
       fireEvent.change(recoveryInput, { target: { value: badCredentialSentinel } })
       const recoveryRow = recoveryInput.parentElement
       if (!recoveryRow) throw new Error('Expected recovery submit row')
-      fireEvent.click(within(recoveryRow).getByRole('button', { name: '恢复授权' }))
+      fireEvent.click(
+        within(recoveryRow).getByRole('button', {
+          name: zhCNLocale.settings.recovery.recoverButton
+        })
+      )
       await waitFor(() => {
-        expect(tab.containerEl.textContent).toContain('恢复凭证无效')
+        expect(tab.containerEl.textContent).toContain(
+          zhCNLocale.errors.recover['invalid-credential']
+        )
       })
 
       const langSelect = tab.containerEl.querySelector('[role=combobox]')
@@ -866,7 +894,7 @@ describe('Protecting recovery credentials during language changes', () => {
       expect(consoleWarnSpy).not.toHaveBeenCalled()
       tab.hide()
     } finally {
-      plugin.onunload()
+      plugin.unload()
     }
   })
 })
