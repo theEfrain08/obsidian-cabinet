@@ -1,6 +1,7 @@
 import { AnimateIcon } from '@animate-ui/react/icons'
 import { Button as ButtonPrimitive } from '@animate-ui/react/primitives/buttons/button'
 import type { ButtonProps } from '@animate-ui/react/primitives/buttons/button'
+import { useShouldReduceMotion } from '@animate-ui/react/utils/motion'
 import { cva } from 'class-variance-authority'
 import type { VariantProps } from 'class-variance-authority'
 
@@ -51,9 +52,11 @@ function Button({
   animateIcon = false,
   ...props
 }: ButtonProps & VariantProps<typeof buttonVariants> & { readonly animateIcon?: boolean }) {
+  const reduce = useShouldReduceMotion()
   const button = (
     <ButtonPrimitive
       type="button"
+      {...(reduce ? {} : { animate: { transform: 'scale(1)' } })}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

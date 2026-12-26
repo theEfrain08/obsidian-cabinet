@@ -1,7 +1,7 @@
 import { Collapsible } from '@animate-ui/react/primitives/base-ui/collapsible'
 import { Effect } from '@animate-ui/react/primitives/effects/effect'
 import { useMotionTokens } from '@animate-ui/react/utils/motion'
-import { ChevronDown, Lock, Search } from 'lucide-react'
+import { ChevronDown, Lock, Plus, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -16,10 +16,8 @@ import {
   ListChecks,
   ListTree,
   Pencil,
-  Plus,
   Trash2,
-  Upload,
-  X
+  Upload
 } from '@/components/animate-ui/icons'
 import {
   AlertDialog,
@@ -866,7 +864,6 @@ export function ConfigManager({
                   />
                   {query.length > 0 ? (
                     <Button
-                      animateIcon
                       type="button"
                       variant="ghost"
                       size="icon-xs"
@@ -891,7 +888,6 @@ export function ConfigManager({
             <TabsContent value="templates" className="flex flex-col gap-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Button
-                  animateIcon
                   type="button"
                   size="sm"
                   onClick={() => onOpenTemplateBuilder({ mode: 'create' })}
@@ -1499,7 +1495,6 @@ export function ConfigManager({
                       />
                     </label>
                     <Button
-                      animateIcon
                       type="button"
                       size="sm"
                       disabled={busy || hasUnsavedInlineDraft}
@@ -1791,7 +1786,6 @@ export function ConfigManager({
 
                       <div className="flex flex-wrap items-center gap-2 border-t border-solid border-cb-line pt-3">
                         <Button
-                          animateIcon
                           type="button"
                           variant="outline"
                           size="sm"

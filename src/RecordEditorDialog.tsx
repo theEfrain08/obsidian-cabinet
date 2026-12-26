@@ -1,10 +1,10 @@
-import { Lock } from 'lucide-react'
+import { Lock, Plus } from 'lucide-react'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { RefObject, SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 
-import { Eye, EyeOff, Plus, RotateCcw, Trash2 } from '@/components/animate-ui/icons'
+import { Eye, EyeOff, RotateCcw, Trash2 } from '@/components/animate-ui/icons'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -1506,13 +1506,7 @@ export function RecordEditorDialog({
                   <h3 className="text-cb-body-lg font-cb-heading text-cb-ink">
                     {t('recordEditor.extraFieldsTitle')}
                   </h3>
-                  <Button
-                    animateIcon
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    onClick={handleAddLocalField}
-                  >
+                  <Button type="button" variant="outline" size="xs" onClick={handleAddLocalField}>
                     <Plus data-icon="inline-start" aria-hidden="true" />
                     {t('actions.addExtraField')}
                   </Button>

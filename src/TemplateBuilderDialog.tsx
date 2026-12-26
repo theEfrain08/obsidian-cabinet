@@ -1,10 +1,10 @@
 import { Collapsible } from '@animate-ui/react/primitives/base-ui/collapsible'
-import { ChevronDown, Lock } from 'lucide-react'
+import { ChevronDown, Lock, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject, SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ArrowDown, ArrowUp, Plus, Trash2 } from '@/components/animate-ui/icons'
+import { ArrowDown, ArrowUp, Trash2 } from '@/components/animate-ui/icons'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -1168,7 +1168,6 @@ export function TemplateBuilderDialog({
                     {t('templateBuilder.fieldsSectionTitle')}
                   </h3>
                   <Button
-                    animateIcon
                     type="button"
                     variant="ghost"
                     size="xs"
@@ -1899,13 +1898,7 @@ export function TemplateBuilderDialog({
                 ) : null}
 
                 <div>
-                  <Button
-                    animateIcon
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleAddNewField}
-                  >
+                  <Button type="button" variant="outline" size="sm" onClick={handleAddNewField}>
                     <Plus data-icon="inline-start" aria-hidden="true" />
                     {t('templateBuilder.addNewFieldButton')}
                   </Button>

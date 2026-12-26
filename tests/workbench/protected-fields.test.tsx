@@ -23,7 +23,6 @@ import {
   TEST_KDF_ITERATIONS,
   TEST_MANIFEST
 } from '../fixtures/plugin'
-import { chooseOption } from '../fixtures/select'
 import { cleanupWorkbench, findDetailRow, openRecordDetail, openWorkbench } from './fixtures'
 
 afterEach(cleanupWorkbench)
@@ -31,7 +30,8 @@ afterEach(cleanupWorkbench)
 function clickRecordRow(title: string) {
   const table = document.body.querySelector('table')!
   const row = within(table).getByText(title).closest('tr')!
-  fireEvent.click(within(row).getByRole('button'))
+  const selectBtn = row.querySelector<HTMLButtonElement>('button[data-slot="record-select-btn"]')!
+  fireEvent.click(selectBtn)
 }
 
 describe('Revealing and copying protected values', () => {
@@ -1054,13 +1054,20 @@ describe('Revealing and copying protected values', () => {
       await waitFor(() => expect(findDetailRow('Title').textContent).toContain('RecA'))
       expect(within(document.body).queryByText('SEC-A')).toBeNull()
 
-      // 4. Column filter removes A -> clears reveal
+      // 4. View-level column filter removes A -> clears reveal
       fireEvent.click(within(findDetailRow('Secret')).getByRole('button', { name: 'Show Secret' }))
       await waitFor(() => expect(within(findDetailRow('Secret')).getByText('SEC-A')).toBeTruthy())
       const filterTrigger = within(document.body).getByRole('button', { name: /^Filter/ })
       fireEvent.click(filterTrigger)
-      await chooseOption(await within(document.body).findByLabelText('Filter field'), 'f_grp')
-      await chooseOption(await within(document.body).findByLabelText('Filter value'), 'GrpB')
+      const filterPopover = await waitFor(() => {
+        const el = document.body.querySelector<HTMLElement>(
+          '[data-slot="popover-content"][data-open]'
+        )
+        if (!el) throw new Error('Expected filter popover')
+        return el
+      })
+      fireEvent.click(within(filterPopover).getByRole('button', { name: 'Group' }))
+      fireEvent.click(within(filterPopover).getByRole('button', { name: 'GrpB' }))
       await waitFor(() => expect(within(document.body).queryByText('SEC-A')).toBeNull())
       clickRecordRow('RecB')
       await waitFor(() => expect(findDetailRow('Title').textContent).toContain('RecB'))

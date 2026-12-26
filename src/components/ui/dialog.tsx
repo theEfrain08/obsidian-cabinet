@@ -1,10 +1,9 @@
-import { AnimateIcon } from '@animate-ui/react/icons'
 import { Dialog as DialogPrimitive } from '@animate-ui/react/primitives/base-ui/dialog'
 import { useScrollFade } from '@animate-ui/react/primitives/effects/scroll-fade'
+import { X } from 'lucide-react'
 import { useCallback, useRef } from 'react'
 import type { ComponentProps } from 'react'
 
-import { X } from '@/components/animate-ui/icons'
 import { cn } from '@/components/ui/cn'
 
 export const Dialog = DialogPrimitive.Root
@@ -52,14 +51,12 @@ export function DialogContent({
         >
           {children}
           {showCloseButton ? (
-            <AnimateIcon animateOnHover asChild>
-              <DialogPrimitive.Close
-                aria-label={closeLabel}
-                className="absolute top-3.5 right-3.5 inline-flex size-7 items-center justify-center rounded-cb-item text-cb-label transition-colors hover:bg-cb-subtle hover:text-cb-ink"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </DialogPrimitive.Close>
-            </AnimateIcon>
+            <DialogPrimitive.Close
+              aria-label={closeLabel}
+              className="absolute top-3.5 right-3.5 inline-flex size-7 items-center justify-center rounded-cb-item text-cb-label transition-colors hover:bg-cb-subtle hover:text-cb-ink"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </DialogPrimitive.Close>
           ) : null}
         </DialogPrimitive.Popup>
       </DialogPrimitive.Viewport>

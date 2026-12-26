@@ -11,13 +11,17 @@ import type { ParsedRecord, SchemaConfig, ViewsConfig } from '@/records'
 import { SCHEMA_FORMAT, SCHEMA_VERSION } from '@/records'
 import {
   ALL_RECORDS_VIEW_ID,
+  EMPTY_TABLE_FILTER_STATE,
   SYSTEM_COL_ID,
+  SYSTEM_COL_TEMPLATE,
   addTemplateToViewInConfig,
   applyViewLayoutPatch,
   collectColumnFilterOptions,
   compareRecordsByField,
   createViewInConfig,
   deleteViewInConfig,
+  getDefaultColumnWidth,
+  hasActiveColumnFilters,
   matchesColumnFilters,
   pruneInvalidColumnFilters,
   removeTemplateFromViewInConfig,
@@ -27,6 +31,7 @@ import {
   updateViewInConfig,
   updateViewTableLayout
 } from '@/views'
+import type { ColumnFilterRule, TableFilterState } from '@/views'
 
 import { createInMemoryVault, createStubSecretStorage } from './fixtures/obsidian-stub'
 import { asObsidianVault, TEST_KDF_ITERATIONS } from './fixtures/plugin'
@@ -109,6 +114,23 @@ function makeRecord(
     values,
     ...(encryptedValues ? { encryptedValues } : {})
   }).record
+}
+
+function makeFilterRule(
+  id: string,
+  fieldId: string,
+  operator: ColumnFilterRule['operator'],
+  values: readonly string[] = [],
+  value = ''
+): ColumnFilterRule {
+  return { id, fieldId, operator, values, value }
+}
+
+function makeFilterState(
+  rules: readonly ColumnFilterRule[],
+  combinator: TableFilterState['combinator'] = 'and'
+): TableFilterState {
+  return { combinator, rules }
 }
 
 describe('View layouts and views.json conflict detection', () => {
@@ -201,23 +223,153 @@ describe('View layouts and views.json conflict detection', () => {
     expect(idDesc).toEqual([rEmpty.path, rLow.path])
   })
 
-  it('collects distinct public filter options, matches multi-choice, and prunes invalid filters', () => {
+  it('collects distinct public filter options with counts, evaluates typed operators and combinators, and prunes invalid filters', () => {
     const schema = makeTestSchema()
     const r1 = makeRecord(schema, 't2', 'aaaa11112222', {
       p7: 'Aliyun',
+      a2: 'AK-PROD-01',
+      n1: 443,
+      d5: '2026-06-30',
       e4: ['Test', 'Production']
     })
-    const r2 = makeRecord(schema, 't2', 'bbbb11112222', { p7: 'Tencent Cloud', e4: ['Test'] })
-    expect(collectColumnFilterOptions(schema, [r1, r2], 'e4')).toEqual(['Production', 'Test'])
+    const r2 = makeRecord(schema, 't2', 'bbbb11112222', {
+      p7: 'Tencent Cloud',
+      a2: 'AK-DEV-02',
+      n1: 80,
+      d5: '2027-02-15',
+      e4: ['Test']
+    })
+    const r3 = makeRecord(schema, 't2', 'cccc11112222', {
+      p7: 'Aliyun',
+      e4: []
+    })
+
+    expect(collectColumnFilterOptions(schema, [r1, r2, r3], 'e4')).toEqual([
+      { value: 'Production', count: 1 },
+      { value: 'Test', count: 2 }
+    ])
     expect(collectColumnFilterOptions(schema, [r1, r2], 's1')).toEqual([])
 
-    expect(matchesColumnFilters(schema, r1, { e4: 'Production' })).toBe(true)
-    expect(matchesColumnFilters(schema, r2, { e4: 'Production' })).toBe(false)
-    expect(matchesColumnFilters(schema, r1, { s1: 'anything' })).toBe(false)
+    // Multi-select IN / NOT IN & encrypted refusal (including empty encrypted field)
+    expect(
+      matchesColumnFilters(
+        schema,
+        r1,
+        makeFilterState([makeFilterRule('r1', 'e4', 'in', ['Production'])])
+      )
+    ).toBe(true)
+    expect(
+      matchesColumnFilters(
+        schema,
+        r2,
+        makeFilterState([makeFilterRule('r1', 'e4', 'in', ['Production'])])
+      )
+    ).toBe(false)
+    expect(
+      matchesColumnFilters(
+        schema,
+        r2,
+        makeFilterState([makeFilterRule('r1', 'e4', 'not_in', ['Production'])])
+      )
+    ).toBe(true)
+    expect(
+      matchesColumnFilters(
+        schema,
+        r1,
+        makeFilterState([makeFilterRule('r1', 'e4', 'not_in', ['Production'])])
+      )
+    ).toBe(false)
+    expect(
+      matchesColumnFilters(
+        schema,
+        r1,
+        makeFilterState([makeFilterRule('r1', 's1', 'contains', [], 'anything')])
+      )
+    ).toBe(false)
+    expect(
+      matchesColumnFilters(schema, r3, makeFilterState([makeFilterRule('r1', 's1', 'empty')]))
+    ).toBe(false)
 
-    const pruned = pruneInvalidColumnFilters(new Set(['p7']), { p7: 'Aliyun', e4: 'Production' })
+    // Text contains / not_contains / empty / not_empty
+    expect(
+      matchesColumnFilters(
+        schema,
+        r1,
+        makeFilterState([makeFilterRule('r1', 'a2', 'contains', [], 'prod')])
+      )
+    ).toBe(true)
+    expect(
+      matchesColumnFilters(
+        schema,
+        r2,
+        makeFilterState([makeFilterRule('r1', 'a2', 'not_contains', [], 'prod')])
+      )
+    ).toBe(true)
+    expect(
+      matchesColumnFilters(schema, r3, makeFilterState([makeFilterRule('r1', 'a2', 'empty')]))
+    ).toBe(true)
+    expect(
+      matchesColumnFilters(schema, r1, makeFilterState([makeFilterRule('r1', 'a2', 'not_empty')]))
+    ).toBe(true)
+
+    // Date before / after / eq and number gte / lte / eq_num
+    expect(
+      matchesColumnFilters(
+        schema,
+        r1,
+        makeFilterState([makeFilterRule('r1', 'd5', 'before', [], '2026-12-31')])
+      )
+    ).toBe(true)
+    expect(
+      matchesColumnFilters(
+        schema,
+        r2,
+        makeFilterState([makeFilterRule('r1', 'd5', 'after', [], '2026-12-31')])
+      )
+    ).toBe(true)
+    expect(
+      matchesColumnFilters(
+        schema,
+        r1,
+        makeFilterState([makeFilterRule('r1', 'n1', 'gte', [], '100')])
+      )
+    ).toBe(true)
+    expect(
+      matchesColumnFilters(
+        schema,
+        r2,
+        makeFilterState([makeFilterRule('r1', 'n1', 'lte', [], '100')])
+      )
+    ).toBe(true)
+    expect(
+      matchesColumnFilters(
+        schema,
+        r2,
+        makeFilterState([makeFilterRule('r1', 'n1', 'eq_num', [], '80')])
+      )
+    ).toBe(true)
+
+    // AND vs OR combinator & inactive draft rule handling
+    const dualRules = [
+      makeFilterRule('r1', 'p7', 'in', ['Tencent Cloud']),
+      makeFilterRule('r2', 'e4', 'in', ['Production'])
+    ]
+    expect(matchesColumnFilters(schema, r1, makeFilterState(dualRules, 'and'))).toBe(false)
+    expect(matchesColumnFilters(schema, r1, makeFilterState(dualRules, 'or'))).toBe(true)
+    expect(hasActiveColumnFilters(makeFilterState([makeFilterRule('r1', 'p7', 'in', [])]))).toBe(
+      false
+    )
+    expect(hasActiveColumnFilters(EMPTY_TABLE_FILTER_STATE)).toBe(false)
+
+    // Pruning drops removed fields while preserving valid ones
+    const keptRule = makeFilterRule('r1', 'p7', 'in', ['Aliyun'])
+    const droppedRule = makeFilterRule('r2', 'e4', 'in', ['Production'])
+    const pruned = pruneInvalidColumnFilters(
+      new Set(['p7']),
+      makeFilterState([keptRule, droppedRule])
+    )
     expect(pruned).toEqual({
-      nextFilters: { p7: 'Aliyun' },
+      nextFilters: { combinator: 'and', rules: [keptRule] },
       droppedFieldIds: ['e4']
     })
   })
@@ -469,5 +621,54 @@ it.each(['merged', 'split'] as const)(
         })
       )
     ).toEqual(ids)
+
+    // Reset single column width, reset all widths, and auto-prune sort rules for hidden columns
+    const withWidthAndSort = patch(
+      patch(config, {
+        kind: 'set-column-width',
+        columnId: 'p7',
+        expectedWidth: undefined,
+        nextWidth: 220,
+        fallbackColumns: ids
+      }),
+      sort
+    )
+    const afterSingleReset = patch(withWidthAndSort, {
+      kind: 'reset-column-width',
+      columnId: 'p7'
+    })
+    const targetLayout = (cfg: ViewsConfig) =>
+      kind === 'merged' ? cfg.views[0]?.merged : cfg.views[0]?.tables.t2
+    expect(targetLayout(afterSingleReset)?.widths).toBeUndefined()
+    expect(targetLayout(afterSingleReset)?.sort).toEqual(sort.sort)
+
+    const afterResetAll = patch(withWidthAndSort, { kind: 'reset-widths' })
+    expect(targetLayout(afterResetAll)?.widths).toBeUndefined()
+
+    const afterHideP7 = patch(withWidthAndSort, {
+      kind: 'set-columns',
+      columns: ids.filter((id) => id !== 'p7')
+    })
+    expect(targetLayout(afterHideP7)?.sort).toEqual([{ field: 'n1', direction: 'desc' }])
   }
 )
+
+it('supports template system column filtering and kind-aware default column widths', () => {
+  const schema = makeTestSchema()
+  const r1 = makeRecord(schema, 't1', 'aaaa11112222', { p7: 'Aliyun', u8: 'ops' })
+  const r2 = makeRecord(schema, 't2', 'bbbb11112222', { p7: 'Aliyun', a2: 'K1' })
+  expect(collectColumnFilterOptions(schema, [r1, r2], SYSTEM_COL_TEMPLATE)).toEqual([
+    { value: 't2', count: 1 },
+    { value: 't1', count: 1 }
+  ])
+  const onlyT1: TableFilterState = {
+    combinator: 'and',
+    rules: [{ id: 'r1', fieldId: SYSTEM_COL_TEMPLATE, operator: 'in', values: ['t1'], value: '' }]
+  }
+  expect(matchesColumnFilters(schema, r1, onlyT1)).toBe(true)
+  expect(matchesColumnFilters(schema, r2, onlyT1)).toBe(false)
+
+  expect(getDefaultColumnWidth('boolean')).toBeLessThan(getDefaultColumnWidth('text'))
+  expect(getDefaultColumnWidth('email')).toBeGreaterThan(getDefaultColumnWidth('text'))
+  expect(getDefaultColumnWidth('number')).toBeLessThan(getDefaultColumnWidth('platform'))
+})

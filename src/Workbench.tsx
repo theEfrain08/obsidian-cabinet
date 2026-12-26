@@ -1,6 +1,6 @@
-import { AnimateIcon } from '@animate-ui/react/icons'
 import { Collapsible } from '@animate-ui/react/primitives/base-ui/collapsible'
 import { Fade } from '@animate-ui/react/primitives/effects/fade'
+import { ScrollFade } from '@animate-ui/react/primitives/effects/scroll-fade'
 import { SlidingNumber } from '@animate-ui/react/primitives/texts/sliding-number'
 import {
   ReducedMotionConfig,
@@ -9,7 +9,7 @@ import {
   useShouldReduceMotion,
   useTempoTransition
 } from '@animate-ui/react/utils/motion'
-import { ChevronDown, Search, ShieldAlert, Star as DefaultViewStar } from 'lucide-react'
+import { ChevronDown, Plus, Search, ShieldAlert, Star as DefaultViewStar, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -26,12 +26,10 @@ import {
   FileText,
   Lock,
   Pencil,
-  Plus,
   Settings,
   SlidersHorizontal,
   Star,
-  Trash2,
-  X
+  Trash2
 } from '@/components/animate-ui/icons'
 import {
   AlertDialog,
@@ -45,12 +43,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/components/ui/cn'
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger
-} from '@/components/ui/context-menu'
 import { SecureCopyButton } from '@/components/ui/copy-action'
 import { Input } from '@/components/ui/input'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
@@ -61,6 +53,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CabinetToastViewport, ToastProvider, createToastManager } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useListStagger } from '@/components/ui/use-list-stagger'
 
 import { captureAuthFocus } from './auth-focus'
 import type { AuthFocus } from './auth-focus'
@@ -99,21 +92,25 @@ import type {
 import { RecordsDataTable } from './RecordsDataTable'
 import type { IndexedTableRecord } from './RecordsDataTable'
 import type { CabinetStore } from './store'
+import { TableFilterPills, TableFilterTrigger } from './TableFilterControls'
+import type { ViewFilterFieldOption } from './TableFilterControls'
 import { TemplateBuilderDialog } from './TemplateBuilderDialog'
 import { generateTotpCode } from './totp'
 import { ViewEditorDialog } from './ViewEditorDialog'
 import {
   ALL_RECORDS_VIEW_ID,
+  EMPTY_TABLE_FILTER_STATE,
+  SYSTEM_COL_TEMPLATE,
+  hasActiveColumnFilters,
   matchesColumnFilters,
   pruneInvalidColumnFilters,
-  removeTemplateFromViewInConfig,
   reorderViewsInConfig,
   resolveActiveTableModel,
   resolveViewTemplateIds,
   setDefaultViewInConfig,
   updateViewTableLayout
 } from './views'
-import type { TableLayoutPatch, ViewLayoutTarget } from './views'
+import type { TableFilterState, TableLayoutPatch, ViewLayoutTarget } from './views'
 
 export interface WorkbenchActions {
   readonly saveSchema: (
@@ -427,6 +424,127 @@ function RevealedRecoveryCodesPanel({
   )
 }
 
+const VIEW_DESC_COLLAPSED_FALLBACK_PX = 54
+const VIEW_DESC_TEXT_CLASS =
+  'text-cb-caption-lg leading-[18px] whitespace-pre-line wrap-break-word text-cb-label'
+
+function ViewDescriptionCollapsible({
+  description,
+  expandLabel,
+  collapseLabel
+}: {
+  readonly description: string
+  readonly expandLabel: string
+  readonly collapseLabel: string
+}) {
+  const previewRef = useRef<HTMLParagraphElement | null>(null)
+  const [open, setOpen] = useState(false)
+  const [measure, setMeasure] = useState<{
+    readonly truncated: boolean
+    readonly collapsedHeight: number
+  }>({ truncated: false, collapsedHeight: VIEW_DESC_COLLAPSED_FALLBACK_PX })
+
+  useLayoutEffect(() => {
+    const el = previewRef.current
+    if (!el) return
+    const clientHeight = el.clientHeight
+    const scrollHeight = el.scrollHeight
+    setMeasure({
+      truncated: scrollHeight - clientHeight > 1,
+      collapsedHeight: clientHeight > 0 ? clientHeight : VIEW_DESC_COLLAPSED_FALLBACK_PX
+    })
+  }, [])
+
+  return (
+    <Collapsible.Root
+      open={open}
+      onOpenChange={setOpen}
+      className="mb-1 border-b border-solid border-cb-line/70 px-2.5 pt-1 pb-2"
+    >
+      <p
+        ref={previewRef}
+        style={open ? { height: measure.collapsedHeight } : undefined}
+        className={cn(VIEW_DESC_TEXT_CLASS, open ? 'overflow-hidden' : 'line-clamp-3')}
+      >
+        {description}
+      </p>
+      {measure.truncated ? (
+        <>
+          <Collapsible.Panel className="overflow-hidden">
+            <ScrollFade
+              orientation="vertical"
+              size={16}
+              shrink={0}
+              blur={0}
+              className="cb-scroll max-h-[162px]"
+            >
+              <div aria-hidden="true" className="overflow-hidden">
+                <p style={{ marginTop: -measure.collapsedHeight }} className={VIEW_DESC_TEXT_CLASS}>
+                  {description}
+                </p>
+              </div>
+            </ScrollFade>
+          </Collapsible.Panel>
+          <Collapsible.Trigger className="group/desc-toggle mt-1 inline-flex cursor-pointer items-center gap-0.5 text-cb-caption font-medium text-cb-faint transition-colors outline-none hover:text-cb-accent">
+            <span>{open ? collapseLabel : expandLabel}</span>
+            <ChevronDown
+              className="size-3 shrink-0 transition-transform duration-200 group-data-panel-open/desc-toggle:rotate-180 motion-reduce:transition-none"
+              aria-hidden="true"
+            />
+          </Collapsible.Trigger>
+        </>
+      ) : null}
+    </Collapsible.Root>
+  )
+}
+
+function EmptyDetailFieldsCollapsible({
+  defaultOpen,
+  toggleLabel,
+  emptyValueLabel,
+  fields
+}: {
+  readonly defaultOpen: boolean
+  readonly toggleLabel: string
+  readonly emptyValueLabel: string
+  readonly fields: ReadonlyArray<{ readonly fieldId: string; readonly label: string }>
+}) {
+  const [open, setOpen] = useState(defaultOpen)
+  const listRef = useListStagger(open)
+  return (
+    <Collapsible.Root
+      open={open}
+      onOpenChange={setOpen}
+      className="rounded-cb-control border border-solid border-cb-line/80 bg-cb-bg/60"
+    >
+      <Collapsible.Trigger className="group flex w-full items-center justify-between gap-2 px-3 py-2 text-cb-caption-lg font-cb-body text-cb-label transition-colors hover:text-cb-ink">
+        <span>{toggleLabel}</span>
+        <ChevronDown
+          className="size-3.5 shrink-0 transition-transform duration-200 group-data-panel-open:rotate-180 motion-reduce:transition-none"
+          aria-hidden="true"
+        />
+      </Collapsible.Trigger>
+      <Collapsible.Panel className="overflow-hidden">
+        <dl
+          ref={listRef}
+          className="flex flex-col divide-y divide-cb-line/50 border-t border-solid border-cb-line/60 px-3 py-1.5"
+        >
+          {fields.map((field) => (
+            <div
+              key={field.fieldId}
+              data-stagger-row=""
+              className="flex items-center justify-between gap-3 py-1.5 text-cb-body-sm"
+            >
+              <dt className="text-cb-label">{field.label}</dt>
+              <dd className="text-cb-faint">{emptyValueLabel}</dd>
+            </div>
+          ))}
+        </dl>
+      </Collapsible.Panel>
+    </Collapsible.Root>
+  )
+}
+
 function WorkbenchEntranceShell({ children }: { readonly children: ReactNode }) {
   const { transition } = useMotionTokens()
   return (
@@ -596,9 +714,7 @@ function DirectoryWorkbench({
   })
   const [layoutMode, setLayoutMode] = useState<'split' | 'merged'>('split')
   const [searchQuery, setSearchQuery] = useState('')
-  const [filtersByTableKey, setFiltersByTableKey] = useState<
-    Readonly<Record<string, Readonly<Record<string, string>>>>
-  >({})
+  const [viewFilters, setViewFilters] = useState<TableFilterState>(EMPTY_TABLE_FILTER_STATE)
   const [allViewLayout, setAllViewLayout] = useState<TableLayoutConfig | undefined>(undefined)
   const [savedHiddenNotice, setSavedHiddenNotice] = useState<{
     readonly recordPath: string
@@ -639,7 +755,6 @@ function DirectoryWorkbench({
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
   const [activeViewMenuOpen, setActiveViewMenuOpen] = useState(false)
   const [activeViewAnchor, setActiveViewAnchor] = useState<HTMLElement | null>(null)
-  const [contextViewMenuId, setContextViewMenuId] = useState<string | null>(null)
   const motionTokens = useMotionTokens()
   const reduceMotion = useShouldReduceMotion()
   const viewSlideEnterTransition = useTempoTransition(
@@ -715,6 +830,7 @@ function DirectoryWorkbench({
   const [deletingRecord, setDeletingRecord] = useState(false)
 
   const searchId = useId()
+  const activeViewIdRef = useRef(activeViewId)
   const manageRef = useRef<HTMLButtonElement>(null)
   const configBackRef = useRef<HTMLButtonElement>(null)
   const detailRef = useRef<HTMLElement>(null)
@@ -742,6 +858,10 @@ function DirectoryWorkbench({
   useEffect(() => {
     revealedValuesRef.current = revealedValues
   }, [revealedValues])
+
+  useEffect(() => {
+    activeViewIdRef.current = activeViewId
+  }, [activeViewId])
 
   useEffect(() => {
     mountedRef.current = true
@@ -833,7 +953,7 @@ function DirectoryWorkbench({
         lastAppliedDefaultDirRef.current = null
         setLayoutMode('split')
         setSearchQuery('')
-        setFiltersByTableKey({})
+        setViewFilters(EMPTY_TABLE_FILTER_STATE)
         setAllViewLayout(undefined)
         setSavedHiddenNotice(null)
         setFilterPrunedNotice(false)
@@ -841,7 +961,6 @@ function DirectoryWorkbench({
         setSelectedRecordPath(null)
         setPartialViewsRetryNeeded(false)
         setActiveViewMenuOpen(false)
-        setContextViewMenuId(null)
         setViewSlide({ active: false, dir: 1 })
         pendingTabReorderRef.current = null
       }
@@ -859,30 +978,23 @@ function DirectoryWorkbench({
         setActiveViewId(resolvedDefault)
         lastAppliedDefaultDirRef.current = next.directoryPath
       } else if (next.schema && next.schema !== prev.schema) {
-        setFiltersByTableKey((curr) => {
-          let changed = false
-          const updated: Record<string, Readonly<Record<string, string>>> = {}
-          for (const [tableKey, tableFilters] of Object.entries(curr)) {
-            if (Object.keys(tableFilters).length === 0) continue
-            const tplIds = tableKey.startsWith('split:')
-              ? [tableKey.slice(6)]
-              : Object.keys(next.schema!.templates)
-            const model = resolveActiveTableModel(
-              next.schema!,
-              tplIds,
-              !tableKey.startsWith('split:')
-            )
-            const pruned = pruneInvalidColumnFilters(model.filterableFieldIds, tableFilters)
-            if (pruned.droppedFieldIds.length > 0) {
-              changed = true
-            }
-            if (Object.keys(pruned.nextFilters).length > 0) {
-              updated[tableKey] = pruned.nextFilters
-            }
+        setViewFilters((curr) => {
+          if (curr.rules.length === 0) return curr
+          const currViewId = activeViewIdRef.current
+          const currCustomView =
+            currViewId === ALL_RECORDS_VIEW_ID
+              ? null
+              : (next.views?.views.find((v) => v.id === currViewId) ?? null)
+          const tplIds = resolveViewTemplateIds(next.schema!, currCustomView)
+          const model = resolveActiveTableModel(next.schema!, tplIds, tplIds.length > 1)
+          const allowedFields = new Set(model.filterableFieldIds)
+          if (tplIds.length > 1) {
+            allowedFields.add(SYSTEM_COL_TEMPLATE)
           }
-          if (changed) {
+          const pruned = pruneInvalidColumnFilters(allowedFields, curr)
+          if (pruned.droppedFieldIds.length > 0) {
             setFilterPrunedNotice(true)
-            return updated
+            return pruned.nextFilters
           }
           return curr
         })
@@ -1146,9 +1258,6 @@ function DirectoryWorkbench({
   )
   const effectiveLayoutMode: 'split' | 'merged' =
     activeCustomView && viewTemplateIds.length >= 2 ? layoutMode : 'split'
-  const isMergedView =
-    (activeCustomView === null && viewTemplateIds.length > 1) ||
-    (activeCustomView !== null && viewTemplateIds.length >= 2 && effectiveLayoutMode === 'merged')
 
   const indexedRecords = useMemo(() => {
     const out: IndexedTableRecord[] = []
@@ -1178,7 +1287,6 @@ function DirectoryWorkbench({
     readonly templateIds: readonly string[]
     readonly merged: boolean
     readonly showTemplateColumn: boolean
-    readonly filterSourceRecords: readonly ParsedRecord[]
     readonly rows: readonly IndexedTableRecord[]
     readonly splitTemplateId: string | undefined
   }> => {
@@ -1194,7 +1302,6 @@ function DirectoryWorkbench({
           templateIds: viewTemplateIds,
           merged: viewTemplateIds.length > 1,
           showTemplateColumn: viewTemplateIds.length > 1 || hasUnknownTemplate,
-          filterSourceRecords: viewAllRecords.map((item) => item.record),
           rows: viewAllRecords,
           splitTemplateId: undefined
         }
@@ -1209,7 +1316,6 @@ function DirectoryWorkbench({
           templateIds: viewTemplateIds,
           merged: true,
           showTemplateColumn: true,
-          filterSourceRecords: viewAllRecords.map((item) => item.record),
           rows: viewAllRecords,
           splitTemplateId: undefined
         }
@@ -1226,36 +1332,109 @@ function DirectoryWorkbench({
         templateIds: [tplId],
         merged: false,
         showTemplateColumn: false,
-        filterSourceRecords: sourceItems.map((item) => item.record),
         rows: sourceItems,
         splitTemplateId: tplId
       }
     })
   }, [schema, activeCustomViewId, viewTemplateIds, effectiveLayoutMode, viewAllRecords, t])
 
+  const viewFilterableFields = useMemo((): readonly ViewFilterFieldOption[] => {
+    if (!schema || viewTemplateIds.length === 0) return []
+    const isMultiTemplate = viewTemplateIds.length > 1
+    const activeLayout =
+      activeCustomView === null
+        ? allViewLayout
+        : isMultiTemplate
+          ? activeCustomView.merged
+          : Object.hasOwn(activeCustomView.tables, viewTemplateIds[0]!)
+            ? activeCustomView.tables[viewTemplateIds[0]!]
+            : undefined
+    const viewModel = resolveActiveTableModel(
+      schema,
+      viewTemplateIds,
+      isMultiTemplate,
+      activeLayout
+    )
+    const colById = new Map(viewModel.availableColumns.map((col) => [col.fieldId, col]))
+
+    const orderedFieldIds: string[] = []
+    if (isMultiTemplate && activeCustomView !== null && effectiveLayoutMode === 'split') {
+      const seen = new Set<string>()
+      for (const tplId of viewTemplateIds) {
+        const tplLayout = Object.hasOwn(activeCustomView.tables, tplId)
+          ? activeCustomView.tables[tplId]
+          : undefined
+        const tplModel = resolveActiveTableModel(schema, [tplId], false, tplLayout)
+        for (const colId of tplModel.orderedColumnIds) {
+          if (seen.has(colId)) continue
+          seen.add(colId)
+          orderedFieldIds.push(colId)
+        }
+      }
+      for (const colId of viewModel.orderedColumnIds) {
+        if (seen.has(colId)) continue
+        seen.add(colId)
+        orderedFieldIds.push(colId)
+      }
+    } else {
+      orderedFieldIds.push(...viewModel.orderedColumnIds)
+    }
+
+    const out: ViewFilterFieldOption[] = []
+    for (const fieldId of orderedFieldIds) {
+      const col = colById.get(fieldId)
+      if (!col || !col.filterable) continue
+      let scopeHint = ''
+      if (isMultiTemplate) {
+        const owners = viewTemplateIds.filter((tid) =>
+          schema.templates[tid]?.fields.some((usage) => usage.id === col.fieldId)
+        )
+        if (owners.length === 1) {
+          const ownerName = schema.templates[owners[0]!]?.name ?? ''
+          if (ownerName && !col.disambiguatedLabel.includes(ownerName)) {
+            scopeHint = ownerName
+          }
+        }
+      }
+      out.push({
+        fieldId: col.fieldId,
+        label: isMultiTemplate ? col.disambiguatedLabel : col.label,
+        scopeHint,
+        kind: col.kind,
+        ...(col.listId !== undefined ? { listId: col.listId } : {})
+      })
+    }
+
+    if (isMultiTemplate) {
+      out.push({
+        fieldId: SYSTEM_COL_TEMPLATE,
+        label: t('workbench.table.templateColumn'),
+        scopeHint: '',
+        kind: 'system'
+      })
+    }
+
+    return out
+  }, [schema, viewTemplateIds, activeCustomView, effectiveLayoutMode, allViewLayout, t])
+
+  const viewRecords = useMemo(() => viewAllRecords.map((item) => item.record), [viewAllRecords])
+
+  const hasAnyActiveFilter = useMemo(() => hasActiveColumnFilters(viewFilters), [viewFilters])
+
   const filteredRecords = useMemo(() => {
     if (!schema) return []
     const hasSearch = searchQuery.trim().length > 0
-    const hasAnyFilter = Object.values(filtersByTableKey).some(
-      (tblFilters) => Object.keys(tblFilters).length > 0
-    )
-    if (!hasSearch && !hasAnyFilter) return viewAllRecords
-    const visiblePaths = new Set<string>()
-    for (const section of tableSections) {
-      const rawFilters = filtersByTableKey[section.tableKey] ?? {}
-      const hasTblFilter = Object.keys(rawFilters).length > 0
-      for (const item of section.rows) {
-        if (hasSearch && item.searchEntry && !matchesSearchQuery(item.searchEntry, searchQuery)) {
-          continue
-        }
-        if (hasTblFilter && !matchesColumnFilters(schema, item.record, rawFilters)) {
-          continue
-        }
-        visiblePaths.add(item.record.path)
+    if (!hasSearch && !hasAnyActiveFilter) return viewAllRecords
+    return viewAllRecords.filter((item) => {
+      if (hasSearch && item.searchEntry && !matchesSearchQuery(item.searchEntry, searchQuery)) {
+        return false
       }
-    }
-    return viewAllRecords.filter((item) => visiblePaths.has(item.record.path))
-  }, [schema, tableSections, viewAllRecords, searchQuery, filtersByTableKey])
+      if (hasAnyActiveFilter && !matchesColumnFilters(schema, item.record, viewFilters)) {
+        return false
+      }
+      return true
+    })
+  }, [schema, viewAllRecords, searchQuery, hasAnyActiveFilter, viewFilters])
 
   const activeItem = useMemo(
     () =>
@@ -1346,7 +1525,7 @@ function DirectoryWorkbench({
     setActiveViewId(nextViewId)
     setLayoutMode('split')
     setSearchQuery('')
-    setFiltersByTableKey({})
+    setViewFilters(EMPTY_TABLE_FILTER_STATE)
     setSavedHiddenNotice(null)
     setFilterPrunedNotice(false)
   }
@@ -1357,8 +1536,6 @@ function DirectoryWorkbench({
     setRevealedValues({})
     setDetailOpen(false)
     setLayoutMode(nextMode)
-    setSearchQuery('')
-    setFiltersByTableKey({})
     setSavedHiddenNotice(null)
   }
 
@@ -1483,25 +1660,6 @@ function DirectoryWorkbench({
         ? null
         : { tone: 'warn', key: 'templateBuilder.appendFailed', viewId, viewName, templateId }
     )
-  }
-
-  const handleRemoveTemplateFromActiveView = async (templateId: string) => {
-    if (!activeCustomView || !views || !actions?.saveViews) return
-    const nextViews = removeTemplateFromViewInConfig(views, activeCustomView.id, templateId)
-    const res = await actions.saveViews(nextViews)
-    if (!res.ok) {
-      setPaneNotice({
-        tone: 'danger',
-        actionReason: res.reason,
-        ...(res.detail ? { detail: res.detail } : {})
-      })
-      return
-    }
-    setFiltersByTableKey((prev) => {
-      const next = { ...prev }
-      delete next[`split:${templateId}`]
-      return next
-    })
   }
 
   const defaultViewId = views?.defaultView ?? ALL_RECORDS_VIEW_ID
@@ -2259,34 +2417,15 @@ function DirectoryWorkbench({
         ) : null}
 
         {emptyDetailFields.length > 0 ? (
-          <Collapsible.Root
+          <EmptyDetailFieldsCollapsible
             key={`empty:${activeItem.record.path}`}
             defaultOpen={populatedDetailFields.length === 0}
-            className="rounded-cb-control border border-solid border-cb-line/80 bg-cb-bg/60"
-          >
-            <Collapsible.Trigger className="group flex w-full items-center justify-between gap-2 px-3 py-2 text-cb-caption-lg font-cb-body text-cb-label transition-colors hover:text-cb-ink">
-              <span>
-                {t('workbench.records.emptyFieldsToggle', { count: emptyDetailFields.length })}
-              </span>
-              <ChevronDown
-                className="size-3.5 shrink-0 transition-transform duration-200 group-data-panel-open:rotate-180 motion-reduce:transition-none"
-                aria-hidden="true"
-              />
-            </Collapsible.Trigger>
-            <Collapsible.Panel className="overflow-hidden">
-              <dl className="flex flex-col divide-y divide-cb-line/50 border-t border-solid border-cb-line/60 px-3 py-1.5">
-                {emptyDetailFields.map((field) => (
-                  <div
-                    key={field.fieldId}
-                    className="flex items-center justify-between gap-3 py-1.5 text-cb-body-sm"
-                  >
-                    <dt className="text-cb-label">{field.label}</dt>
-                    <dd className="text-cb-faint">{t('workbench.records.valueEmpty')}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Collapsible.Panel>
-          </Collapsible.Root>
+            toggleLabel={t('workbench.records.emptyFieldsToggle', {
+              count: emptyDetailFields.length
+            })}
+            emptyValueLabel={t('workbench.records.valueEmpty')}
+            fields={emptyDetailFields}
+          />
         ) : null}
 
         {/* Extra fields: removed historical fields + local fields */}
@@ -2389,6 +2528,7 @@ function DirectoryWorkbench({
   const activeCustomViewIndex = activeCustomView
     ? customViews.findIndex((view) => view.id === activeCustomView.id)
     : -1
+  const activeViewDescription = activeCustomView?.description?.trim() ?? ''
   const isDetailDrawerOpen =
     status === 'ready' && schema !== null && !isConfigPage && detailOpen && activeItem !== null
 
@@ -2776,7 +2916,6 @@ function DirectoryWorkbench({
                               </Button>
                             ) : null}
                             <Button
-                              animateIcon
                               type="button"
                               variant="ghost"
                               size="icon-xs"
@@ -2793,7 +2932,6 @@ function DirectoryWorkbench({
                         <output className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-solid border-cb-warn/30 bg-cb-warn-bg px-4 py-2.5 text-cb-body-sm text-cb-warn">
                           <span>{t('workbench.views.filterPrunedNotice')}</span>
                           <Button
-                            animateIcon
                             type="button"
                             variant="ghost"
                             size="icon-xs"
@@ -2820,7 +2958,7 @@ function DirectoryWorkbench({
                               onClick={() => {
                                 const targetRecord = recordsByPath[savedHiddenNotice.recordPath]
                                 setSearchQuery('')
-                                setFiltersByTableKey({})
+                                setViewFilters(EMPTY_TABLE_FILTER_STATE)
                                 if (
                                   targetRecord &&
                                   !viewTemplateIdSet.has(targetRecord.templateId)
@@ -2836,7 +2974,6 @@ function DirectoryWorkbench({
                               {t('actions.viewRecord')}
                             </Button>
                             <Button
-                              animateIcon
                               type="button"
                               variant="ghost"
                               size="icon-xs"
@@ -2863,36 +3000,10 @@ function DirectoryWorkbench({
                             variant="line"
                             aria-label={t('workbench.views.allRecords')}
                           >
-                            {canManageViews && defaultViewId !== ALL_RECORDS_VIEW_ID ? (
-                              <ContextMenu
-                                onOpenChange={(open) => {
-                                  if (open) setActiveViewMenuOpen(false)
-                                }}
-                              >
-                                <ContextMenuTrigger
-                                  render={
-                                    <TabsTrigger value={ALL_RECORDS_VIEW_ID}>
-                                      {t('workbench.views.allRecords')}
-                                    </TabsTrigger>
-                                  }
-                                />
-                                <ContextMenuContent container={portalContainer ?? null}>
-                                  <ContextMenuItem
-                                    onClick={() => {
-                                      void handleSetDefaultView(ALL_RECORDS_VIEW_ID)
-                                    }}
-                                  >
-                                    <Star aria-hidden="true" />
-                                    {t('viewEditor.defaultViewLabel')}
-                                  </ContextMenuItem>
-                                </ContextMenuContent>
-                              </ContextMenu>
-                            ) : (
-                              <TabsTrigger value={ALL_RECORDS_VIEW_ID}>
-                                {t('workbench.views.allRecords')}
-                              </TabsTrigger>
-                            )}
-                            {customViews.map((view, idx) => {
+                            <TabsTrigger value={ALL_RECORDS_VIEW_ID}>
+                              {t('workbench.views.allRecords')}
+                            </TabsTrigger>
+                            {customViews.map((view) => {
                               const isActive = view.id === effectiveViewId
                               const isDefault = view.id === defaultViewId
                               const viewDescription = view.description?.trim() ?? ''
@@ -2913,14 +3024,17 @@ function DirectoryWorkbench({
                                   </TabsTrigger>
                                 )
                                 return viewDescription ? (
-                                  <Tooltip key={view.id}>
+                                  <Tooltip key={view.id} disabled={isActive}>
                                     <TooltipTrigger render={readonlyTrigger} />
                                     <TooltipContent
                                       side="bottom"
                                       sideOffset={8}
                                       container={portalContainer ?? null}
+                                      className="max-w-[260px]"
                                     >
-                                      {viewDescription}
+                                      <p className="line-clamp-4 wrap-break-word whitespace-pre-line">
+                                        {viewDescription}
+                                      </p>
                                     </TooltipContent>
                                   </Tooltip>
                                 ) : (
@@ -2929,6 +3043,7 @@ function DirectoryWorkbench({
                               }
                               const tabTrigger = (
                                 <TabsTrigger
+                                  key={view.id}
                                   value={view.id}
                                   data-default-view={isDefault ? '' : undefined}
                                   aria-haspopup={isActive ? 'menu' : undefined}
@@ -2995,91 +3110,22 @@ function DirectoryWorkbench({
                                   </span>
                                 </TabsTrigger>
                               )
-                              return (
-                                <ContextMenu
-                                  key={view.id}
-                                  onOpenChange={(open) => {
-                                    if (open) {
-                                      setActiveViewMenuOpen(false)
-                                      setContextViewMenuId(view.id)
-                                    } else {
-                                      setContextViewMenuId((curr) =>
-                                        curr === view.id ? null : curr
-                                      )
-                                    }
-                                  }}
-                                >
-                                  {viewDescription ? (
-                                    <Tooltip
-                                      disabled={
-                                        (isActive && activeViewMenuOpen) ||
-                                        contextViewMenuId === view.id
-                                      }
-                                    >
-                                      <TooltipTrigger
-                                        render={<ContextMenuTrigger render={tabTrigger} />}
-                                      />
-                                      <TooltipContent
-                                        side="bottom"
-                                        sideOffset={8}
-                                        container={portalContainer ?? null}
-                                      >
-                                        {viewDescription}
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  ) : (
-                                    <ContextMenuTrigger render={tabTrigger} />
-                                  )}
-                                  <ContextMenuContent container={portalContainer ?? null}>
-                                    <ContextMenuItem
-                                      onClick={() =>
-                                        setViewDialog({ open: true, mode: 'edit', viewId: view.id })
-                                      }
-                                    >
-                                      <Pencil aria-hidden="true" />
-                                      {t('actions.editView')}
-                                    </ContextMenuItem>
-                                    <ContextMenuItem
-                                      onClick={() => {
-                                        void handleSetDefaultView(
-                                          isDefault ? ALL_RECORDS_VIEW_ID : view.id
-                                        )
-                                      }}
-                                    >
-                                      <Star
-                                        className={
-                                          isDefault ? 'fill-current text-cb-star' : undefined
-                                        }
-                                        aria-hidden="true"
-                                      />
-                                      {isDefault
-                                        ? t('viewEditor.unsetDefaultViewLabel')
-                                        : t('viewEditor.defaultViewLabel')}
-                                    </ContextMenuItem>
-                                    {customViews.length > 1 ? (
-                                      <>
-                                        <ContextMenuItem
-                                          disabled={idx === 0}
-                                          onClick={() => {
-                                            void handleQuickReorderView(view.id, -1)
-                                          }}
-                                        >
-                                          <ArrowLeft aria-hidden="true" />
-                                          {t('viewEditor.moveLeft')}
-                                        </ContextMenuItem>
-                                        <ContextMenuItem
-                                          disabled={idx === customViews.length - 1}
-                                          onClick={() => {
-                                            void handleQuickReorderView(view.id, 1)
-                                          }}
-                                        >
-                                          <ArrowRight aria-hidden="true" />
-                                          {t('viewEditor.moveRight')}
-                                        </ContextMenuItem>
-                                      </>
-                                    ) : null}
-                                  </ContextMenuContent>
-                                </ContextMenu>
+                              return viewDescription ? (
+                                <Tooltip key={view.id} disabled={isActive}>
+                                  <TooltipTrigger render={tabTrigger} />
+                                  <TooltipContent
+                                    side="bottom"
+                                    sideOffset={8}
+                                    container={portalContainer ?? null}
+                                    className="max-w-[260px]"
+                                  >
+                                    <p className="line-clamp-4 wrap-break-word whitespace-pre-line">
+                                      {viewDescription}
+                                    </p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              ) : (
+                                tabTrigger
                               )
                             })}
                           </TabsList>
@@ -3116,7 +3162,16 @@ function DirectoryWorkbench({
                               align="start"
                               sideOffset={6}
                               container={portalContainer ?? null}
+                              className={cn(activeViewDescription && 'max-w-[260px]')}
                             >
+                              {activeViewDescription ? (
+                                <ViewDescriptionCollapsible
+                                  key={activeViewDescription}
+                                  description={activeViewDescription}
+                                  expandLabel={t('workbench.views.expandDescription')}
+                                  collapseLabel={t('workbench.views.collapseDescription')}
+                                />
+                              ) : null}
                               <MenuItem
                                 onClick={() => {
                                   setActiveViewMenuOpen(false)
@@ -3130,8 +3185,20 @@ function DirectoryWorkbench({
                                 <Pencil aria-hidden="true" />
                                 {t('actions.editView')}
                               </MenuItem>
+                              {actions ? (
+                                <MenuItem
+                                  onClick={() => {
+                                    setActiveViewMenuOpen(false)
+                                    openTemplateBuilder({ mode: 'create' })
+                                  }}
+                                >
+                                  <Plus aria-hidden="true" />
+                                  {t('actions.newTemplateInView')}
+                                </MenuItem>
+                              ) : null}
                               <MenuItem
                                 onClick={() => {
+                                  setActiveViewMenuOpen(false)
                                   const activeIsDefault = activeCustomView.id === defaultViewId
                                   void handleSetDefaultView(
                                     activeIsDefault ? ALL_RECORDS_VIEW_ID : activeCustomView.id
@@ -3155,6 +3222,7 @@ function DirectoryWorkbench({
                                   <MenuItem
                                     disabled={activeCustomViewIndex <= 0}
                                     onClick={() => {
+                                      setActiveViewMenuOpen(false)
                                       void handleQuickReorderView(activeCustomView.id, -1)
                                     }}
                                   >
@@ -3167,6 +3235,7 @@ function DirectoryWorkbench({
                                       activeCustomViewIndex >= customViews.length - 1
                                     }
                                     onClick={() => {
+                                      setActiveViewMenuOpen(false)
                                       void handleQuickReorderView(activeCustomView.id, 1)
                                     }}
                                   >
@@ -3240,7 +3309,6 @@ function DirectoryWorkbench({
                               {actions ? (
                                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                                   <Button
-                                    animateIcon
                                     type="button"
                                     size="lg"
                                     className="rounded-cb-toolbar px-4"
@@ -3318,136 +3386,180 @@ function DirectoryWorkbench({
                             </div>
                           ) : (
                             <div className="flex min-w-0 flex-col gap-3">
-                              {/* Layer 3: Active View Toolbar (Search, Multi-template Layout Toggle, Templates & Record Creation) */}
-                              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-                                  <search className="relative flex w-full max-w-[280px] min-w-cb-field flex-1 items-center cb-compact:max-w-none">
-                                    <label htmlFor={searchId} className="sr-only">
-                                      {t('workbench.records.searchLabel')}
-                                    </label>
-                                    <Search
-                                      className="pointer-events-none absolute left-3 size-3.5 text-cb-faint"
-                                      aria-hidden="true"
-                                    />
-                                    <Input
-                                      id={searchId}
-                                      type="search"
-                                      className="h-9 w-full rounded-cb-toolbar bg-cb-bg pr-8 pl-9 text-cb-body placeholder:text-cb-faint"
-                                      value={searchQuery}
-                                      placeholder={t('workbench.records.searchLabel')}
-                                      title={t('workbench.records.searchPlaceholder')}
-                                      onChange={(evt) => setSearchQuery(evt.currentTarget.value)}
-                                    />
-                                    {searchQuery.length > 0 ? (
-                                      <Button
-                                        animateIcon
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon-xs"
-                                        className="absolute right-1.5"
-                                        aria-label={t('actions.clearSearch')}
-                                        onClick={() => setSearchQuery('')}
-                                      >
-                                        <X aria-hidden="true" />
-                                      </Button>
-                                    ) : null}
-                                  </search>
-
-                                  {activeCustomView && viewTemplateIds.length >= 2 ? (
-                                    <div className="flex flex-wrap items-center gap-2.5">
-                                      <nav
-                                        aria-label={t('workbench.views.layoutNavLabel')}
-                                        className="flex shrink-0 items-center"
-                                      >
-                                        <ToggleGroup
-                                          variant="segmented"
-                                          multiple={false}
-                                          value={[effectiveLayoutMode]}
-                                          onValueChange={(nextValues) => {
-                                            const next = nextValues[0]
-                                            if (next === 'split' || next === 'merged') {
-                                              handleChangeLayoutMode(next)
+                              {/* Layer 3: Active View Toolbar (Search, Unified Filter, Multi-template Layout Toggle & Record Creation) */}
+                              <div className="flex flex-col gap-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                                    <search className="relative flex w-full max-w-[300px] min-w-cb-field flex-1 items-center cb-compact:max-w-none">
+                                      <label htmlFor={searchId} className="sr-only">
+                                        {t('workbench.records.searchLabel')}
+                                      </label>
+                                      <Search
+                                        className="pointer-events-none absolute left-3 size-3.5 text-cb-faint"
+                                        aria-hidden="true"
+                                      />
+                                      <Input
+                                        id={searchId}
+                                        type="search"
+                                        className="h-9 w-full rounded-cb-toolbar bg-cb-bg pr-8 pl-9 text-cb-body placeholder:text-cb-faint"
+                                        value={searchQuery}
+                                        placeholder={t('workbench.records.searchLabel')}
+                                        title={t('workbench.records.searchPlaceholder')}
+                                        onChange={(evt) => setSearchQuery(evt.currentTarget.value)}
+                                        onKeyDown={(evt) => {
+                                          if (evt.key === 'Escape') {
+                                            if (searchQuery.length > 0) {
+                                              evt.stopPropagation()
+                                              setSearchQuery('')
                                             }
-                                          }}
+                                            evt.currentTarget.blur()
+                                          }
+                                        }}
+                                      />
+                                      {searchQuery.length > 0 ? (
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon-xs"
+                                          className="absolute right-1.5"
+                                          aria-label={t('actions.clearSearch')}
+                                          onClick={() => setSearchQuery('')}
                                         >
-                                          <ToggleGroupItem value="split">
-                                            {t('workbench.views.splitLayout')}
-                                          </ToggleGroupItem>
-                                          <ToggleGroupItem value="merged">
-                                            {t('workbench.views.mergedLayout')}
-                                          </ToggleGroupItem>
-                                        </ToggleGroup>
-                                      </nav>
-                                      <span className="text-cb-caption-lg text-cb-faint tabular-nums">
-                                        {t('workbench.views.summaryCount', {
-                                          shown: filteredRecords.length,
-                                          total: viewAllRecords.length
-                                        })}
-                                      </span>
+                                          <X aria-hidden="true" />
+                                        </Button>
+                                      ) : null}
+                                    </search>
+
+                                    {viewFilterableFields.length > 0 ? (
+                                      <TableFilterTrigger
+                                        key={`${directoryPath ?? ''}:${effectiveViewId}`}
+                                        schema={schema}
+                                        records={viewRecords}
+                                        fields={viewFilterableFields}
+                                        filters={viewFilters}
+                                        iconAssetsById={iconAssetsById}
+                                        portalContainer={portalContainer ?? null}
+                                        onChangeFilters={setViewFilters}
+                                      />
+                                    ) : null}
+
+                                    {activeCustomView && viewTemplateIds.length >= 2 ? (
+                                      <div className="flex flex-wrap items-center gap-2.5">
+                                        <nav
+                                          aria-label={t('workbench.views.layoutNavLabel')}
+                                          className="flex shrink-0 items-center"
+                                        >
+                                          <ToggleGroup
+                                            variant="segmented"
+                                            multiple={false}
+                                            value={[effectiveLayoutMode]}
+                                            onValueChange={(nextValues) => {
+                                              const next = nextValues[0]
+                                              if (next === 'split' || next === 'merged') {
+                                                handleChangeLayoutMode(next)
+                                              }
+                                            }}
+                                          >
+                                            <ToggleGroupItem value="split">
+                                              {t('workbench.views.splitLayout')}
+                                            </ToggleGroupItem>
+                                            <ToggleGroupItem value="merged">
+                                              {t('workbench.views.mergedLayout')}
+                                            </ToggleGroupItem>
+                                          </ToggleGroup>
+                                        </nav>
+                                        <span className="text-cb-caption-lg text-cb-faint tabular-nums cb-compact:hidden">
+                                          {t('workbench.views.summaryCount', {
+                                            shown: filteredRecords.length,
+                                            total: viewAllRecords.length
+                                          })}
+                                        </span>
+                                      </div>
+                                    ) : null}
+                                  </div>
+
+                                  {actions && templateEntries.length > 0 ? (
+                                    <div className="flex shrink-0 items-center gap-2">
+                                      {(() => {
+                                        const enabledViewTemplates = activeCustomView
+                                          ? viewTemplateIds.filter((id) =>
+                                              Boolean(schema.templates[id]?.enabled)
+                                            )
+                                          : []
+                                        if (enabledViewTemplates.length >= 2) {
+                                          return (
+                                            <Menu>
+                                              <MenuTrigger
+                                                render={
+                                                  <Button
+                                                    type="button"
+                                                    data-slot="new-record"
+                                                    size="lg"
+                                                    className="rounded-cb-toolbar px-4 text-cb-body font-semibold"
+                                                  />
+                                                }
+                                              >
+                                                <Plus data-icon="inline-start" aria-hidden="true" />
+                                                <span>{t('actions.newRecord')}</span>
+                                                <ChevronDown
+                                                  className="size-3.5 transition-transform duration-350 ease-[cubic-bezier(0.215,0.61,0.355,1)] group-data-popup-open/button:rotate-180 motion-reduce:transition-none"
+                                                  aria-hidden="true"
+                                                />
+                                              </MenuTrigger>
+                                              <MenuContent
+                                                align="end"
+                                                container={portalContainer ?? null}
+                                              >
+                                                <div className="px-2.5 pt-1 pb-1 text-cb-caption font-medium text-cb-faint">
+                                                  {t('workbench.table.chooseTemplateToCreate')}
+                                                </div>
+                                                {enabledViewTemplates.map((tplId) => (
+                                                  <MenuItem
+                                                    key={tplId}
+                                                    onClick={() =>
+                                                      setRecordDialog({
+                                                        open: true,
+                                                        mode: 'create',
+                                                        templateId: tplId
+                                                      })
+                                                    }
+                                                  >
+                                                    <Plus aria-hidden="true" />
+                                                    {schema.templates[tplId]?.name ?? tplId}
+                                                  </MenuItem>
+                                                ))}
+                                              </MenuContent>
+                                            </Menu>
+                                          )
+                                        }
+                                        return (
+                                          <Button
+                                            type="button"
+                                            data-slot="new-record"
+                                            size="lg"
+                                            disabled={enabledTemplateEntries.length === 0}
+                                            className="rounded-cb-toolbar px-4 text-cb-body font-semibold"
+                                            onClick={openCreateRecordDialog}
+                                          >
+                                            <Plus data-icon="inline-start" aria-hidden="true" />
+                                            {t('actions.newRecord')}
+                                          </Button>
+                                        )
+                                      })()}
                                     </div>
                                   ) : null}
                                 </div>
 
-                                {actions && templateEntries.length > 0 ? (
-                                  <div className="flex shrink-0 items-center gap-2">
-                                    <Menu>
-                                      <MenuTrigger
-                                        render={
-                                          <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="lg"
-                                            aria-label={t('workbench.templateActions')}
-                                            className="rounded-cb-toolbar px-3 text-cb-body"
-                                          />
-                                        }
-                                      >
-                                        {t('configManager.tabs.templates')}
-                                        <ChevronDown
-                                          className="size-3.5 transition-transform duration-350 ease-[cubic-bezier(0.215,0.61,0.355,1)] group-data-popup-open/button:rotate-180 motion-reduce:transition-none"
-                                          aria-hidden="true"
-                                        />
-                                      </MenuTrigger>
-                                      <MenuContent container={portalContainer ?? null}>
-                                        <MenuItem
-                                          onClick={() => openTemplateBuilder({ mode: 'create' })}
-                                        >
-                                          <Plus aria-hidden="true" />
-                                          {t('actions.newTemplate')}
-                                        </MenuItem>
-                                        {activeCustomView &&
-                                        viewTemplateIds.length === 1 &&
-                                        viewTemplateIds[0] ? (
-                                          <MenuItem
-                                            onClick={() =>
-                                              setTemplateDialog({
-                                                open: true,
-                                                mode: 'edit',
-                                                templateId: viewTemplateIds[0]!
-                                              })
-                                            }
-                                          >
-                                            <Pencil aria-hidden="true" />
-                                            {t('actions.editTemplate')}
-                                          </MenuItem>
-                                        ) : null}
-                                      </MenuContent>
-                                    </Menu>
-
-                                    <Button
-                                      animateIcon
-                                      type="button"
-                                      data-slot="new-record"
-                                      size="lg"
-                                      disabled={enabledTemplateEntries.length === 0}
-                                      className="rounded-cb-toolbar px-4 text-cb-body font-semibold"
-                                      onClick={openCreateRecordDialog}
-                                    >
-                                      <Plus data-icon="inline-start" aria-hidden="true" />
-                                      {t('actions.newRecord')}
-                                    </Button>
-                                  </div>
-                                ) : null}
+                                <TableFilterPills
+                                  key={`${directoryPath ?? ''}:${effectiveViewId}:pills`}
+                                  schema={schema}
+                                  records={viewRecords}
+                                  fields={viewFilterableFields}
+                                  filters={viewFilters}
+                                  iconAssetsById={iconAssetsById}
+                                  portalContainer={portalContainer ?? null}
+                                  onChangeFilters={setViewFilters}
+                                />
                               </div>
 
                               {/* Layer 4: Independent Elevated Template Cards */}
@@ -3467,7 +3579,7 @@ function DirectoryWorkbench({
                                             Object.hasOwn(activeCustomView.tables, splitTplId)
                                           ? activeCustomView.tables[splitTplId]
                                           : undefined
-                                  const sectionFilters = filtersByTableKey[section.tableKey] ?? {}
+                                  const isSingleCard = tableSections.length === 1
                                   return (
                                     <RecordsDataTable
                                       key={`${effectiveViewId}:${section.tableKey}`}
@@ -3477,34 +3589,40 @@ function DirectoryWorkbench({
                                       templateIds={section.templateIds}
                                       merged={section.merged}
                                       showTemplateColumn={section.showTemplateColumn}
+                                      isSingleTableView={isSingleCard}
+                                      collapsible={!isSingleCard}
+                                      templateDisabled={
+                                        splitTplId !== undefined && !splitTplEnabled
+                                      }
                                       {...(sectionLayout ? { layout: sectionLayout } : {})}
-                                      filterSourceRecords={section.filterSourceRecords}
                                       rows={section.rows}
                                       searchQuery={searchQuery}
-                                      columnFilters={sectionFilters}
+                                      columnFilters={viewFilters}
                                       iconAssetsById={iconAssetsById}
                                       selectedRecordPath={
                                         detailOpen ? (activeItem?.record.path ?? null) : null
                                       }
                                       portalContainer={portalContainer ?? null}
-                                      canRemoveTemplate={
-                                        activeCustomView !== null &&
-                                        splitTplId !== undefined &&
-                                        Boolean(actions?.saveViews)
-                                      }
-                                      {...(splitTplId !== undefined &&
-                                      activeCustomView !== null &&
-                                      actions?.saveViews
+                                      {...(splitTplId !== undefined && actions
                                         ? {
-                                            onRemoveTemplate: () => {
-                                              void handleRemoveTemplateFromActiveView(splitTplId)
+                                            onEditTemplate: () => {
+                                              setTemplateDialog({
+                                                open: true,
+                                                mode: 'edit',
+                                                templateId: splitTplId
+                                              })
                                             }
                                           }
                                         : {})}
-                                      {...(tableSections.length > 1 &&
-                                      splitTplId !== undefined &&
-                                      splitTplEnabled &&
-                                      actions
+                                      {...(actions &&
+                                      (activeCustomView === null || section.merged || isSingleCard)
+                                        ? {
+                                            onNewTemplate: () =>
+                                              openTemplateBuilder({ mode: 'create' })
+                                          }
+                                        : {})}
+                                      {...(actions ? { onOpenConfigLibrary: openConfigPage } : {})}
+                                      {...(splitTplId !== undefined && splitTplEnabled && actions
                                         ? {
                                             onQuickCreate: () => {
                                               setRecordDialog({
@@ -3514,7 +3632,15 @@ function DirectoryWorkbench({
                                               })
                                             }
                                           }
-                                        : {})}
+                                        : splitTplId === undefined &&
+                                            enabledTemplateEntries.length > 0 &&
+                                            actions
+                                          ? { onQuickCreate: openCreateRecordDialog }
+                                          : {})}
+                                      onClearSearchAndFilters={() => {
+                                        setSearchQuery('')
+                                        setViewFilters(EMPTY_TABLE_FILTER_STATE)
+                                      }}
                                       onSelectRecord={handleSelectRecord}
                                       onCopyPrimaryValue={handleCopyPrimaryValue}
                                       {...(actions
@@ -3527,17 +3653,6 @@ function DirectoryWorkbench({
                                             canWriteRecord: isRecordWritable
                                           }
                                         : {})}
-                                      onColumnFiltersChange={(nextFilters) => {
-                                        setFiltersByTableKey((prev) => {
-                                          const next = { ...prev }
-                                          if (Object.keys(nextFilters).length === 0) {
-                                            delete next[section.tableKey]
-                                          } else {
-                                            next[section.tableKey] = nextFilters
-                                          }
-                                          return next
-                                        })
-                                      }}
                                       onCommitLayout={(nextLayout) => {
                                         if (activeCustomView === null) {
                                           void handleCommitTableLayout({ kind: 'all' }, nextLayout)
@@ -3707,16 +3822,14 @@ function DirectoryWorkbench({
                     </p>
                   </div>
                   {renderDetailActions(activeItem.record)}
-                  <AnimateIcon animateOnHover asChild>
-                    <button
-                      type="button"
-                      aria-label={t('actions.close')}
-                      onClick={closeDetailDrawer}
-                      className="absolute top-3.5 right-3.5 inline-flex size-8 items-center justify-center rounded-lg text-cb-label transition-colors hover:bg-cb-subtle hover:text-cb-ink"
-                    >
-                      <X className="size-4" aria-hidden="true" />
-                    </button>
-                  </AnimateIcon>
+                  <button
+                    type="button"
+                    aria-label={t('actions.close')}
+                    onClick={closeDetailDrawer}
+                    className="absolute top-3.5 right-3.5 inline-flex size-8 items-center justify-center rounded-lg text-cb-label transition-colors hover:bg-cb-subtle hover:text-cb-ink"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
                 </div>
                 <div className="cb-detail cb-scroll cb-scroll-stable min-h-0 flex-1 overflow-y-auto bg-cb-surface px-5 py-4">
                   <div className="flex flex-col gap-4">{renderDetailFieldsBody()}</div>
@@ -3865,17 +3978,10 @@ function DirectoryWorkbench({
                   const created = res.data
                   const searchEntry = buildSearchIndexEntry(schema, created)
                   const inView = viewTemplateIdSet.has(created.templateId)
-                  const relevantTableKey =
-                    activeCustomView === null
-                      ? 'all'
-                      : isMergedView
-                        ? 'merged'
-                        : `split:${created.templateId}`
-                  const relevantFilters = filtersByTableKey[relevantTableKey] ?? {}
                   const visible =
                     inView &&
                     matchesSearchQuery(searchEntry, searchQuery) &&
-                    matchesColumnFilters(schema, created, relevantFilters)
+                    matchesColumnFilters(schema, created, viewFilters)
                   if (visible) {
                     setSelectedRecordPath(created.path)
                     setSavedHiddenNotice(null)

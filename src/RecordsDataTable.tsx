@@ -1,3 +1,4 @@
+import { ScrollFade } from '@animate-ui/react/primitives/effects/scroll-fade'
 import {
   columnResizingFeature,
   columnSizingFeature,
@@ -11,7 +12,15 @@ import {
   ArrowDown as SortArrowDown,
   ArrowUp as SortArrowUp,
   ArrowUpDown as SortArrowUpDown,
-  Info
+  Check as CheckIcon,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Inbox,
+  Info,
+  Lock as LockIcon,
+  Plus,
+  X
 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from 'react'
@@ -20,20 +29,18 @@ import { useTranslation } from 'react-i18next'
 import {
   ArrowDown,
   ArrowUp,
-  ArrowUpDown,
   Columns3,
   Copy,
   Ellipsis,
   FileText,
-  Filter,
   Pencil,
-  Plus,
   RotateCcw,
-  Trash2,
-  X
+  Settings,
+  SlidersHorizontal,
+  Trash2
 } from '@/components/animate-ui/icons'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/components/ui/cn'
 import {
   ContextMenu,
@@ -42,10 +49,11 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
+import { MENU_ITEM_CLASS, Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Select } from '@/components/ui/select'
+import { SlidingCount } from '@/components/ui/sliding-count'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { useListStagger } from '@/components/ui/use-list-stagger'
 
 import { formatDisplayFieldValue, getCurrentDisplayLanguage } from './i18n'
 import { OPTION_COLOR_BADGE_CLASSES, OptionIconView } from './OptionIconView'
@@ -59,30 +67,29 @@ import type {
   TableLayoutConfig
 } from './records'
 import {
-  DEFAULT_COLUMN_WIDTH,
   MAX_COLUMN_WIDTH,
   MIN_COLUMN_WIDTH,
   SYSTEM_COL_ID,
   SYSTEM_COL_TEMPLATE,
   clampColumnWidth,
-  collectColumnFilterOptions,
+  getDefaultColumnWidth,
+  hasActiveColumnFilters,
   matchesColumnFilters,
   resolveActiveTableModel,
   sortRecordsBySpecs
 } from './views'
-import type { AvailableTableColumn, TableLayoutPatch } from './views'
+import type { AvailableTableColumn, TableFilterState, TableLayoutPatch } from './views'
 
 const VIRTUALIZE_THRESHOLD = 80
 const ROW_HEIGHT_ESTIMATE = 52
 const OVERSCAN_ROWS = 8
 const DEFAULT_VIEWPORT_HEIGHT = 420
+const DEFAULT_VISIBLE_COLUMN_LIMIT = 8
 
 const TABLE_FEATURES = tableFeatures({
   columnSizingFeature,
   columnResizingFeature
 })
-
-const POPOVER_SELECT_CLASS = 'h-8 w-full text-cb-body-sm'
 
 export interface IndexedTableRecord {
   readonly record: ParsedRecord
@@ -289,8 +296,24 @@ function RecordDataCell({
         </span>
       )
     }
+    if (col.kind === 'boolean') {
+      const isYes = cell.value === true
+      return (
+        <Badge
+          variant={isYes ? 'good' : 'neutral'}
+          className="h-cb-badge-md rounded-cb-pill px-2 text-cb-badge"
+        >
+          {displayText}
+        </Badge>
+      )
+    }
     return (
-      <span className={cn('block truncate', col.kind === 'number' && 'font-cb-mono tabular-nums')}>
+      <span
+        className={cn(
+          'block truncate',
+          col.kind === 'number' && 'text-right font-cb-mono tabular-nums'
+        )}
+      >
         {displayText}
       </span>
     )
@@ -312,6 +335,7 @@ function RecordDataCell({
       aria-pressed={isSelected}
       className={cn(
         'inline-flex max-w-full min-w-0 items-center justify-start gap-1.5 text-left text-cb-body font-cb-body text-cb-ink transition-colors hover:text-cb-accent',
+        col.kind === 'number' && 'w-full justify-end text-right',
         isSelected && 'font-cb-heading text-cb-accent'
       )}
       onClick={(event) => {
@@ -404,6 +428,103 @@ function findRowByRecordPath(scrollContainer: HTMLElement, recordPath: string): 
   return null
 }
 
+function RowHoverActions({
+  row,
+  portalContainer,
+  canWrite,
+  onCopyPrimaryValue,
+  onEditRecord,
+  onOpenRecordNote,
+  onDeleteRecord
+}: {
+  readonly row: IndexedTableRecord
+  readonly portalContainer?: HTMLElement | null
+  readonly canWrite: boolean
+  readonly onCopyPrimaryValue?: (record: ParsedRecord) => void
+  readonly onEditRecord?: (recordPath: string) => void
+  readonly onOpenRecordNote?: (recordPath: string) => void
+  readonly onDeleteRecord?: (recordPath: string) => void
+}) {
+  const { t } = useTranslation()
+  const canCopy = Boolean(onCopyPrimaryValue && row.summary.length > 0)
+  const hasMenu = Boolean(canCopy || onEditRecord || onOpenRecordNote || onDeleteRecord)
+  if (!hasMenu) return null
+
+  return (
+    <div
+      data-slot="row-actions"
+      className="cb-row-actions absolute top-0 right-2.5 bottom-0 flex items-center gap-1 pl-8"
+    >
+      {canCopy && onCopyPrimaryValue ? (
+        <Button
+          animateIcon
+          type="button"
+          variant="outline"
+          size="xs"
+          aria-label={t('workbench.records.contextMenuCopyPrimary')}
+          title={t('workbench.records.contextMenuCopyPrimary')}
+          className="h-7 rounded-cb-tool px-2 text-cb-caption font-medium"
+          onClick={() => onCopyPrimaryValue(row.record)}
+        >
+          <Copy data-icon="inline-start" className="size-3" aria-hidden="true" />
+          <span>{t('workbench.table.rowQuickCopy')}</span>
+        </Button>
+      ) : null}
+      {onEditRecord || onOpenRecordNote || onDeleteRecord ? (
+        <Menu>
+          <MenuTrigger
+            render={
+              <Button
+                animateIcon
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label={t('workbench.table.rowMoreActionsAria')}
+                className="rounded-cb-tool text-cb-label hover:text-cb-ink"
+              />
+            }
+          >
+            <Ellipsis animation="pulse" className="size-3.5" aria-hidden="true" />
+          </MenuTrigger>
+          <MenuContent align="end" container={portalContainer ?? null}>
+            {canCopy && onCopyPrimaryValue ? (
+              <MenuItem onClick={() => onCopyPrimaryValue(row.record)}>
+                <Copy aria-hidden="true" />
+                {t('workbench.records.contextMenuCopyPrimary')}
+              </MenuItem>
+            ) : null}
+            {onEditRecord ? (
+              <MenuItem disabled={!canWrite} onClick={() => onEditRecord(row.record.path)}>
+                <Pencil aria-hidden="true" />
+                {t('actions.edit')}
+              </MenuItem>
+            ) : null}
+            {onOpenRecordNote ? (
+              <MenuItem onClick={() => onOpenRecordNote(row.record.path)}>
+                <FileText aria-hidden="true" />
+                {t('actions.openNote')}
+              </MenuItem>
+            ) : null}
+            {onDeleteRecord ? (
+              <>
+                <hr className="my-1 h-px border-0 bg-cb-line/80" />
+                <MenuItem
+                  variant="destructive"
+                  disabled={!canWrite}
+                  onClick={() => onDeleteRecord(row.record.path)}
+                >
+                  <Trash2 aria-hidden="true" />
+                  {t('actions.delete')}
+                </MenuItem>
+              </>
+            ) : null}
+          </MenuContent>
+        </Menu>
+      ) : null}
+    </div>
+  )
+}
+
 export interface RecordsDataTableProps {
   readonly tableKey: string
   readonly title: string
@@ -411,24 +532,27 @@ export interface RecordsDataTableProps {
   readonly templateIds: readonly string[]
   readonly merged: boolean
   readonly showTemplateColumn: boolean
+  readonly isSingleTableView?: boolean
+  readonly collapsible?: boolean
+  readonly templateDisabled?: boolean
   readonly layout?: TableLayoutConfig
-  readonly filterSourceRecords: readonly ParsedRecord[]
   readonly rows: readonly IndexedTableRecord[]
   readonly searchQuery?: string
-  readonly columnFilters: Readonly<Record<string, string>>
+  readonly columnFilters: TableFilterState
   readonly iconAssetsById: Readonly<Record<string, string>>
   readonly selectedRecordPath: string | null
   readonly portalContainer?: HTMLElement | null
-  readonly canRemoveTemplate?: boolean
-  readonly onRemoveTemplate?: () => void
+  readonly onEditTemplate?: () => void
+  readonly onNewTemplate?: () => void
+  readonly onOpenConfigLibrary?: () => void
   readonly onQuickCreate?: () => void
+  readonly onClearSearchAndFilters?: () => void
   readonly onSelectRecord: (recordPath: string) => void
   readonly onCopyPrimaryValue?: (record: ParsedRecord) => void
   readonly onEditRecord?: (recordPath: string) => void
   readonly onOpenRecordNote?: (recordPath: string) => void
   readonly onDeleteRecord?: (recordPath: string) => void
   readonly canWriteRecord?: (record: ParsedRecord) => boolean
-  readonly onColumnFiltersChange: (nextFilters: Readonly<Record<string, string>>) => void
   readonly onCommitLayout: (nextLayout: TableLayoutConfig) => void
   readonly onCommitLayoutPatch?: (patch: TableLayoutPatch) => void
 }
@@ -440,33 +564,39 @@ export function RecordsDataTable({
   templateIds,
   merged,
   showTemplateColumn,
+  isSingleTableView = false,
+  collapsible = false,
+  templateDisabled = false,
   layout,
-  filterSourceRecords,
   rows,
   searchQuery = '',
   columnFilters,
   iconAssetsById,
   selectedRecordPath,
   portalContainer,
-  canRemoveTemplate,
-  onRemoveTemplate,
+  onEditTemplate,
+  onNewTemplate,
+  onOpenConfigLibrary,
   onQuickCreate,
+  onClearSearchAndFilters,
   onSelectRecord,
   onCopyPrimaryValue,
   onEditRecord,
   onOpenRecordNote,
   onDeleteRecord,
   canWriteRecord,
-  onColumnFiltersChange,
   onCommitLayout,
   onCommitLayoutPatch
 }: RecordsDataTableProps) {
   const { t, i18n } = useTranslation()
   const displayLanguage = getCurrentDisplayLanguage(i18n)
   const captionId = useId()
-  const [selectedFilterField, setSelectedFilterField] = useState('')
   const [sortAnnouncement, setSortAnnouncement] = useState('')
-  const [addSortField, setAddSortField] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsView, setSettingsView] = useState<'main' | 'columns'>('main')
+  const columnsListRef = useListStagger(settingsOpen && settingsView === 'columns')
+  const [collapsed, setCollapsed] = useState(false)
+  const [showIdColumn, setShowIdColumn] = useState(true)
   const [contextRow, setContextRow] = useState<IndexedTableRecord | null>(null)
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null)
   const scrollTargetRef = useRef<HTMLElement | null>(null)
@@ -506,30 +636,6 @@ export function RecordsDataTable({
     [model.availableColumns]
   )
 
-  const filterableColumns = useMemo(
-    () => model.availableColumns.filter((col) => col.filterable),
-    [model.availableColumns]
-  )
-
-  const activeFilterFieldId = useMemo(() => {
-    if (
-      selectedFilterField.length > 0 &&
-      filterableColumns.some((col) => col.fieldId === selectedFilterField)
-    ) {
-      return selectedFilterField
-    }
-    const platformCol = filterableColumns.find((col) => col.kind === 'platform')
-    return platformCol?.fieldId ?? filterableColumns[0]?.fieldId ?? ''
-  }, [selectedFilterField, filterableColumns])
-
-  const filterOptions = useMemo(
-    () =>
-      activeFilterFieldId
-        ? collectColumnFilterOptions(schema, filterSourceRecords, activeFilterFieldId)
-        : [],
-    [schema, filterSourceRecords, activeFilterFieldId]
-  )
-
   const sortKey = useMemo(() => encodeSortKey(model.sort), [model.sort])
   const stableSortSpecs = useMemo(() => decodeSortKey(sortKey), [sortKey])
 
@@ -538,34 +644,18 @@ export function RecordsDataTable({
 
   const activeSortRules = stableSortSpecs
 
-  const sortableColumns = useMemo(() => {
-    const out: Array<{ readonly fieldId: string; readonly label: string }> = [
-      { fieldId: SYSTEM_COL_ID, label: t('workbench.table.idColumn') }
-    ]
+  const sortableLabelById = useMemo(() => {
+    const map = new Map<string, string>([[SYSTEM_COL_ID, t('workbench.table.idColumn')]])
     if (showTemplateColumn) {
-      out.push({ fieldId: SYSTEM_COL_TEMPLATE, label: t('workbench.table.templateColumn') })
+      map.set(SYSTEM_COL_TEMPLATE, t('workbench.table.templateColumn'))
     }
     for (const col of model.availableColumns) {
       if (col.sortable) {
-        out.push({
-          fieldId: col.fieldId,
-          label: merged ? col.disambiguatedLabel : col.label
-        })
+        map.set(col.fieldId, merged ? col.disambiguatedLabel : col.label)
       }
     }
-    return out
+    return map
   }, [model.availableColumns, showTemplateColumn, merged, t])
-
-  const sortableLabelById = useMemo(
-    () => new Map(sortableColumns.map((col) => [col.fieldId, col.label])),
-    [sortableColumns]
-  )
-
-  const unusedSortableColumns = useMemo(
-    () =>
-      sortableColumns.filter((col) => !activeSortRules.some((rule) => rule.field === col.fieldId)),
-    [sortableColumns, activeSortRules]
-  )
 
   // Sort base rows BEFORE applying searchQuery & columnFilters so typing performs 0 re-sorts.
   const sortedBaseRows = useMemo(() => {
@@ -583,10 +673,11 @@ export function RecordsDataTable({
     return out
   }, [schema, rows, stableSortSpecs])
 
-  const hasColumnFilters = useMemo(() => Object.keys(columnFilters).length > 0, [columnFilters])
+  const hasSearch = searchQuery.trim().length > 0
+  const hasColumnFilters = useMemo(() => hasActiveColumnFilters(columnFilters), [columnFilters])
+  const hasQueryOrFilter = hasSearch || hasColumnFilters
 
   const visibleRows = useMemo(() => {
-    const hasSearch = searchQuery.trim().length > 0
     if (!hasSearch && !hasColumnFilters) return sortedBaseRows
     return sortedBaseRows.filter((item) => {
       if (hasSearch && item.searchEntry && !matchesSearchQuery(item.searchEntry, searchQuery)) {
@@ -597,7 +688,7 @@ export function RecordsDataTable({
       }
       return true
     })
-  }, [sortedBaseRows, searchQuery, hasColumnFilters, schema, columnFilters])
+  }, [sortedBaseRows, hasSearch, searchQuery, hasColumnFilters, schema, columnFilters])
 
   const isVirtualized = visibleRows.length > VIRTUALIZE_THRESHOLD
 
@@ -699,7 +790,7 @@ export function RecordsDataTable({
 
   const persistedSizing = useMemo<ColumnSizingState>(() => {
     const map: ColumnSizingState = {
-      [SYSTEM_COL_ID]: 112,
+      [SYSTEM_COL_ID]: 104,
       ...(showTemplateColumn ? { [SYSTEM_COL_TEMPLATE]: 112 } : {})
     }
     for (const [colId, width] of Object.entries(stableWidths)) {
@@ -724,6 +815,8 @@ export function RecordsDataTable({
     onCommitLayout(nextLayout)
   }
 
+  const effectiveShowIdColumn = showIdColumn || model.visibleColumnIds.length === 0
+
   const columns = useMemo<Array<ColumnDef<typeof TABLE_FEATURES, IndexedTableRecord>>>(() => {
     const emptyLabel = t('workbench.records.valueEmpty')
     const conflictLabel = t('workbench.records.conflictBadge')
@@ -744,7 +837,7 @@ export function RecordsDataTable({
         columnHelper.display({
           id: col.fieldId,
           header: merged ? col.disambiguatedLabel : col.label,
-          size: model.widths[col.fieldId] ?? DEFAULT_COLUMN_WIDTH,
+          size: model.widths[col.fieldId] ?? getDefaultColumnWidth(col.kind),
           minSize: MIN_COLUMN_WIDTH,
           maxSize: MAX_COLUMN_WIDTH,
           enableResizing: true,
@@ -787,23 +880,25 @@ export function RecordsDataTable({
       )
     }
 
-    defs.push(
-      columnHelper.display({
-        id: SYSTEM_COL_ID,
-        header: t('workbench.table.idColumn'),
-        size: 112,
-        minSize: 96,
-        maxSize: 180,
-        enableResizing: false,
-        cell: (ctx) =>
-          RecordIdCell({
-            row: ctx.row.original,
-            isPrimary: visibleDataCols.length === 0,
-            isSelected: ctx.row.original.record.path === selectedRecordPath,
-            onSelectRecord
-          })
-      })
-    )
+    if (effectiveShowIdColumn) {
+      defs.push(
+        columnHelper.display({
+          id: SYSTEM_COL_ID,
+          header: t('workbench.table.idColumn'),
+          size: 104,
+          minSize: 90,
+          maxSize: 180,
+          enableResizing: false,
+          cell: (ctx) =>
+            RecordIdCell({
+              row: ctx.row.original,
+              isPrimary: visibleDataCols.length === 0,
+              isSelected: ctx.row.original.record.path === selectedRecordPath,
+              onSelectRecord
+            })
+        })
+      )
+    }
 
     return defs
   }, [
@@ -811,6 +906,7 @@ export function RecordsDataTable({
     selectedRecordPath,
     onSelectRecord,
     showTemplateColumn,
+    effectiveShowIdColumn,
     model.visibleColumnIds,
     model.widths,
     columnById,
@@ -856,6 +952,14 @@ export function RecordsDataTable({
     } else {
       commitLayoutWith({ sort: [...nextSort] })
     }
+    if (nextSort.length === 0) {
+      setSortAnnouncement(
+        t('workbench.table.sortClearedAnnouncement', {
+          count: visibleRows.length
+        })
+      )
+      return
+    }
     const target = announceRule ?? nextSort[0]
     if (target) {
       const colLabel = sortableLabelById.get(target.field) ?? target.field
@@ -872,16 +976,20 @@ export function RecordsDataTable({
     }
   }
 
-  const handleToggleSort = (fieldId: string, _label: string, secondary: boolean) => {
+  const handleToggleSort = (fieldId: string, secondary: boolean) => {
     if (secondary) {
       const existingIdx = activeSortRules.findIndex((rule) => rule.field === fieldId)
       if (existingIdx !== -1) {
         const existing = activeSortRules[existingIdx]!
-        const nextDir: SortDirection = existing.direction === 'asc' ? 'desc' : 'asc'
-        const updated = activeSortRules.map((rule, idx) =>
-          idx === existingIdx ? { ...rule, direction: nextDir } : rule
-        )
-        commitSortRules(updated, { field: fieldId, direction: nextDir })
+        if (existing.direction === 'asc') {
+          const updated = activeSortRules.map((rule, idx) =>
+            idx === existingIdx ? { ...rule, direction: 'desc' as const } : rule
+          )
+          commitSortRules(updated, { field: fieldId, direction: 'desc' })
+          return
+        }
+        // 3rd Shift+Click removes this secondary sort rule
+        commitSortRules(activeSortRules.filter((rule) => rule.field !== fieldId))
         return
       }
       const nextRule: SortSpec = { field: fieldId, direction: 'asc' }
@@ -889,37 +997,18 @@ export function RecordsDataTable({
       return
     }
     const currentPrimary = activeSortRules[0]
-    const nextDir: SortDirection =
-      currentPrimary?.field === fieldId && currentPrimary.direction === 'asc' ? 'desc' : 'asc'
-    const nextRule: SortSpec = { field: fieldId, direction: nextDir }
+    if (activeSortRules.length === 1 && currentPrimary?.field === fieldId) {
+      if (currentPrimary.direction === 'asc') {
+        const nextRule: SortSpec = { field: fieldId, direction: 'desc' }
+        commitSortRules([nextRule], nextRule)
+        return
+      }
+      // 3rd click clears sorting back to default order
+      commitSortRules([])
+      return
+    }
+    const nextRule: SortSpec = { field: fieldId, direction: 'asc' }
     commitSortRules([nextRule], nextRule)
-  }
-
-  const handleToggleRuleDirection = (fieldId: string) => {
-    const updated: SortSpec[] = activeSortRules.map((rule) =>
-      rule.field === fieldId
-        ? { ...rule, direction: rule.direction === 'asc' ? 'desc' : 'asc' }
-        : rule
-    )
-    const changed = updated.find((rule) => rule.field === fieldId)
-    commitSortRules(updated, changed)
-  }
-
-  const handleMoveSortRule = (fieldId: string, delta: -1 | 1) => {
-    const idx = activeSortRules.findIndex((rule) => rule.field === fieldId)
-    const target = idx + delta
-    if (idx === -1 || target < 0 || target >= activeSortRules.length) return
-    const copy = [...activeSortRules]
-    const curr = copy[idx]
-    const swap = copy[target]
-    if (!curr || !swap) return
-    copy[idx] = swap
-    copy[target] = curr
-    commitSortRules(copy, curr)
-  }
-
-  const handleRemoveSortRule = (fieldId: string) => {
-    commitSortRules(activeSortRules.filter((rule) => rule.field !== fieldId))
   }
 
   const handleStartColumnDrag = (
@@ -1019,6 +1108,31 @@ export function RecordsDataTable({
     doc.addEventListener('keydown', onKeyDown)
   }
 
+  const handleResetColumnWidth = (colId: string) => {
+    if (!Object.hasOwn(model.widths, colId)) return
+    if (onCommitLayoutPatchRef.current) {
+      onCommitLayoutPatchRef.current({
+        kind: 'reset-column-width',
+        columnId: colId
+      })
+    } else {
+      const nextWidths: Record<string, number> = {}
+      for (const [k, v] of Object.entries(model.widths)) {
+        if (k !== colId) nextWidths[k] = v
+      }
+      commitLayoutWith({ widths: nextWidths })
+    }
+  }
+
+  const handleResetAllWidths = () => {
+    if (onCommitLayoutPatchRef.current) {
+      onCommitLayoutPatchRef.current({ kind: 'reset-widths' })
+    } else {
+      commitLayoutWith({ widths: {} })
+    }
+    setSettingsOpen(false)
+  }
+
   const handleToggleColumn = (fieldId: string) => {
     const currentlyVisible = model.visibleColumnIds.includes(fieldId)
     if (currentlyVisible && model.visibleColumnIds.length <= 1) {
@@ -1030,7 +1144,33 @@ export function RecordsDataTable({
     if (onCommitLayoutPatchRef.current) {
       onCommitLayoutPatchRef.current({ kind: 'set-columns', columns: nextVisible })
     } else {
-      commitLayoutWith({ columns: nextVisible })
+      const nextSet = new Set(nextVisible)
+      const prunedSort = model.sort.filter(
+        (rule) =>
+          rule.field === SYSTEM_COL_ID ||
+          rule.field === SYSTEM_COL_TEMPLATE ||
+          nextSet.has(rule.field)
+      )
+      commitLayoutWith({ columns: nextVisible, sort: prunedSort })
+    }
+  }
+
+  const handleResetDefaultColumns = () => {
+    const defaults = model.availableColumns
+      .slice(0, DEFAULT_VISIBLE_COLUMN_LIMIT)
+      .map((col) => col.fieldId)
+    setShowIdColumn(true)
+    if (onCommitLayoutPatchRef.current) {
+      onCommitLayoutPatchRef.current({ kind: 'set-columns', columns: defaults })
+    } else {
+      const defaultSet = new Set(defaults)
+      const prunedSort = model.sort.filter(
+        (rule) =>
+          rule.field === SYSTEM_COL_ID ||
+          rule.field === SYSTEM_COL_TEMPLATE ||
+          defaultSet.has(rule.field)
+      )
+      commitLayoutWith({ columns: defaults, sort: prunedSort })
     }
   }
 
@@ -1072,17 +1212,204 @@ export function RecordsDataTable({
     }
   }
 
-  const activeFilterEntries = Object.entries(columnFilters).filter(([, val]) => val.length > 0)
-  const currentFilterValue =
-    activeFilterFieldId && Object.hasOwn(columnFilters, activeFilterFieldId)
-      ? (columnFilters[activeFilterFieldId] ?? '')
-      : ''
-
-  const activeFilterCol = activeFilterFieldId ? columnById.get(activeFilterFieldId) : undefined
+  const hasCustomWidths = Object.keys(model.widths).length > 0
+  const hasCustomizedLayout = hasCustomWidths || activeSortRules.length > 0
+  const hasTemplateSection = Boolean(onEditTemplate || onNewTemplate || onOpenConfigLibrary)
   const hasRowContextMenu = Boolean(
     onEditRecord || onOpenRecordNote || onDeleteRecord || onCopyPrimaryValue
   )
   const contextWritable = contextRow ? (canWriteRecord?.(contextRow.record) ?? true) : false
+  const isFilteredCount = hasQueryOrFilter && rows.length > 0
+
+  const primarySortRule = activeSortRules[0]
+  const sortChipLabel = primarySortRule
+    ? activeSortRules.length > 1
+      ? t('workbench.table.sortActiveMultiChip', {
+          column: sortableLabelById.get(primarySortRule.field) ?? primarySortRule.field,
+          count: activeSortRules.length
+        })
+      : t('workbench.table.sortActiveChip', {
+          column: sortableLabelById.get(primarySortRule.field) ?? primarySortRule.field,
+          direction:
+            primarySortRule.direction === 'asc'
+              ? t('workbench.table.sortAsc')
+              : t('workbench.table.sortDesc')
+        })
+    : null
+
+  const scrollHeightClass = isSingleTableView
+    ? isVirtualized
+      ? 'max-h-[min(70vh,720px)]'
+      : ''
+    : 'max-h-[420px]'
+
+  const renderEmptyBody = () => {
+    const colSpan = Math.max(1, table.getAllLeafColumns().length)
+    if (rows.length === 0) {
+      return (
+        <tr onContextMenu={(evt) => evt.stopPropagation()}>
+          <td colSpan={colSpan} className="px-6 py-12 text-center">
+            <div className="mx-auto flex max-w-[320px] flex-col items-center gap-2">
+              <Inbox className="size-8 text-cb-faint/70" aria-hidden="true" />
+              <p className="text-cb-body-lg font-cb-heading text-cb-ink">
+                {t('workbench.records.noRecordsTitle')}
+              </p>
+              <p className="text-cb-caption-lg text-cb-label">
+                {templateDisabled
+                  ? t('workbench.table.emptyDisabledDescription')
+                  : t('workbench.table.emptyTemplateDescription')}
+              </p>
+              {onQuickCreate && !templateDisabled ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-1.5 rounded-cb-toolbar"
+                  onClick={onQuickCreate}
+                >
+                  <Plus data-icon="inline-start" aria-hidden="true" />
+                  {t('workbench.table.addFirstRecord')}
+                </Button>
+              ) : null}
+            </div>
+          </td>
+        </tr>
+      )
+    }
+
+    return (
+      <tr onContextMenu={(evt) => evt.stopPropagation()}>
+        <td colSpan={colSpan} className="px-6 py-11 text-center">
+          <div className="mx-auto flex max-w-[340px] flex-col items-center gap-2">
+            <p className="text-cb-body-lg font-cb-heading text-cb-ink">
+              {t('workbench.table.emptyTable')}
+            </p>
+            <p className="text-cb-caption-lg text-cb-label">
+              {t('workbench.records.noMatchesDescription')}
+            </p>
+            {onClearSearchAndFilters ? (
+              <Button
+                animateIcon
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-1.5 rounded-cb-toolbar"
+                onClick={onClearSearchAndFilters}
+              >
+                <RotateCcw data-icon="inline-start" aria-hidden="true" />
+                {t('actions.clearSearchAndFilters')}
+              </Button>
+            ) : null}
+          </div>
+        </td>
+      </tr>
+    )
+  }
+
+  const renderRowsContent = () => {
+    if (visibleRows.length === 0) {
+      return renderEmptyBody()
+    }
+    return (
+      <>
+        {topSpacerHeight > 0 ? (
+          <tr aria-hidden="true" style={{ height: topSpacerHeight }}>
+            <td
+              colSpan={Math.max(1, table.getAllLeafColumns().length)}
+              style={{
+                height: topSpacerHeight,
+                padding: 0,
+                border: 0,
+                fontSize: 0,
+                lineHeight: 0
+              }}
+            >
+              {'\u00a0'}
+            </td>
+          </tr>
+        ) : null}
+        {table.getRowModel().rows.map((row, localIdx) => {
+          const isSelected = row.original.record.path === selectedRecordPath
+          const cells = row.getAllCells()
+          const writable = canWriteRecord?.(row.original.record) ?? true
+          return (
+            <tr
+              key={row.id}
+              aria-rowindex={startIndex + localIdx + 2}
+              onContextMenu={
+                hasRowContextMenu
+                  ? () => {
+                      setContextRow(row.original)
+                    }
+                  : undefined
+              }
+              onClick={(event) => {
+                if (
+                  event.target instanceof Element &&
+                  event.target.closest('[data-slot="row-actions"]')
+                ) {
+                  return
+                }
+                if (event.currentTarget.ownerDocument.getSelection()?.isCollapsed === false) return
+                onSelectRecord(row.original.record.path)
+              }}
+              data-record-path={row.original.record.path}
+              data-selected={isSelected ? 'true' : undefined}
+              className={cn(
+                'group/row cursor-pointer transition-colors hover:bg-cb-row-hover',
+                isSelected && 'bg-cb-soft/55'
+              )}
+            >
+              {cells.map((cell, cellIdx) => {
+                const isLastCell = cellIdx === cells.length - 1
+                const colMeta = columnById.get(cell.column.id)
+                const isNumCol = colMeta?.kind === 'number'
+                return (
+                  <td
+                    key={cell.id}
+                    className={cn(
+                      'h-13 overflow-hidden border-b border-solid border-cb-line/55 px-3 py-2 text-cb-body-lg text-cb-ink group-last/row:border-b-0 first:pl-5 last:pr-5',
+                      isLastCell && 'relative',
+                      isNumCol && 'text-right'
+                    )}
+                  >
+                    <table.FlexRender cell={cell} />
+                    {isLastCell && hasRowContextMenu ? (
+                      <RowHoverActions
+                        row={row.original}
+                        portalContainer={portalContainer ?? null}
+                        canWrite={writable}
+                        {...(onCopyPrimaryValue ? { onCopyPrimaryValue } : {})}
+                        {...(onEditRecord ? { onEditRecord } : {})}
+                        {...(onOpenRecordNote ? { onOpenRecordNote } : {})}
+                        {...(onDeleteRecord ? { onDeleteRecord } : {})}
+                      />
+                    ) : null}
+                  </td>
+                )
+              })}
+            </tr>
+          )
+        })}
+        {bottomSpacerHeight > 0 ? (
+          <tr aria-hidden="true" style={{ height: bottomSpacerHeight }}>
+            <td
+              colSpan={Math.max(1, table.getAllLeafColumns().length)}
+              style={{
+                height: bottomSpacerHeight,
+                padding: 0,
+                border: 0,
+                fontSize: 0,
+                lineHeight: 0
+              }}
+            >
+              {'\u00a0'}
+            </td>
+          </tr>
+        ) : null}
+      </>
+    )
+  }
 
   return (
     <TooltipProvider>
@@ -1091,18 +1418,54 @@ export function RecordsDataTable({
         className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-solid border-cb-line bg-cb-bg shadow-cb-secondary"
       >
         {/* Elevated template card header */}
-        <div className="flex min-h-[54px] flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-solid border-cb-line/70 px-5 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div
+          className={cn(
+            'flex min-h-13 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-2.5',
+            !collapsed && 'border-b border-solid border-cb-line/70'
+          )}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            {collapsible ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-expanded={!collapsed}
+                aria-label={
+                  collapsed ? t('workbench.table.expandTable') : t('workbench.table.collapseTable')
+                }
+                className="-ml-1.5 text-cb-label hover:text-cb-ink"
+                onClick={() => setCollapsed((prev) => !prev)}
+              >
+                <ChevronDown
+                  className={cn(
+                    'size-3.5 transition-transform duration-200',
+                    collapsed && '-rotate-90'
+                  )}
+                  aria-hidden="true"
+                />
+              </Button>
+            ) : null}
             <h2 className="flex min-w-0 items-center gap-2 truncate text-cb-title-sm font-cb-heading tracking-tight text-cb-ink tabular-nums">
               <span className="truncate">{title}</span>
               <span className="sr-only">{' · '}</span>
-              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-cb-pill bg-cb-subtle px-1.5 text-cb-caption font-cb-body text-cb-label">
-                {visibleRows.length}
-              </span>
+              <SlidingCount
+                value={visibleRows.length}
+                {...(isFilteredCount ? { total: rows.length } : {})}
+                bumpOnIncrease={!isFilteredCount}
+                className={cn(
+                  'h-5 min-w-5 shrink-0 rounded-cb-pill px-1.5 text-cb-caption font-cb-body',
+                  isFilteredCount ? 'bg-cb-soft text-cb-accent' : 'bg-cb-subtle text-cb-label'
+                )}
+              />
             </h2>
-            {onQuickCreate ? (
+            {templateDisabled ? (
+              <Badge variant="neutral" className="h-5 px-1.5 text-cb-badge">
+                {t('workbench.records.templateBadgeDisabled')}
+              </Badge>
+            ) : null}
+            {collapsible && onQuickCreate && !templateDisabled ? (
               <Button
-                animateIcon
                 type="button"
                 variant="ghost"
                 size="xs"
@@ -1115,760 +1478,551 @@ export function RecordsDataTable({
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1">
-            {filterableColumns.length > 0 ? (
-              <Popover>
-                <PopoverTrigger
-                  animateIcon
-                  className={cn(
-                    buttonVariants({ variant: 'ghost', size: 'xs' }),
-                    'text-cb-label hover:text-cb-ink',
-                    activeFilterEntries.length > 0 && 'bg-cb-soft text-cb-accent hover:bg-cb-soft'
-                  )}
-                >
-                  <Filter className="size-3" aria-hidden="true" />
-                  {t('actions.filter')}
-                  {activeFilterEntries.length > 0 ? (
-                    <Badge
-                      variant="soft"
-                      className="ml-0.5 h-cb-badge-xs px-1 text-cb-badge-sm tabular-nums"
-                    >
-                      {activeFilterEntries.length}
-                    </Badge>
-                  ) : null}
-                </PopoverTrigger>
-                <PopoverContent container={portalContainer ?? null} className="w-[272px]">
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-cb-caption-lg font-cb-heading text-cb-ink">
-                        {t('workbench.table.filterTitle')}
-                      </span>
-                      {activeFilterEntries.length > 0 ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          onClick={() => onColumnFiltersChange({})}
-                        >
-                          {t('actions.clearFilters')}
-                        </Button>
-                      ) : null}
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <div className="flex flex-col gap-1 text-cb-caption text-cb-label">
-                        <span aria-hidden="true">{t('workbench.table.filterFieldAria')}</span>
-                        <Select
-                          aria-label={t('workbench.table.filterFieldAria')}
-                          className={POPOVER_SELECT_CLASS}
-                          value={activeFilterFieldId}
-                          onValueChange={(nextValue) => setSelectedFilterField(nextValue)}
-                          items={filterableColumns.map((col) => ({
-                            value: col.fieldId,
-                            label: merged ? col.disambiguatedLabel : col.label
-                          }))}
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1 text-cb-caption text-cb-label">
-                        <span aria-hidden="true">{t('workbench.table.filterValueAria')}</span>
-                        <Select
-                          aria-label={t('workbench.table.filterValueAria')}
-                          className={cn(
-                            POPOVER_SELECT_CLASS,
-                            currentFilterValue.length > 0 &&
-                              'border-cb-accent/50 bg-cb-soft/60 text-cb-accent'
-                          )}
-                          value={currentFilterValue}
-                          onValueChange={(nextValue) => {
-                            if (!activeFilterFieldId) return
-                            const next = { ...columnFilters }
-                            if (nextValue.length === 0) {
-                              delete next[activeFilterFieldId]
-                            } else {
-                              next[activeFilterFieldId] = nextValue
-                            }
-                            onColumnFiltersChange(next)
-                          }}
-                          items={[
-                            { value: '', label: t('workbench.table.filterAllValues') },
-                            ...filterOptions.map((value) => {
-                              const matched =
-                                activeFilterCol &&
-                                (activeFilterCol.kind === 'platform' ||
-                                  activeFilterCol.kind === 'choice')
-                                  ? findMatchingOption(schema, activeFilterCol.listId, value)
-                                  : undefined
-                              if (activeFilterCol?.kind === 'platform') {
-                                return {
-                                  value,
-                                  label: value,
-                                  leading: (
-                                    <OptionIconView
-                                      icon={matched?.icon}
-                                      iconAssetsById={iconAssetsById}
-                                      fallbackText={value}
-                                      className="size-4"
-                                    />
-                                  )
-                                }
-                              }
-                              return { value, label: value }
-                            })
-                          ]}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </PopoverContent>
-              </Popover>
+          <div className="flex items-center gap-1">
+            {sortChipLabel ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                title={t('workbench.table.sortClearAll')}
+                className="hidden h-7 rounded-cb-tool px-2 text-cb-caption text-cb-accent hover:bg-cb-soft hover:text-cb-accent sm:inline-flex"
+                onClick={() => commitSortRules([])}
+              >
+                <span className="max-w-[160px] truncate">{sortChipLabel}</span>
+                <X data-icon="inline-end" aria-hidden="true" />
+              </Button>
             ) : null}
 
-            <Popover>
-              <PopoverTrigger
-                animateIcon
-                className={cn(
-                  buttonVariants({ variant: 'ghost', size: 'xs' }),
-                  'text-cb-label hover:text-cb-ink',
-                  activeSortRules.length > 0 && 'bg-cb-soft text-cb-accent hover:bg-cb-soft'
-                )}
+            <Popover
+              open={settingsOpen}
+              onOpenChange={(nextOpen) => {
+                setSettingsOpen(nextOpen)
+                if (!nextOpen) {
+                  setSettingsView('main')
+                }
+              }}
+            >
+              <Tooltip disabled={settingsOpen}>
+                <TooltipTrigger
+                  render={
+                    <PopoverTrigger
+                      render={
+                        <Button
+                          animateIcon
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t('workbench.table.settingsAria')}
+                          className={cn(
+                            'relative rounded-cb-tool text-cb-label hover:text-cb-ink',
+                            settingsOpen && 'bg-cb-soft text-cb-accent hover:bg-cb-soft'
+                          )}
+                        />
+                      }
+                    />
+                  }
+                >
+                  <Settings className="size-4" aria-hidden="true" />
+                  {hasCustomizedLayout ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 right-1.5 size-1.5 rounded-cb-pill bg-cb-accent"
+                    />
+                  ) : null}
+                </TooltipTrigger>
+                <TooltipContent container={portalContainer ?? null}>
+                  {t('actions.settings')}
+                </TooltipContent>
+              </Tooltip>
+              <PopoverContent
+                align="end"
+                container={portalContainer ?? null}
+                className={cn('p-2', settingsView === 'columns' ? 'w-[276px]' : 'w-[240px]')}
               >
-                <ArrowUpDown className="size-3" aria-hidden="true" />
-                {t('workbench.table.sortButton')}
-                {activeSortRules.length > 0 ? (
-                  <Badge
-                    variant="soft"
-                    className="ml-0.5 h-cb-badge-xs px-1 text-cb-badge-sm tabular-nums"
-                  >
-                    {activeSortRules.length}
-                  </Badge>
-                ) : null}
-              </PopoverTrigger>
-              <PopoverContent container={portalContainer ?? null} className="w-[296px]">
-                <div className="flex flex-col gap-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-cb-caption-lg font-cb-heading text-cb-ink">
-                      {t('workbench.table.sortTitle')}
-                    </span>
+                {settingsView === 'main' ? (
+                  <div className="flex flex-col gap-0.5">
+                    <div className="px-2 pt-0.5 pb-1 text-cb-caption font-medium text-cb-faint">
+                      {t('workbench.table.settingsLayoutSection')}
+                    </div>
+                    <button
+                      type="button"
+                      className={cn(
+                        MENU_ITEM_CLASS,
+                        'w-full justify-between text-left hover:bg-cb-accent/15 hover:text-cb-accent'
+                      )}
+                      onClick={() => setSettingsView('columns')}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Columns3 className="size-3.5" aria-hidden="true" />
+                        <span>{t('workbench.table.columnsManage')}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-cb-caption text-cb-faint tabular-nums">
+                        {t('workbench.table.columnsCount', {
+                          visible: model.visibleColumnIds.length,
+                          total: model.availableColumns.length
+                        })}
+                        <ChevronRight className="size-3.5" aria-hidden="true" />
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!hasCustomWidths}
+                      className={cn(
+                        MENU_ITEM_CLASS,
+                        'w-full justify-start text-left hover:bg-cb-accent/15 hover:text-cb-accent disabled:pointer-events-none disabled:opacity-45'
+                      )}
+                      onClick={handleResetAllWidths}
+                    >
+                      <RotateCcw className="size-3.5" aria-hidden="true" />
+                      <span>{t('actions.resetWidths')}</span>
+                    </button>
                     {activeSortRules.length > 0 ? (
+                      <button
+                        type="button"
+                        className={cn(
+                          MENU_ITEM_CLASS,
+                          'w-full justify-start text-left hover:bg-cb-accent/15 hover:text-cb-accent'
+                        )}
+                        onClick={() => {
+                          commitSortRules([])
+                          setSettingsOpen(false)
+                        }}
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                        <span>
+                          {t('workbench.table.sortClearCount', {
+                            count: activeSortRules.length
+                          })}
+                        </span>
+                      </button>
+                    ) : null}
+
+                    {hasTemplateSection ? (
+                      <>
+                        <hr className="my-1.5 h-px border-0 bg-cb-line/80" />
+                        <div className="px-2 pt-0.5 pb-1 text-cb-caption font-medium text-cb-faint">
+                          {t('workbench.table.settingsTemplateSection')}
+                        </div>
+                        {onEditTemplate ? (
+                          <button
+                            type="button"
+                            className={cn(
+                              MENU_ITEM_CLASS,
+                              'w-full justify-start text-left hover:bg-cb-accent/15 hover:text-cb-accent'
+                            )}
+                            onClick={() => {
+                              setSettingsOpen(false)
+                              onEditTemplate()
+                            }}
+                          >
+                            <Pencil className="size-3.5" aria-hidden="true" />
+                            <span className="truncate">
+                              {t('workbench.table.editThisTemplate', { name: title })}
+                            </span>
+                          </button>
+                        ) : null}
+                        {onNewTemplate ? (
+                          <button
+                            type="button"
+                            className={cn(
+                              MENU_ITEM_CLASS,
+                              'w-full justify-start text-left hover:bg-cb-accent/15 hover:text-cb-accent'
+                            )}
+                            onClick={() => {
+                              setSettingsOpen(false)
+                              onNewTemplate()
+                            }}
+                          >
+                            <Plus className="size-3.5" aria-hidden="true" />
+                            <span>{t('actions.newTemplate')}</span>
+                          </button>
+                        ) : null}
+                        {onOpenConfigLibrary ? (
+                          <button
+                            type="button"
+                            className={cn(
+                              MENU_ITEM_CLASS,
+                              'w-full justify-start text-left hover:bg-cb-accent/15 hover:text-cb-accent'
+                            )}
+                            onClick={() => {
+                              setSettingsOpen(false)
+                              onOpenConfigLibrary()
+                            }}
+                          >
+                            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                            <span>{t('workbench.table.openConfigLibrary')}</span>
+                          </button>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2 border-b border-solid border-cb-line/80 pb-2">
                       <Button
                         type="button"
                         variant="ghost"
                         size="xs"
-                        onClick={() => commitSortRules([])}
+                        className="-ml-1 px-1.5 text-cb-caption-lg font-cb-heading text-cb-ink"
+                        onClick={() => setSettingsView('main')}
                       >
-                        {t('workbench.table.sortClearAll')}
+                        <ChevronLeft className="size-3.5" aria-hidden="true" />
+                        <span>{t('workbench.table.columnsManage')}</span>
                       </Button>
-                    ) : null}
-                  </div>
-                  {activeSortRules.length === 0 ? (
-                    <p className="text-cb-caption-lg text-cb-label">
-                      {t('workbench.table.sortEmpty')}
-                    </p>
-                  ) : (
-                    <div className="flex flex-col gap-1.5">
-                      {activeSortRules.map((rule, idx) => (
-                        <div key={rule.field} className="flex items-center gap-1.5">
-                          <Badge
-                            variant="neutral"
-                            aria-label={t('workbench.table.sortPriorityAria', { index: idx + 1 })}
-                            className="h-cb-badge-md px-1.5 font-cb-mono text-cb-badge tabular-nums"
-                          >
-                            {idx + 1}
-                          </Badge>
-                          <span className="min-w-0 flex-1 truncate text-cb-caption-lg text-cb-ink">
-                            {sortableLabelById.get(rule.field) ?? rule.field}
-                          </span>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="xs"
-                            aria-label={t('workbench.table.sortToggleDir')}
-                            onClick={() => handleToggleRuleDirection(rule.field)}
-                          >
-                            {rule.direction === 'asc'
-                              ? t('workbench.table.sortAsc')
-                              : t('workbench.table.sortDesc')}
-                          </Button>
-                          <Button
-                            animateIcon
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            disabled={idx === 0}
-                            aria-label={t('actions.moveUp')}
-                            onClick={() => handleMoveSortRule(rule.field, -1)}
-                          >
-                            <ArrowUp aria-hidden="true" />
-                          </Button>
-                          <Button
-                            animateIcon
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            disabled={idx === activeSortRules.length - 1}
-                            aria-label={t('actions.moveDown')}
-                            onClick={() => handleMoveSortRule(rule.field, 1)}
-                          >
-                            <ArrowDown aria-hidden="true" />
-                          </Button>
-                          <Button
-                            animateIcon
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={t('workbench.table.sortRemove')}
-                            onClick={() => handleRemoveSortRule(rule.field)}
-                          >
-                            <X aria-hidden="true" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {unusedSortableColumns.length > 0 ? (
-                    <div className="flex items-center gap-1.5 border-t border-solid border-cb-line pt-2.5">
-                      <Select
-                        aria-label={t('workbench.table.sortAddPlaceholder')}
-                        className="h-7 min-w-0 flex-1 text-xs"
-                        value={
-                          unusedSortableColumns.some((c) => c.fieldId === addSortField)
-                            ? addSortField
-                            : (unusedSortableColumns[0]?.fieldId ?? '')
-                        }
-                        onValueChange={(nextValue) => setAddSortField(nextValue)}
-                        items={unusedSortableColumns.map((col) => ({
-                          value: col.fieldId,
-                          label: col.label
-                        }))}
-                      />
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="ghost"
                         size="xs"
-                        onClick={() => {
-                          const targetId = unusedSortableColumns.some(
-                            (c) => c.fieldId === addSortField
-                          )
-                            ? addSortField
-                            : unusedSortableColumns[0]?.fieldId
-                          if (!targetId) return
-                          const nextRule: SortSpec = { field: targetId, direction: 'asc' }
-                          commitSortRules([...activeSortRules, nextRule], nextRule)
-                          setAddSortField('')
-                        }}
+                        className="text-cb-caption text-cb-label"
+                        onClick={handleResetDefaultColumns}
                       >
-                        {t('workbench.table.sortAddButton')}
+                        {t('workbench.table.columnsResetDefault')}
                       </Button>
                     </div>
-                  ) : null}
-                </div>
-              </PopoverContent>
-            </Popover>
-
-            <Popover>
-              <PopoverTrigger
-                animateIcon
-                className={cn(
-                  buttonVariants({ variant: 'ghost', size: 'xs' }),
-                  'text-cb-label hover:text-cb-ink'
-                )}
-              >
-                <Columns3 className="size-3" aria-hidden="true" />
-                {t('workbench.table.columnsButton')}
-              </PopoverTrigger>
-              <PopoverContent container={portalContainer ?? null} className="w-[260px]">
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-cb-caption-lg font-cb-heading text-cb-ink">
-                      {t('workbench.table.columnsTitle')}
-                    </span>
-                    <Button
-                      animateIcon
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => commitLayoutWith({ widths: {} })}
+                    <ScrollFade
+                      ref={columnsListRef}
+                      orientation="vertical"
+                      size={24}
+                      shrink={0}
+                      blur={0}
+                      className="cb-scroll flex max-h-[260px] flex-col gap-1"
                     >
-                      <RotateCcw data-icon="inline-start" aria-hidden="true" />
-                      {t('actions.resetWidths')}
-                    </Button>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    {model.orderedColumnIds.map((colId) => {
-                      const col = columnById.get(colId)
-                      if (!col) return null
-                      const visibleIdx = model.visibleColumnIds.indexOf(colId)
-                      const isVisible = visibleIdx !== -1
-                      return (
-                        <div key={colId} className="flex items-center justify-between gap-1.5">
-                          <Button
-                            type="button"
-                            variant={isVisible ? 'secondary' : 'ghost'}
-                            size="xs"
-                            aria-pressed={isVisible}
-                            className="min-w-0 flex-1 justify-start truncate"
-                            onClick={() => handleToggleColumn(colId)}
+                      {model.orderedColumnIds.map((colId) => {
+                        const col = columnById.get(colId)
+                        if (!col) return null
+                        const visibleIdx = model.visibleColumnIds.indexOf(colId)
+                        const isVisible = visibleIdx !== -1
+                        const isLastVisible = isVisible && model.visibleColumnIds.length <= 1
+                        return (
+                          <div
+                            key={colId}
+                            data-stagger-row=""
+                            className={cn(
+                              'flex items-center justify-between gap-1 rounded-lg px-1.5 py-1',
+                              isVisible && 'bg-cb-subtle/65'
+                            )}
                           >
-                            {merged ? col.disambiguatedLabel : col.label}
-                          </Button>
-                          {isVisible ? (
-                            <div className="flex items-center gap-0.5">
-                              <Button
-                                animateIcon
-                                type="button"
-                                variant="ghost"
-                                size="icon-xs"
-                                disabled={visibleIdx === 0}
-                                aria-label={t('actions.moveUp')}
-                                onClick={() => handleMoveColumn(colId, -1)}
+                            <button
+                              type="button"
+                              aria-pressed={isVisible}
+                              disabled={isLastVisible}
+                              className={cn(
+                                'flex min-w-0 flex-1 items-center justify-start gap-2 text-left text-cb-body transition-colors disabled:opacity-55',
+                                isVisible ? 'text-cb-ink' : 'text-cb-faint hover:text-cb-text'
+                              )}
+                              onClick={() => handleToggleColumn(colId)}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={cn(
+                                  'inline-flex size-4 shrink-0 items-center justify-center rounded border border-solid transition-colors',
+                                  isVisible
+                                    ? 'border-cb-accent bg-cb-accent text-cb-on'
+                                    : 'border-cb-outline bg-transparent'
+                                )}
                               >
-                                <ArrowUp aria-hidden="true" />
-                              </Button>
-                              <Button
-                                animateIcon
-                                type="button"
-                                variant="ghost"
-                                size="icon-xs"
-                                disabled={visibleIdx === model.visibleColumnIds.length - 1}
-                                aria-label={t('actions.moveDown')}
-                                onClick={() => handleMoveColumn(colId, 1)}
-                              >
-                                <ArrowDown aria-hidden="true" />
-                              </Button>
-                            </div>
-                          ) : null}
-                        </div>
-                      )
-                    })}
+                                {isVisible ? <CheckIcon className="size-3" /> : null}
+                              </span>
+                              <span className="truncate">
+                                {merged ? col.disambiguatedLabel : col.label}
+                              </span>
+                              {!col.sortable ? (
+                                <LockIcon
+                                  className="size-3 shrink-0 text-cb-faint"
+                                  aria-hidden="true"
+                                />
+                              ) : null}
+                            </button>
+                            {isVisible ? (
+                              <div className="flex shrink-0 items-center gap-0.5">
+                                <Button
+                                  animateIcon
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  disabled={visibleIdx === 0}
+                                  aria-label={t('actions.moveUp')}
+                                  onClick={() => handleMoveColumn(colId, -1)}
+                                >
+                                  <ArrowUp aria-hidden="true" />
+                                </Button>
+                                <Button
+                                  animateIcon
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  disabled={visibleIdx === model.visibleColumnIds.length - 1}
+                                  aria-label={t('actions.moveDown')}
+                                  onClick={() => handleMoveColumn(colId, 1)}
+                                >
+                                  <ArrowDown aria-hidden="true" />
+                                </Button>
+                              </div>
+                            ) : null}
+                          </div>
+                        )
+                      })}
+                    </ScrollFade>
+                    <div className="border-t border-solid border-cb-line/80 pt-2">
+                      <button
+                        type="button"
+                        aria-pressed={effectiveShowIdColumn}
+                        disabled={model.visibleColumnIds.length === 0}
+                        className="flex w-full items-center justify-start gap-2 rounded-lg px-1.5 py-1 text-left text-cb-body text-cb-text transition-colors hover:bg-cb-subtle/70 disabled:opacity-50"
+                        onClick={() => setShowIdColumn((prev) => !prev)}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'inline-flex size-4 shrink-0 items-center justify-center rounded border border-solid transition-colors',
+                            effectiveShowIdColumn
+                              ? 'border-cb-accent bg-cb-accent text-cb-on'
+                              : 'border-cb-outline bg-transparent'
+                          )}
+                        >
+                          {effectiveShowIdColumn ? <CheckIcon className="size-3" /> : null}
+                        </span>
+                        <span>{t('workbench.table.columnsShowId')}</span>
+                      </button>
+                      <p className="mt-1.5 px-1.5 text-cb-caption text-cb-faint">
+                        {t('workbench.table.columnsHideSortHint')}
+                      </p>
+                    </div>
                   </div>
-                </div>
+                )}
               </PopoverContent>
             </Popover>
-
-            {canRemoveTemplate && onRemoveTemplate ? (
-              <Menu>
-                <MenuTrigger
-                  animateIcon
-                  aria-label={t('workbench.table.tableActionsAria')}
-                  className={cn(
-                    buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
-                    'text-cb-label hover:text-cb-ink'
-                  )}
-                >
-                  <Ellipsis animation="pulse" className="size-3.5" aria-hidden="true" />
-                </MenuTrigger>
-                <MenuContent container={portalContainer ?? null}>
-                  <MenuItem variant="destructive" onClick={onRemoveTemplate}>
-                    <X aria-hidden="true" />
-                    {t('actions.removeFromView')}
-                  </MenuItem>
-                </MenuContent>
-              </Menu>
-            ) : null}
           </div>
         </div>
 
-        {/* Active filter chips bar (only shown when filters are active) */}
-        {activeFilterEntries.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-solid border-cb-line/60 bg-cb-surface/40 px-5 py-2">
-            {activeFilterEntries.map(([fieldId, val]) => {
-              const colLabel =
-                columnById.get(fieldId)?.label ?? schema.fields[fieldId]?.name ?? fieldId
-              return (
-                <Button
-                  key={fieldId}
-                  animateIcon
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  className="rounded-cb-pill border-cb-accent/30 bg-cb-soft text-cb-accent hover:bg-cb-soft"
-                  onClick={() => {
-                    const next = { ...columnFilters }
-                    delete next[fieldId]
-                    onColumnFiltersChange(next)
-                  }}
-                >
-                  {`${colLabel}: ${val}`}
-                  <X data-icon="inline-end" aria-hidden="true" />
-                </Button>
-              )
-            })}
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => onColumnFiltersChange({})}
-            >
-              {t('actions.clearFilters')}
-            </Button>
-          </div>
-        ) : null}
-
         <output className="sr-only">{sortAnnouncement}</output>
 
-        <section
-          ref={(node) => {
-            scrollTargetRef.current = node
-            setScrollEl(node)
-          }}
-          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-          tabIndex={0}
-          aria-labelledby={captionId}
-          className="cb-scroll cb-scroll-stable max-h-[520px] w-full overflow-auto"
-        >
-          <table
-            aria-rowcount={visibleRows.length + 1}
-            className="w-full table-fixed"
-            style={{ minWidth: table.getTotalSize() }}
+        {!collapsed ? (
+          <section
+            ref={(node) => {
+              scrollTargetRef.current = node
+              setScrollEl(node)
+            }}
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+            tabIndex={0}
+            aria-labelledby={captionId}
+            className={cn('cb-scroll cb-scroll-stable w-full overflow-auto', scrollHeightClass)}
           >
-            <caption id={captionId} className="sr-only">
-              {title}
-            </caption>
-            <thead className="sticky top-0 z-1 bg-cb-bg">
-              {table.getHeaderGroups().map((group) => (
-                <tr key={group.id}>
-                  {group.headers.map((header) => {
-                    const colId = header.column.id
-                    const colMeta = columnById.get(colId)
-                    const isSystem = colId === SYSTEM_COL_ID || colId === SYSTEM_COL_TEMPLATE
-                    const isSortable = isSystem || Boolean(colMeta?.sortable)
-                    const colLabel =
-                      colId === SYSTEM_COL_ID
-                        ? t('workbench.table.idColumn')
-                        : colId === SYSTEM_COL_TEMPLATE
-                          ? t('workbench.table.templateColumn')
-                          : colMeta
-                            ? merged
-                              ? colMeta.disambiguatedLabel
-                              : colMeta.label
-                            : colId
-                    const sortIdx = activeSortRules.findIndex((rule) => rule.field === colId)
-                    const sortDir =
-                      sortIdx !== -1 ? (activeSortRules[sortIdx]?.direction ?? null) : null
-                    const isResizingThis = dragPreview?.colId === colId
-                    const liveWidth = isResizingThis
-                      ? dragPreview.width
-                      : clampColumnWidth(header.getSize())
+            <table
+              aria-rowcount={visibleRows.length + 1}
+              className="w-full table-fixed"
+              style={{ minWidth: table.getTotalSize() }}
+            >
+              <caption id={captionId} className="sr-only">
+                {title}
+              </caption>
+              <thead className="sticky top-0 z-1 bg-cb-surface/80">
+                {table.getHeaderGroups().map((group) => (
+                  <tr key={group.id}>
+                    {group.headers.map((header) => {
+                      const colId = header.column.id
+                      const colMeta = columnById.get(colId)
+                      const isSystem = colId === SYSTEM_COL_ID || colId === SYSTEM_COL_TEMPLATE
+                      const isSortable = isSystem || Boolean(colMeta?.sortable)
+                      const isNumCol = colMeta?.kind === 'number'
+                      const colLabel =
+                        colId === SYSTEM_COL_ID
+                          ? t('workbench.table.idColumn')
+                          : colId === SYSTEM_COL_TEMPLATE
+                            ? t('workbench.table.templateColumn')
+                            : colMeta
+                              ? merged
+                                ? colMeta.disambiguatedLabel
+                                : colMeta.label
+                              : colId
+                      const sortIdx = activeSortRules.findIndex((rule) => rule.field === colId)
+                      const sortDir =
+                        sortIdx !== -1 ? (activeSortRules[sortIdx]?.direction ?? null) : null
+                      const isResizingThis = dragPreview?.colId === colId
+                      const liveWidth = isResizingThis
+                        ? dragPreview.width
+                        : clampColumnWidth(header.getSize())
 
-                    return (
-                      <th
-                        key={header.id}
-                        scope="col"
-                        aria-sort={
-                          sortIdx === 0 && sortDir === 'asc'
-                            ? 'ascending'
-                            : sortIdx === 0 && sortDir === 'desc'
-                              ? 'descending'
-                              : undefined
-                        }
-                        style={{ width: liveWidth }}
-                        className="relative border-b border-solid border-cb-line/70 px-3 text-left text-cb-caption-lg font-medium text-cb-faint select-none first:pl-5 last:pr-5"
-                      >
-                        <div className="flex min-h-10 items-center gap-1">
-                          {isSortable ? (
-                            <button
-                              type="button"
-                              // oxlint-disable-next-line jsx-a11y/role-supports-aria-props
-                              aria-description={t('workbench.table.sortableDescription')}
-                              className={cn(
-                                'inline-flex min-w-0 flex-1 items-center justify-start gap-1 truncate py-1 text-left text-cb-caption-lg font-medium text-cb-faint transition-colors hover:text-cb-ink',
-                                sortDir !== null && 'font-cb-heading text-cb-ink'
-                              )}
-                              onClick={(evt) => handleToggleSort(colId, colLabel, evt.shiftKey)}
-                            >
-                              <span className="truncate">{colLabel}</span>
-                              {sortDir === 'asc' ? (
-                                <SortArrowUp
-                                  className="size-3 shrink-0 text-cb-accent"
-                                  aria-hidden="true"
-                                />
-                              ) : sortDir === 'desc' ? (
-                                <SortArrowDown
-                                  className="size-3 shrink-0 text-cb-accent"
-                                  aria-hidden="true"
-                                />
-                              ) : (
-                                <SortArrowUpDown
-                                  className="cb-sort-idle-icon size-3 shrink-0"
-                                  aria-hidden="true"
-                                />
-                              )}
-                              {sortIdx !== -1 && activeSortRules.length > 1 ? (
-                                <span
-                                  aria-label={t('workbench.table.sortPriorityAria', {
-                                    index: sortIdx + 1
-                                  })}
-                                  className="inline-flex h-[15px] min-w-[15px] shrink-0 items-center justify-center rounded-cb-pill bg-cb-soft px-1 font-cb-mono text-cb-badge-sm text-cb-accent tabular-nums"
-                                >
-                                  {sortIdx + 1}
-                                </span>
-                              ) : null}
-                            </button>
-                          ) : (
-                            <span className="min-w-0 flex-1 truncate py-1">{colLabel}</span>
+                      return (
+                        <th
+                          key={header.id}
+                          scope="col"
+                          aria-sort={
+                            sortIdx === 0 && sortDir === 'asc'
+                              ? 'ascending'
+                              : sortIdx === 0 && sortDir === 'desc'
+                                ? 'descending'
+                                : undefined
+                          }
+                          style={{ width: liveWidth }}
+                          className={cn(
+                            'relative border-b border-solid border-cb-line/70 px-3 text-cb-caption-lg font-medium text-cb-faint transition-colors select-none first:pl-5 last:pr-5',
+                            isNumCol ? 'text-right' : 'text-left',
+                            isSortable && 'hover:bg-cb-subtle/75'
                           )}
-
-                          {merged && colMeta ? (
-                            <AliasTooltipButton
-                              col={colMeta}
-                              portalContainer={portalContainer ?? null}
-                            />
-                          ) : null}
-                        </div>
-
-                        {header.column.getCanResize() ? (
+                        >
                           <div
-                            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-                            role="separator"
-                            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-                            tabIndex={0}
-                            aria-orientation="vertical"
-                            aria-label={t('workbench.table.resizeHandleAria', { column: colLabel })}
-                            aria-valuemin={MIN_COLUMN_WIDTH}
-                            aria-valuemax={MAX_COLUMN_WIDTH}
-                            aria-valuenow={liveWidth}
-                            onMouseDown={(evt) =>
-                              handleStartColumnDrag(evt, colId, header.getSize())
-                            }
-                            onTouchStart={(evt) =>
-                              handleStartColumnDrag(evt, colId, header.getSize())
-                            }
-                            onKeyDown={(evt) => {
-                              if (evt.key === 'ArrowRight') {
-                                evt.preventDefault()
-                                handleResizeByStep(colId, header.getSize(), 16)
-                              } else if (evt.key === 'ArrowLeft') {
-                                evt.preventDefault()
-                                handleResizeByStep(colId, header.getSize(), -16)
-                              }
-                            }}
                             className={cn(
-                              'absolute top-0 right-0 h-full w-2 cursor-col-resize touch-none hover:bg-cb-accent/35 focus-visible:bg-cb-accent/45',
-                              isResizingThis && 'bg-cb-accent/60'
+                              'flex min-h-10 items-center gap-1',
+                              isNumCol && 'justify-end'
                             )}
-                          />
-                        ) : null}
-                      </th>
-                    )
-                  })}
-                </tr>
-              ))}
-            </thead>
-            {hasRowContextMenu ? (
-              <ContextMenu>
-                <ContextMenuTrigger
-                  render={
-                    <tbody>
-                      {visibleRows.length === 0 ? (
-                        <tr onContextMenu={(evt) => evt.stopPropagation()}>
-                          <td
-                            colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                            className="px-5 py-12 text-center text-cb-body text-cb-faint"
                           >
-                            {searchQuery.trim() || hasColumnFilters
-                              ? t('workbench.table.emptyTable')
-                              : t('workbench.records.noRecordsTitle')}
-                          </td>
-                        </tr>
-                      ) : (
-                        <>
-                          {topSpacerHeight > 0 ? (
-                            <tr aria-hidden="true" style={{ height: topSpacerHeight }}>
-                              <td
-                                colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                                style={{
-                                  height: topSpacerHeight,
-                                  padding: 0,
-                                  border: 0,
-                                  fontSize: 0,
-                                  lineHeight: 0
-                                }}
-                              >
-                                {'\u00a0'}
-                              </td>
-                            </tr>
-                          ) : null}
-                          {table.getRowModel().rows.map((row, localIdx) => {
-                            const isSelected = row.original.record.path === selectedRecordPath
-                            return (
-                              <tr
-                                key={row.id}
-                                aria-rowindex={startIndex + localIdx + 2}
-                                onContextMenu={() => {
-                                  setContextRow(row.original)
-                                }}
-                                onClick={(event) => {
-                                  if (
-                                    event.currentTarget.ownerDocument.getSelection()
-                                      ?.isCollapsed === false
-                                  )
-                                    return
-                                  onSelectRecord(row.original.record.path)
-                                }}
-                                data-record-path={row.original.record.path}
-                                data-selected={isSelected ? 'true' : undefined}
+                            {isSortable ? (
+                              <button
+                                type="button"
+                                // oxlint-disable-next-line jsx-a11y/role-supports-aria-props
+                                aria-description={t('workbench.table.sortableDescription')}
+                                title={t('workbench.table.sortHeaderTooltip')}
                                 className={cn(
-                                  'group/row cursor-pointer transition-colors hover:bg-cb-row-hover',
-                                  isSelected && 'bg-cb-soft/55'
+                                  'inline-flex min-w-0 flex-1 items-center gap-1 truncate py-1 text-cb-caption-lg font-medium text-cb-faint transition-colors hover:text-cb-ink',
+                                  isNumCol ? 'justify-end text-right' : 'justify-start text-left',
+                                  sortDir !== null && 'font-cb-heading text-cb-ink'
+                                )}
+                                onClick={(evt) => handleToggleSort(colId, evt.shiftKey)}
+                              >
+                                <span className="truncate">{colLabel}</span>
+                                {sortDir === 'asc' ? (
+                                  <SortArrowUp
+                                    className="size-3 shrink-0 text-cb-accent"
+                                    aria-hidden="true"
+                                  />
+                                ) : sortDir === 'desc' ? (
+                                  <SortArrowDown
+                                    className="size-3 shrink-0 text-cb-accent"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <SortArrowUpDown
+                                    className="cb-sort-idle-icon size-3 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {sortIdx !== -1 && activeSortRules.length > 1 ? (
+                                  <span
+                                    aria-label={t('workbench.table.sortPriorityAria', {
+                                      index: sortIdx + 1
+                                    })}
+                                    className="inline-flex h-[15px] min-w-[15px] shrink-0 items-center justify-center rounded-cb-pill bg-cb-soft px-1 font-cb-mono text-cb-badge-sm text-cb-accent tabular-nums"
+                                  >
+                                    {sortIdx + 1}
+                                  </span>
+                                ) : null}
+                              </button>
+                            ) : (
+                              <span
+                                title={t('workbench.table.encryptedUnsortable')}
+                                className={cn(
+                                  'inline-flex min-w-0 flex-1 items-center gap-1 truncate py-1',
+                                  isNumCol ? 'justify-end' : 'justify-start'
                                 )}
                               >
-                                {row.getAllCells().map((cell) => (
-                                  // oxlint-disable-next-line jsx-a11y/control-has-associated-label
-                                  <td
-                                    key={cell.id}
-                                    className="h-13 overflow-hidden border-b border-solid border-cb-line/55 px-3 py-2 text-cb-body-lg text-cb-ink group-last/row:border-b-0 first:pl-5 last:pr-5"
-                                  >
-                                    <table.FlexRender cell={cell} />
-                                  </td>
-                                ))}
-                              </tr>
-                            )
-                          })}
-                          {bottomSpacerHeight > 0 ? (
-                            <tr aria-hidden="true" style={{ height: bottomSpacerHeight }}>
-                              <td
-                                colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                                style={{
-                                  height: bottomSpacerHeight,
-                                  padding: 0,
-                                  border: 0,
-                                  fontSize: 0,
-                                  lineHeight: 0
-                                }}
-                              >
-                                {'\u00a0'}
-                              </td>
-                            </tr>
+                                <span className="truncate">{colLabel}</span>
+                                <LockIcon
+                                  className="size-3 shrink-0 text-cb-faint/70"
+                                  aria-hidden="true"
+                                />
+                              </span>
+                            )}
+
+                            {merged && colMeta ? (
+                              <AliasTooltipButton
+                                col={colMeta}
+                                portalContainer={portalContainer ?? null}
+                              />
+                            ) : null}
+                          </div>
+
+                          {header.column.getCanResize() ? (
+                            <div
+                              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+                              role="separator"
+                              // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+                              tabIndex={0}
+                              aria-orientation="vertical"
+                              aria-label={t('workbench.table.resizeHandleAria', {
+                                column: colLabel
+                              })}
+                              title={t('workbench.table.resizeHandleTitle')}
+                              aria-valuemin={MIN_COLUMN_WIDTH}
+                              aria-valuemax={MAX_COLUMN_WIDTH}
+                              aria-valuenow={liveWidth}
+                              data-resizing={isResizingThis ? 'true' : undefined}
+                              onMouseDown={(evt) =>
+                                handleStartColumnDrag(evt, colId, header.getSize())
+                              }
+                              onTouchStart={(evt) =>
+                                handleStartColumnDrag(evt, colId, header.getSize())
+                              }
+                              onDoubleClick={(evt) => {
+                                evt.stopPropagation()
+                                handleResetColumnWidth(colId)
+                              }}
+                              onKeyDown={(evt) => {
+                                if (evt.key === 'ArrowRight') {
+                                  evt.preventDefault()
+                                  handleResizeByStep(colId, header.getSize(), 16)
+                                } else if (evt.key === 'ArrowLeft') {
+                                  evt.preventDefault()
+                                  handleResizeByStep(colId, header.getSize(), -16)
+                                }
+                              }}
+                              className="cb-resize-handle absolute top-0 right-0 h-full w-2.5 cursor-col-resize touch-none"
+                            />
                           ) : null}
-                        </>
-                      )}
-                    </tbody>
-                  }
-                />
-                {contextRow ? (
-                  <ContextMenuContent container={portalContainer ?? null}>
-                    {onCopyPrimaryValue && contextRow.summary.length > 0 ? (
-                      <ContextMenuItem onClick={() => onCopyPrimaryValue(contextRow.record)}>
-                        <Copy aria-hidden="true" />
-                        {t('workbench.records.contextMenuCopyPrimary')}
-                      </ContextMenuItem>
-                    ) : null}
-                    {onEditRecord ? (
-                      <ContextMenuItem
-                        disabled={!contextWritable}
-                        onClick={() => onEditRecord(contextRow.record.path)}
-                      >
-                        <Pencil aria-hidden="true" />
-                        {t('actions.edit')}
-                      </ContextMenuItem>
-                    ) : null}
-                    {onOpenRecordNote ? (
-                      <ContextMenuItem onClick={() => onOpenRecordNote(contextRow.record.path)}>
-                        <FileText aria-hidden="true" />
-                        {t('actions.openNote')}
-                      </ContextMenuItem>
-                    ) : null}
-                    {onDeleteRecord ? (
-                      <>
-                        <ContextMenuSeparator />
-                        <ContextMenuItem
-                          variant="destructive"
-                          disabled={!contextWritable}
-                          onClick={() => onDeleteRecord(contextRow.record.path)}
-                        >
-                          <Trash2 aria-hidden="true" />
-                          {t('actions.delete')}
-                        </ContextMenuItem>
-                      </>
-                    ) : null}
-                  </ContextMenuContent>
-                ) : null}
-              </ContextMenu>
-            ) : (
-              <tbody>
-                {visibleRows.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                      className="px-5 py-12 text-center text-cb-body text-cb-faint"
-                    >
-                      {searchQuery.trim() || hasColumnFilters
-                        ? t('workbench.table.emptyTable')
-                        : t('workbench.records.noRecordsTitle')}
-                    </td>
-                  </tr>
-                ) : (
-                  <>
-                    {topSpacerHeight > 0 ? (
-                      <tr aria-hidden="true" style={{ height: topSpacerHeight }}>
-                        <td
-                          colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                          style={{
-                            height: topSpacerHeight,
-                            padding: 0,
-                            border: 0,
-                            fontSize: 0,
-                            lineHeight: 0
-                          }}
-                        >
-                          {'\u00a0'}
-                        </td>
-                      </tr>
-                    ) : null}
-                    {table.getRowModel().rows.map((row, localIdx) => {
-                      const isSelected = row.original.record.path === selectedRecordPath
-                      return (
-                        <tr
-                          key={row.id}
-                          aria-rowindex={startIndex + localIdx + 2}
-                          onClick={(event) => {
-                            if (
-                              event.currentTarget.ownerDocument.getSelection()?.isCollapsed ===
-                              false
-                            )
-                              return
-                            onSelectRecord(row.original.record.path)
-                          }}
-                          data-record-path={row.original.record.path}
-                          data-selected={isSelected ? 'true' : undefined}
-                          className={cn(
-                            'group/row cursor-pointer transition-colors hover:bg-cb-row-hover',
-                            isSelected && 'bg-cb-soft/55'
-                          )}
-                        >
-                          {row.getAllCells().map((cell) => (
-                            // oxlint-disable-next-line jsx-a11y/control-has-associated-label
-                            <td
-                              key={cell.id}
-                              className="h-13 overflow-hidden border-b border-solid border-cb-line/55 px-3 py-2 text-cb-body-lg text-cb-ink group-last/row:border-b-0 first:pl-5 last:pr-5"
-                            >
-                              <table.FlexRender cell={cell} />
-                            </td>
-                          ))}
-                        </tr>
+                        </th>
                       )
                     })}
-                    {bottomSpacerHeight > 0 ? (
-                      <tr aria-hidden="true" style={{ height: bottomSpacerHeight }}>
-                        <td
-                          colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                          style={{
-                            height: bottomSpacerHeight,
-                            padding: 0,
-                            border: 0,
-                            fontSize: 0,
-                            lineHeight: 0
-                          }}
+                  </tr>
+                ))}
+              </thead>
+              {hasRowContextMenu ? (
+                <ContextMenu>
+                  <ContextMenuTrigger render={<tbody>{renderRowsContent()}</tbody>} />
+                  {contextRow ? (
+                    <ContextMenuContent container={portalContainer ?? null}>
+                      {onCopyPrimaryValue && contextRow.summary.length > 0 ? (
+                        <ContextMenuItem onClick={() => onCopyPrimaryValue(contextRow.record)}>
+                          <Copy aria-hidden="true" />
+                          {t('workbench.records.contextMenuCopyPrimary')}
+                        </ContextMenuItem>
+                      ) : null}
+                      {onEditRecord ? (
+                        <ContextMenuItem
+                          disabled={!contextWritable}
+                          onClick={() => onEditRecord(contextRow.record.path)}
                         >
-                          {'\u00a0'}
-                        </td>
-                      </tr>
-                    ) : null}
-                  </>
-                )}
-              </tbody>
-            )}
-          </table>
-        </section>
+                          <Pencil aria-hidden="true" />
+                          {t('actions.edit')}
+                        </ContextMenuItem>
+                      ) : null}
+                      {onOpenRecordNote ? (
+                        <ContextMenuItem onClick={() => onOpenRecordNote(contextRow.record.path)}>
+                          <FileText aria-hidden="true" />
+                          {t('actions.openNote')}
+                        </ContextMenuItem>
+                      ) : null}
+                      {onDeleteRecord ? (
+                        <>
+                          <ContextMenuSeparator />
+                          <ContextMenuItem
+                            variant="destructive"
+                            disabled={!contextWritable}
+                            onClick={() => onDeleteRecord(contextRow.record.path)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                            {t('actions.delete')}
+                          </ContextMenuItem>
+                        </>
+                      ) : null}
+                    </ContextMenuContent>
+                  ) : null}
+                </ContextMenu>
+              ) : (
+                <tbody>{renderRowsContent()}</tbody>
+              )}
+            </table>
+          </section>
+        ) : null}
       </section>
     </TooltipProvider>
   )

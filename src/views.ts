@@ -30,9 +30,34 @@ export const ALL_RECORDS_VIEW_ID = 'all' as const
 export const SYSTEM_COL_ID = '__id' as const
 export const SYSTEM_COL_TEMPLATE = '__template' as const
 
-export const DEFAULT_COLUMN_WIDTH = 160
+const DEFAULT_COLUMN_WIDTH = 160
 export const MIN_COLUMN_WIDTH = 90
 export const MAX_COLUMN_WIDTH = 520
+
+export function getDefaultColumnWidth(kind: FieldKind): number {
+  switch (kind) {
+    case 'boolean':
+      return 104
+    case 'number':
+      return 116
+    case 'date':
+      return 136
+    case 'choice':
+      return 140
+    case 'platform':
+      return 148
+    case 'phone':
+      return 152
+    case 'password':
+    case 'totp':
+      return 128
+    case 'email':
+    case 'url':
+      return 204
+    default:
+      return DEFAULT_COLUMN_WIDTH
+  }
+}
 
 const DEFAULT_VISIBLE_COLUMN_LIMIT = 8
 const FILTER_VALUE_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
@@ -62,7 +87,7 @@ export function resolveViewTemplateIds(
   return result
 }
 
-export function isColumnPublicSortable(
+function isColumnPublicSortable(
   schema: SchemaConfig,
   templateIds: readonly string[],
   fieldId: string
@@ -195,6 +220,154 @@ export function resolveActiveTableModel(
   }
 }
 
+type FilterCombinator = 'and' | 'or'
+
+export type ColumnFilterOperator =
+  | 'in'
+  | 'not_in'
+  | 'is_true'
+  | 'is_false'
+  | 'contains'
+  | 'not_contains'
+  | 'eq'
+  | 'empty'
+  | 'not_empty'
+  | 'before'
+  | 'after'
+  | 'gte'
+  | 'lte'
+  | 'eq_num'
+
+export type FilterFieldKind = FieldKind | 'system'
+
+export interface FilterOperatorSpec {
+  readonly operator: ColumnFilterOperator
+  readonly needsValue: boolean
+}
+
+export interface ColumnFilterRule {
+  readonly id: string
+  readonly fieldId: string
+  readonly operator: ColumnFilterOperator
+  readonly values: readonly string[]
+  readonly value: string
+}
+
+export interface TableFilterState {
+  readonly combinator: FilterCombinator
+  readonly rules: readonly ColumnFilterRule[]
+}
+
+export interface ColumnFilterOption {
+  readonly value: string
+  readonly count: number
+}
+
+export const EMPTY_TABLE_FILTER_STATE: TableFilterState = {
+  combinator: 'and',
+  rules: []
+}
+
+const SYSTEM_FILTER_OPS: readonly FilterOperatorSpec[] = [
+  { operator: 'in', needsValue: true },
+  { operator: 'not_in', needsValue: true }
+]
+
+const MULTI_CHOICE_FILTER_OPS: readonly FilterOperatorSpec[] = [
+  { operator: 'in', needsValue: true },
+  { operator: 'not_in', needsValue: true },
+  { operator: 'empty', needsValue: false },
+  { operator: 'not_empty', needsValue: false }
+]
+
+const BOOLEAN_FILTER_OPS: readonly FilterOperatorSpec[] = [
+  { operator: 'is_true', needsValue: false },
+  { operator: 'is_false', needsValue: false },
+  { operator: 'empty', needsValue: false },
+  { operator: 'not_empty', needsValue: false }
+]
+
+const TEXT_FILTER_OPS: readonly FilterOperatorSpec[] = [
+  { operator: 'contains', needsValue: true },
+  { operator: 'not_contains', needsValue: true },
+  { operator: 'eq', needsValue: true },
+  { operator: 'empty', needsValue: false },
+  { operator: 'not_empty', needsValue: false }
+]
+
+const DATE_FILTER_OPS: readonly FilterOperatorSpec[] = [
+  { operator: 'before', needsValue: true },
+  { operator: 'after', needsValue: true },
+  { operator: 'eq', needsValue: true },
+  { operator: 'empty', needsValue: false },
+  { operator: 'not_empty', needsValue: false }
+]
+
+const NUMBER_FILTER_OPS: readonly FilterOperatorSpec[] = [
+  { operator: 'gte', needsValue: true },
+  { operator: 'lte', needsValue: true },
+  { operator: 'eq_num', needsValue: true },
+  { operator: 'empty', needsValue: false },
+  { operator: 'not_empty', needsValue: false }
+]
+
+const FILTER_OPERATORS_BY_KIND: Record<FilterFieldKind, readonly FilterOperatorSpec[]> = {
+  system: SYSTEM_FILTER_OPS,
+  platform: MULTI_CHOICE_FILTER_OPS,
+  choice: MULTI_CHOICE_FILTER_OPS,
+  boolean: BOOLEAN_FILTER_OPS,
+  date: DATE_FILTER_OPS,
+  number: NUMBER_FILTER_OPS,
+  text: TEXT_FILTER_OPS,
+  email: TEXT_FILTER_OPS,
+  url: TEXT_FILTER_OPS,
+  phone: TEXT_FILTER_OPS,
+  password: [],
+  totp: []
+}
+
+export function getFilterOperatorsForKind(kind: FilterFieldKind): readonly FilterOperatorSpec[] {
+  return FILTER_OPERATORS_BY_KIND[kind]
+}
+
+export function isFilterRuleActive(rule: ColumnFilterRule): boolean {
+  switch (rule.operator) {
+    case 'in':
+    case 'not_in':
+      return rule.values.length > 0
+    case 'is_true':
+    case 'is_false':
+    case 'empty':
+    case 'not_empty':
+      return true
+    case 'contains':
+    case 'not_contains':
+    case 'eq':
+    case 'before':
+    case 'after':
+    case 'gte':
+    case 'lte':
+    case 'eq_num':
+      return rule.value.trim().length > 0
+    default:
+      return false
+  }
+}
+
+export function hasActiveColumnFilters(filters: TableFilterState): boolean {
+  for (const rule of filters.rules) {
+    if (isFilterRuleActive(rule)) return true
+  }
+  return false
+}
+
+const ISO_DATE_PREFIX_RE = /^\d{4}-\d{2}-\d{2}/
+
+function toComparableDateDay(raw: string): string {
+  const key = computeDateSortKey(raw)
+  return ISO_DATE_PREFIX_RE.test(key) ? key.slice(0, 10) : key
+}
+
 function isStringArray(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
 }
@@ -223,63 +396,186 @@ export function collectColumnFilterOptions(
   schema: SchemaConfig,
   records: readonly ParsedRecord[],
   fieldId: string
-): readonly string[] {
+): readonly ColumnFilterOption[] {
+  if (fieldId === SYSTEM_COL_TEMPLATE) {
+    const counts = new Map<string, number>()
+    for (const record of records) {
+      if (record.templateId.length > 0) {
+        counts.set(record.templateId, (counts.get(record.templateId) ?? 0) + 1)
+      }
+    }
+    return [...counts.entries()]
+      .toSorted(([a], [b]) => {
+        const nameA = Object.hasOwn(schema.templates, a) ? (schema.templates[a]?.name ?? a) : a
+        const nameB = Object.hasOwn(schema.templates, b) ? (schema.templates[b]?.name ?? b) : b
+        return FILTER_VALUE_COLLATOR.compare(nameA, nameB)
+      })
+      .map(([value, count]) => ({ value, count }))
+  }
   const fieldDef = Object.hasOwn(schema.fields, fieldId) ? schema.fields[fieldId] : undefined
   if (!fieldDef || FIELD_KIND_SPECS[fieldDef.kind].alwaysEncrypted) {
     return []
   }
-  const unique = new Set<string>()
+  const counts = new Map<string, number>()
   for (const record of records) {
     const cell = getTableCellValue(schema, record, fieldId)
     if (!cell || cell.status !== 'public' || cell.value === undefined) continue
+    const seenInRecord = new Set<string>()
     for (const val of extractFilterValues(fieldDef.kind, cell.value)) {
-      unique.add(val)
+      if (seenInRecord.has(val)) continue
+      seenInRecord.add(val)
+      counts.set(val, (counts.get(val) ?? 0) + 1)
     }
   }
-  return [...unique].toSorted((a, b) => FILTER_VALUE_COLLATOR.compare(a, b))
+  return [...counts.entries()]
+    .toSorted(([a], [b]) => FILTER_VALUE_COLLATOR.compare(a, b))
+    .map(([value, count]) => ({ value, count }))
+}
+
+function matchesColumnFilterRule(
+  schema: SchemaConfig,
+  record: ParsedRecord,
+  rule: ColumnFilterRule
+): boolean {
+  if (!isFilterRuleActive(rule)) return true
+  if (rule.fieldId === SYSTEM_COL_TEMPLATE) {
+    if (rule.operator === 'in') {
+      return rule.values.includes(record.templateId)
+    }
+    if (rule.operator === 'not_in') {
+      return !rule.values.includes(record.templateId)
+    }
+    return false
+  }
+  const fieldDef = Object.hasOwn(schema.fields, rule.fieldId)
+    ? schema.fields[rule.fieldId]
+    : undefined
+  if (!fieldDef || FIELD_KIND_SPECS[fieldDef.kind].alwaysEncrypted) {
+    return false
+  }
+  const tplField = getCompiledSchema(schema)
+    .templates.get(record.templateId)
+    ?.fieldById.get(rule.fieldId)
+  if (!tplField || tplField.protection === 'encrypted') {
+    return false
+  }
+  const cell = getTableCellValue(schema, record, rule.fieldId)
+  if (!cell || (cell.status !== 'public' && cell.status !== 'empty')) {
+    return false
+  }
+  const values =
+    cell.status === 'public' && cell.value !== undefined
+      ? extractFilterValues(fieldDef.kind, cell.value)
+      : []
+  const isEmpty = values.length === 0
+
+  switch (rule.operator) {
+    case 'empty':
+      return isEmpty
+    case 'not_empty':
+      return !isEmpty
+    case 'in':
+      return !isEmpty && values.some((val) => rule.values.includes(val))
+    case 'not_in':
+      return values.every((val) => !rule.values.includes(val))
+    case 'is_true':
+      return cell.value === true
+    case 'is_false':
+      return cell.value === false
+    case 'contains': {
+      const needle = rule.value.trim().toLowerCase()
+      return !isEmpty && values.some((val) => val.toLowerCase().includes(needle))
+    }
+    case 'not_contains': {
+      const needle = rule.value.trim().toLowerCase()
+      return values.every((val) => !val.toLowerCase().includes(needle))
+    }
+    case 'eq': {
+      if (isEmpty) return false
+      if (fieldDef.kind === 'date') {
+        const targetDay = toComparableDateDay(rule.value)
+        return values.some((val) => toComparableDateDay(val) === targetDay)
+      }
+      const needle = rule.value.trim().toLowerCase()
+      return values.some((val) => val.trim().toLowerCase() === needle)
+    }
+    case 'before':
+    case 'after': {
+      if (isEmpty) return false
+      const targetDay = toComparableDateDay(rule.value)
+      return values.some((val) => {
+        const cellDay = toComparableDateDay(val)
+        return rule.operator === 'before' ? cellDay < targetDay : cellDay > targetDay
+      })
+    }
+    case 'gte':
+    case 'lte':
+    case 'eq_num': {
+      if (cell.value === undefined) return false
+      if (typeof cell.value !== 'number' && !isExactNumberValue(cell.value)) {
+        return false
+      }
+      const targetNorm = normalizeNumericForSort({
+        kind: 'exact-number',
+        raw: rule.value.trim()
+      })
+      if (targetNorm.kind === 'raw' || targetNorm.kind === 'nan') return false
+      const cellNorm = normalizeNumericForSort(cell.value)
+      if (cellNorm.kind === 'raw' || cellNorm.kind === 'nan') return false
+      const cmp = compareNormalizedNumerics(cellNorm, targetNorm)
+      if (rule.operator === 'gte') return cmp >= 0
+      if (rule.operator === 'lte') return cmp <= 0
+      return cmp === 0
+    }
+    default:
+      return false
+  }
 }
 
 export function matchesColumnFilters(
   schema: SchemaConfig,
   record: ParsedRecord,
-  filters: Readonly<Record<string, string>>
+  filters: TableFilterState
 ): boolean {
-  for (const [fieldId, target] of Object.entries(filters)) {
-    if (target.length === 0) continue
-    const fieldDef = Object.hasOwn(schema.fields, fieldId) ? schema.fields[fieldId] : undefined
-    if (!fieldDef || FIELD_KIND_SPECS[fieldDef.kind].alwaysEncrypted) {
-      return false
+  let hasActive = false
+  if (filters.combinator === 'or') {
+    for (const rule of filters.rules) {
+      if (!isFilterRuleActive(rule)) continue
+      hasActive = true
+      if (matchesColumnFilterRule(schema, record, rule)) return true
     }
-    const cell = getTableCellValue(schema, record, fieldId)
-    if (!cell || cell.status !== 'public' || cell.value === undefined) {
-      return false
-    }
-    const values = extractFilterValues(fieldDef.kind, cell.value)
-    if (!values.includes(target)) {
-      return false
-    }
+    return !hasActive
+  }
+  for (const rule of filters.rules) {
+    if (!isFilterRuleActive(rule)) continue
+    if (!matchesColumnFilterRule(schema, record, rule)) return false
   }
   return true
 }
 
 export function pruneInvalidColumnFilters(
   filterableFieldIds: ReadonlySet<string>,
-  filters: Readonly<Record<string, string>>
+  filters: TableFilterState
 ): {
-  readonly nextFilters: Readonly<Record<string, string>>
+  readonly nextFilters: TableFilterState
   readonly droppedFieldIds: readonly string[]
 } {
-  const nextFilters: Record<string, string> = {}
-  const droppedFieldIds: string[] = []
-  for (const [fieldId, value] of Object.entries(filters)) {
-    if (value.length === 0) continue
-    if (filterableFieldIds.has(fieldId)) {
-      nextFilters[fieldId] = value
+  const nextRules: ColumnFilterRule[] = []
+  const droppedSet = new Set<string>()
+  for (const rule of filters.rules) {
+    if (filterableFieldIds.has(rule.fieldId)) {
+      nextRules.push(rule)
     } else {
-      droppedFieldIds.push(fieldId)
+      droppedSet.add(rule.fieldId)
     }
   }
-  return { nextFilters, droppedFieldIds }
+  return {
+    nextFilters:
+      nextRules.length === 0
+        ? EMPTY_TABLE_FILTER_STATE
+        : { combinator: filters.combinator, rules: nextRules },
+    droppedFieldIds: [...droppedSet]
+  }
 }
 
 function readPublicComparableValue(
@@ -486,6 +782,13 @@ export type TableLayoutPatch =
       readonly nextWidth: number
       readonly fallbackColumns?: readonly string[]
     }
+  | {
+      readonly kind: 'reset-column-width'
+      readonly columnId: string
+    }
+  | {
+      readonly kind: 'reset-widths'
+    }
   | { readonly kind: 'set-columns'; readonly columns: readonly string[] }
   | {
       readonly kind: 'set-sort'
@@ -547,10 +850,36 @@ export function applyViewLayoutPatch(
         [patch.columnId]: clampedNext
       }
     }
+  } else if (patch.kind === 'reset-column-width') {
+    if (!prev?.widths || !Object.hasOwn(prev.widths, patch.columnId)) {
+      return { ok: true, views: latestViews }
+    }
+    const nextWidths: Record<string, number> = {}
+    for (const [colId, width] of Object.entries(prev.widths)) {
+      if (colId !== patch.columnId) nextWidths[colId] = width
+    }
+    const { widths: _prevWidths, ...restPrev } = prev
+    nextLayout = Object.keys(nextWidths).length > 0 ? { ...restPrev, widths: nextWidths } : restPrev
+  } else if (patch.kind === 'reset-widths') {
+    if (!prev?.widths || Object.keys(prev.widths).length === 0) {
+      return { ok: true, views: latestViews }
+    }
+    const { widths: _prevWidths, ...restPrev } = prev
+    nextLayout = restPrev
   } else if (patch.kind === 'set-columns') {
+    const nextCols = [...patch.columns]
+    const nextColSet = new Set(nextCols)
+    const { sort: prevSort, ...restPrev } = prev ?? { columns: nextCols }
+    const keptSort = prevSort?.filter(
+      (rule) =>
+        rule.field === SYSTEM_COL_ID ||
+        rule.field === SYSTEM_COL_TEMPLATE ||
+        nextColSet.has(rule.field)
+    )
     nextLayout = {
-      ...prev,
-      columns: [...patch.columns]
+      ...restPrev,
+      columns: nextCols,
+      ...(keptSort && keptSort.length > 0 ? { sort: keptSort } : {})
     }
   } else {
     nextLayout = {

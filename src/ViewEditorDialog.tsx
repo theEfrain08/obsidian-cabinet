@@ -7,13 +7,13 @@ import {
   PinnedListUnpinned
 } from '@animate-ui/react/primitives/pinned-list'
 import { useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/motion'
-import { LoaderCircle, Pin } from 'lucide-react'
+import { LoaderCircle, Pin, X } from 'lucide-react'
 import { AnimatePresence, motion, useAnimate } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject, SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Trash2, X } from '@/components/animate-ui/icons'
+import { Trash2 } from '@/components/animate-ui/icons'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -35,6 +35,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { SlidingCount } from '@/components/ui/sliding-count'
 import { Textarea } from '@/components/ui/textarea'
 
 import { formatWorkbenchActionError } from './i18n'
@@ -86,6 +87,7 @@ export function ViewEditorDialog({
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [selectedTemplates, setSelectedTemplates] = useState<string[]>([])
+  const [dialogSessionKey, setDialogSessionKey] = useState(0)
   const [initialSnapshot, setInitialSnapshot] = useState('')
   const [nameError, setNameError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -96,6 +98,7 @@ export function ViewEditorDialog({
   useEffect(() => {
     if (open && !wasOpenRef.current) {
       editSessionIdRef.current += 1
+      setDialogSessionKey(editSessionIdRef.current)
       baseViewsRawRef.current = viewsRaw ?? undefined
       const existing =
         mode === 'edit' && viewId ? views.views.find((item) => item.id === viewId) : undefined
@@ -373,7 +376,6 @@ export function ViewEditorDialog({
                   />
                   {name.length > 0 && !saving ? (
                     <Button
-                      animateIcon
                       type="button"
                       variant="ghost"
                       size="icon-xs"
@@ -441,7 +443,6 @@ export function ViewEditorDialog({
                   />
                   {description.length > 0 && !saving ? (
                     <Button
-                      animateIcon
                       type="button"
                       variant="ghost"
                       size="icon-xs"
@@ -475,9 +476,11 @@ export function ViewEditorDialog({
                         <span className="text-cb-caption-lg font-normal text-cb-label">
                           {t('viewEditor.pinnedLabel')}
                         </span>
-                        <span className="rounded-cb-pill bg-cb-soft px-1.5 py-0.5 text-cb-badge font-normal text-cb-accent tabular-nums">
-                          {pinnedEntries.length}
-                        </span>
+                        <SlidingCount
+                          key={dialogSessionKey}
+                          value={pinnedEntries.length}
+                          className="min-w-5 rounded-cb-pill bg-cb-soft px-1.5 py-0.5 text-cb-badge font-normal text-cb-accent"
+                        />
                       </div>
                       <PinnedListItems className="flex flex-1 flex-col gap-1.5">
                         {pinnedEntries.length === 0 ? (
@@ -519,9 +522,11 @@ export function ViewEditorDialog({
                         <span className="text-cb-caption-lg font-normal text-cb-label">
                           {t('viewEditor.unpinnedLabel')}
                         </span>
-                        <span className="rounded-cb-pill bg-cb-tag px-1.5 py-0.5 text-cb-badge font-normal text-cb-label tabular-nums">
-                          {unpinnedEntries.length}
-                        </span>
+                        <SlidingCount
+                          key={dialogSessionKey}
+                          value={unpinnedEntries.length}
+                          className="min-w-5 rounded-cb-pill bg-cb-tag px-1.5 py-0.5 text-cb-badge font-normal text-cb-label"
+                        />
                       </div>
                       <PinnedListItems className="flex flex-1 flex-col gap-1.5">
                         {unpinnedEntries.length === 0 ? (

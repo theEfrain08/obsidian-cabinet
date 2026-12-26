@@ -163,16 +163,16 @@ async function seedCloudApp() {
   return { app, io, schema, views }
 }
 
-async function findOpenPopoverLabel(label: string) {
+async function findOpenPopover() {
   return waitFor(() => {
     const pop = document.body.querySelector<HTMLElement>('[data-slot="popover-content"][data-open]')
     expect(pop).toBeTruthy()
-    return within(pop!).getByLabelText(label)
+    return pop!
   })
 }
 
 describe('Multi-template views in the workbench', () => {
-  it('supports Cloud Services split -> filter -> merge (2 -> 3) -> alias tooltip -> search -> resize width -> reopen reset', async () => {
+  it('supports Cloud Services unified view filter -> merge (preserving filter) -> alias tooltip -> search -> resize width -> reopen reset', async () => {
     const { app } = await seedCloudApp()
     const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
     try {
@@ -187,36 +187,35 @@ describe('Multi-template views in the workbench', () => {
       expect(within(splitT1).getByRole('heading', { name: 'Login Account · 1' })).toBeTruthy()
       expect(within(splitT2).getByRole('heading', { name: 'Access Key · 2' })).toBeTruthy()
 
-      // Filter both split tables to Aliyun -> 1 + 1 = 2 records; views.json untouched
-      const filterBtn1 = within(splitT1).getByRole('button', { name: /^Filter/ })
-      fireEvent.click(filterBtn1)
-      await chooseOption(await findOpenPopoverLabel('Filter value'), 'Aliyun')
-      fireEvent.click(filterBtn1)
-      await waitFor(() =>
-        expect(document.body.querySelector('[data-slot="popover-content"][data-open]')).toBeNull()
-      )
-      const filterBtn2 = within(splitT2).getByRole('button', { name: /^Filter/ })
-      fireEvent.click(filterBtn2)
-      await chooseOption(await findOpenPopoverLabel('Filter value'), 'Aliyun')
-      fireEvent.click(filterBtn2)
+      // Top-level unified Filter filters BOTH split tables to Aliyun -> 1/1 + 1/2 = 2 records; views.json untouched
+      const filterBtn = within(view.contentEl).getByRole('button', { name: /^Filter/ })
+      fireEvent.click(filterBtn)
+      const filterPop = await findOpenPopover()
+      fireEvent.click(within(filterPop).getByRole('button', { name: 'Platform' }))
+      fireEvent.click(within(filterPop).getByRole('button', { name: 'Aliyun' }))
+      fireEvent.click(filterBtn)
       await waitFor(() =>
         expect(document.body.querySelector('[data-slot="popover-content"][data-open]')).toBeNull()
       )
       await waitFor(() => {
-        expect(within(splitT1).getByRole('heading', { name: 'Login Account · 1' })).toBeTruthy()
-        expect(within(splitT2).getByRole('heading', { name: 'Access Key · 1' })).toBeTruthy()
+        expect(within(splitT1).getByRole('heading', { name: 'Login Account · 1 / 1' })).toBeTruthy()
+        expect(within(splitT2).getByRole('heading', { name: 'Access Key · 1 / 2' })).toBeTruthy()
       })
       expect(app.vault.getFileText('Cabinet/_config/views.json')).toBe(viewsBefore)
 
-      // Merge into one table -> clears filters & shows ALL 3 records (including Tencent Cloud)
+      // Merge into one table -> preserves active view filter (2 / 3), clearing filter reveals all 3 records
       fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Merge into one table' }))
       const mergedSection = await waitFor(() => {
         const el = view.contentEl.querySelector<HTMLElement>('[data-table-key="merged"]')
         expect(el).toBeTruthy()
         return el!
       })
-      expect(within(mergedSection).getByRole('heading', { name: 'Merged · 3' })).toBeTruthy()
-      expect(within(mergedSection).getByText('DEMO-002')).toBeTruthy()
+      expect(within(mergedSection).getByRole('heading', { name: 'Merged · 2 / 3' })).toBeTruthy()
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Clear filters' }))
+      await waitFor(() => {
+        expect(within(mergedSection).getByRole('heading', { name: 'Merged · 3' })).toBeTruthy()
+        expect(within(mergedSection).getByText('DEMO-002')).toBeTruthy()
+      })
       expect(app.vault.getFileText('Cabinet/_config/views.json')).toBe(viewsBefore)
 
       // Click alias tooltip button in merged header -> reveals both template names without changing sort
@@ -234,18 +233,22 @@ describe('Multi-template views in the workbench', () => {
         target: { value: 'Aliyun ops-42' }
       })
       await waitFor(() => {
-        expect(within(mergedSection).getByRole('heading', { name: 'Merged · 1' })).toBeTruthy()
+        expect(within(mergedSection).getByRole('heading', { name: 'Merged · 1 / 3' })).toBeTruthy()
         expect(within(mergedSection).getByText('DEMO-001')).toBeTruthy()
       })
 
-      // Switch back to split -> clears search & filters; resize t2 p7 width via keyboard ArrowRight
+      // Switch back to split -> preserves search, clearing search restores 2 records; resize t2 p7 via keyboard ArrowRight
       fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Split by template' }))
       const splitT2Again = await waitFor(() => {
         const el = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')
         expect(el).toBeTruthy()
         return el!
       })
-      expect(within(splitT2Again).getByRole('heading', { name: 'Access Key · 2' })).toBeTruthy()
+      expect(within(splitT2Again).getByRole('heading', { name: 'Access Key · 1 / 2' })).toBeTruthy()
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Clear search' }))
+      await waitFor(() => {
+        expect(within(splitT2Again).getByRole('heading', { name: 'Access Key · 2' })).toBeTruthy()
+      })
       const resizeHandle = within(splitT2Again).getByRole('separator', {
         name: 'Resize Cloud Platform column'
       })
@@ -283,7 +286,7 @@ describe('Multi-template views in the workbench', () => {
     }
   })
 
-  it('persists column visibility, reorder, and numeric sort (keeping empty values last and encrypted columns non-sortable)', async () => {
+  it('persists column visibility, 3-state header sort, and auto-prunes sort when hiding sorted column', async () => {
     const { app } = await seedCloudApp()
     const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
     try {
@@ -306,7 +309,7 @@ describe('Multi-template views in the workbench', () => {
       expect(ascRows[0]).toContain('DEMO-002')
       expect(ascRows[1]).toContain('DEMO-001')
 
-      // Sort by Port desc -> 443 before 80
+      // 2nd click -> Port desc -> 443 before 80
       fireEvent.click(portSortBtn)
       await waitFor(() => {
         expect(portSortBtn.closest('th')?.getAttribute('aria-sort')).toBe('descending')
@@ -315,9 +318,11 @@ describe('Multi-template views in the workbench', () => {
       expect(descRows[0]).toContain('DEMO-001')
       expect(descRows[1]).toContain('DEMO-002')
 
-      // Open Columns popover -> hide Environment and move Port up
-      fireEvent.click(within(splitT2).getByRole('button', { name: 'Columns' }))
-      const envToggle = await within(document.body).findByRole('button', {
+      // Open Settings dropdown -> drill down into Columns -> hide Environment while keeping Port desc
+      fireEvent.click(within(splitT2).getByRole('button', { name: 'Table & template settings' }))
+      const settingsPop = await findOpenPopover()
+      fireEvent.click(within(settingsPop).getByRole('button', { name: /^Columns/ }))
+      const envToggle = await within(settingsPop).findByRole('button', {
         name: 'Environment',
         pressed: true
       })
@@ -327,6 +332,13 @@ describe('Multi-template views in the workbench', () => {
         const parsed = readViewsJson(app)
         expect(parsed.views[0]?.tables.t2?.columns).not.toContain('e4')
         expect(parsed.views[0]?.tables.t2?.sort).toEqual([{ field: 'n1', direction: 'desc' }])
+      })
+
+      // 3rd click on Port clears sorting back to unsorted
+      fireEvent.click(within(splitT2).getByRole('button', { name: 'Port' }))
+      await waitFor(() => {
+        expect(portSortBtn.closest('th')?.getAttribute('aria-sort')).toBeNull()
+        expect(readViewsJson(app).views[0]?.tables.t2?.sort ?? []).toEqual([])
       })
     } finally {
       plugin.unload()
@@ -421,21 +433,37 @@ describe('Multi-template views in the workbench', () => {
       expect(readViewsJson(app).views.find((item) => item.name === 'Keys only')?.description).toBe(
         'Only access key credentials'
       )
+      // Active tab suppresses hover/focus tooltip; description is shown inside its dropdown menu
+      await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
       fireEvent.focus(keysTab)
-      await waitFor(() => {
-        expect(within(document.body).getByText('Only access key credentials')).toBeTruthy()
-      })
+      expect(
+        within(document.body).queryByText('Only access key credentials', { selector: 'p' })
+      ).toBeNull()
+      expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull()
       fireEvent.blur(keysTab)
 
-      // Filter split:t2 by Tencent Cloud, then create an Aliyun record -> saved-hidden notice + jump
-      const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
-      const splitT2FilterBtn = within(splitT2).getByRole('button', { name: /^Filter/ })
-      fireEvent.click(splitT2FilterBtn)
-      await chooseOption(
-        await within(document.body).findByLabelText('Filter value'),
-        'Tencent Cloud'
-      )
-      fireEvent.click(splitT2FilterBtn)
+      fireEvent.pointerDown(keysTab)
+      fireEvent.click(keysTab)
+      await waitFor(() => {
+        expect(
+          within(document.body).getByText('Only access key credentials', { selector: 'p' })
+        ).toBeTruthy()
+      })
+      fireEvent.pointerDown(keysTab)
+      fireEvent.click(keysTab)
+      await waitFor(() => {
+        expect(
+          within(document.body).queryByText('Only access key credentials', { selector: 'p' })
+        ).toBeNull()
+      })
+
+      // Filter view by Tencent Cloud, then create an Aliyun record -> saved-hidden notice + jump
+      const viewFilterBtn = within(view.contentEl).getByRole('button', { name: /^Filter/ })
+      fireEvent.click(viewFilterBtn)
+      const filterPop1 = await findOpenPopover()
+      fireEvent.click(within(filterPop1).getByRole('button', { name: 'Cloud Platform' }))
+      fireEvent.click(within(filterPop1).getByRole('button', { name: 'Tencent Cloud' }))
+      fireEvent.click(viewFilterBtn)
       fireEvent.click(within(view.contentEl).getByRole('button', { name: 'New record' }))
       const recDialog = await within(document.body).findByRole('dialog')
       await chooseOption(within(recDialog).getByLabelText('Cloud Platform'), 'Aliyun')
@@ -458,10 +486,12 @@ describe('Multi-template views in the workbench', () => {
       })
 
       // Apply filter on Platform, then remove Platform from t2 -> filter prunes with notice
-      const splitT2FilterBtn2 = within(splitT2).getByRole('button', { name: /^Filter/ })
-      fireEvent.click(splitT2FilterBtn2)
-      await chooseOption(await within(document.body).findByLabelText('Filter value'), 'Aliyun')
-      fireEvent.click(splitT2FilterBtn2)
+      const viewFilterBtn2 = within(view.contentEl).getByRole('button', { name: /^Filter/ })
+      fireEvent.click(viewFilterBtn2)
+      const filterPop2 = await findOpenPopover()
+      fireEvent.click(within(filterPop2).getByRole('button', { name: 'Cloud Platform' }))
+      fireEvent.click(within(filterPop2).getByRole('button', { name: 'Aliyun' }))
+      fireEvent.click(viewFilterBtn2)
       const actions = plugin.createWorkbenchActions()
       const nextSchema: SchemaConfig = {
         ...schema,
@@ -480,11 +510,29 @@ describe('Multi-template views in the workbench', () => {
         ).toBeTruthy()
       })
 
-      // Remove template from view -> records still exist in All records
-      fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Table actions' }))
+      // Table Settings dropdown does NOT expose destructive remove-from-view action;
+      // removing a template from a view is done through Edit view
       fireEvent.click(
-        await within(document.body).findByRole('menuitem', { name: 'Remove from view' })
+        within(view.contentEl).getByRole('button', { name: 'Table & template settings' })
       )
+      const settingsPop = await findOpenPopover()
+      expect(within(settingsPop).queryByRole('button', { name: /Remove from/ })).toBeNull()
+      fireEvent.click(
+        within(view.contentEl).getByRole('button', { name: 'Table & template settings' })
+      )
+
+      const activeKeysTab = within(view.contentEl).getByRole('tab', {
+        name: 'Keys only',
+        selected: true
+      })
+      fireEvent.pointerDown(activeKeysTab)
+      fireEvent.click(activeKeysTab)
+      fireEvent.click(await within(document.body).findByRole('menuitem', { name: 'Edit view' }))
+      const editViewDialog = await within(document.body).findByRole('dialog')
+      fireEvent.click(
+        within(editViewDialog).getByRole('button', { name: 'Access Key', pressed: true })
+      )
+      fireEvent.click(within(editViewDialog).getByRole('button', { name: 'Save' }))
       await waitFor(() => {
         expect(within(view.contentEl).getByText('No templates in this view')).toBeTruthy()
       })
@@ -587,7 +635,7 @@ describe('Multi-template views in the workbench', () => {
     }
   })
 
-  it('supports Shift+Click multi-column sort, Sort popover priority management, and single-commit ownerDocument drag resize', async () => {
+  it('supports Shift+Click 3-state multi-column sort, Settings clear sort, and single-commit ownerDocument drag resize', async () => {
     const { app } = await seedCloudApp()
     const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
     try {
@@ -602,7 +650,7 @@ describe('Multi-template views in the workbench', () => {
       const platBtn = within(splitT2).getByRole('button', { name: /Cloud Platform/ })
       const portBtn = within(splitT2).getByRole('button', { name: /Port/ })
 
-      // Shift+Click adds secondary sort rule and preserves primary
+      // Shift+Click adds secondary sort rule, toggles desc, and 3rd Shift+Click removes it
       fireEvent.click(platBtn)
       await waitFor(() => expect(readViewsJson(app).views[0]?.tables.t2?.sort).toHaveLength(1))
       fireEvent.click(portBtn, { shiftKey: true })
@@ -612,8 +660,31 @@ describe('Multi-template views in the workbench', () => {
           { field: 'n1', direction: 'asc' }
         ])
       })
-      // Sort popover button exists
-      expect(within(splitT2).getByRole('button', { name: /Sort/ })).toBeTruthy()
+      // No standalone Sort button; header displays clearable active sort pill
+      expect(within(splitT2).queryByRole('button', { name: /^Sort$/ })).toBeNull()
+      expect(within(splitT2).getByRole('button', { name: 'Cloud Platform (2)' })).toBeTruthy()
+
+      // 2nd & 3rd Shift+Click on Port cycles desc -> removes secondary sort rule
+      fireEvent.click(portBtn, { shiftKey: true })
+      await waitFor(() => {
+        expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
+          { field: 'p7', direction: 'asc' },
+          { field: 'n1', direction: 'desc' }
+        ])
+      })
+      fireEvent.click(portBtn, { shiftKey: true })
+      await waitFor(() => {
+        expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
+          { field: 'p7', direction: 'asc' }
+        ])
+      })
+
+      // Multi-template split cards support collapse & expand
+      const collapseBtn = within(splitT2).getByRole('button', { name: 'Collapse table' })
+      fireEvent.click(collapseBtn)
+      expect(splitT2.querySelector('table')).toBeNull()
+      fireEvent.click(within(splitT2).getByRole('button', { name: 'Expand table' }))
+      expect(splitT2.querySelector('table')).toBeTruthy()
 
       // Drag resize commits width once on mouseup; moves after mouseup do nothing
       const handle = within(splitT2).getByRole('separator', { name: /Cloud Platform/ })
@@ -813,13 +884,11 @@ describe('Multi-template views in the workbench', () => {
             templateIds={['t_big']}
             merged={false}
             showTemplateColumn={false}
-            filterSourceRecords={bigRows.map((r) => r.record)}
             rows={bigRows}
-            columnFilters={{}}
+            columnFilters={viewsModule.EMPTY_TABLE_FILTER_STATE}
             iconAssetsById={{}}
             selectedRecordPath={null}
             onSelectRecord={vi.fn<() => void>()}
-            onColumnFiltersChange={vi.fn<() => void>()}
             onCommitLayout={vi.fn<() => void>()}
           />
         </div>
@@ -855,13 +924,11 @@ describe('Multi-template views in the workbench', () => {
             templateIds={['t_big']}
             merged={false}
             showTemplateColumn={false}
-            filterSourceRecords={bigRows.map((r) => r.record)}
             rows={bigRows}
-            columnFilters={{}}
+            columnFilters={viewsModule.EMPTY_TABLE_FILTER_STATE}
             iconAssetsById={{}}
             selectedRecordPath="Cabinet/records/r-2000.md"
             onSelectRecord={vi.fn<() => void>()}
-            onColumnFiltersChange={vi.fn<() => void>()}
             onCommitLayout={vi.fn<() => void>()}
           />
         </div>
@@ -1021,7 +1088,7 @@ describe('Multi-template views in the workbench', () => {
     }
   })
 
-  it('Sort popover supports add, toggle direction, reorder, remove, clear all, and Esc/unmount cancels drag with 0 writes', async () => {
+  it('Settings dropdown supports clear sort, width reset, double-click column width reset, edit template, and Esc/unmount cancels drag with 0 writes', async () => {
     const { app } = await seedCloudApp()
     const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
     try {
@@ -1033,25 +1100,17 @@ describe('Multi-template views in the workbench', () => {
         expect(view.contentEl.querySelector('[data-table-key="split:t2"]')).toBeTruthy()
       })
       const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
-      const sortTrigger = within(splitT2).getByRole('button', { name: /Sort/ })
-      fireEvent.click(sortTrigger)
+      const platBtn = within(splitT2).getByRole('button', { name: /Cloud Platform/ })
+      const portBtn = within(splitT2).getByRole('button', { name: /Port/ })
 
-      const popover = await waitFor(() => {
-        const el = document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')
-        if (!el) throw new Error('Expected sort popover content')
-        return el
-      })
-
-      // Add p7, then n1
-      await chooseOption(within(popover).getByLabelText('Add sort column…'), 'p7')
-      fireEvent.click(within(popover).getByRole('button', { name: 'Add rule' }))
+      // Add multi-sort via Click + Shift+Click, then clear via Settings dropdown
+      fireEvent.click(platBtn)
       await waitFor(() =>
         expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
           { field: 'p7', direction: 'asc' }
         ])
       )
-      await chooseOption(within(popover).getByLabelText('Add sort column…'), 'n1')
-      fireEvent.click(within(popover).getByRole('button', { name: 'Add rule' }))
+      fireEvent.click(portBtn, { shiftKey: true })
       await waitFor(() =>
         expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
           { field: 'p7', direction: 'asc' },
@@ -1059,43 +1118,28 @@ describe('Multi-template views in the workbench', () => {
         ])
       )
 
-      // Toggle direction on first rule (p7 asc -> desc)
-      const toggleButtons = within(popover).getAllByRole('button', {
-        name: 'Toggle sort direction'
-      })
-      fireEvent.click(toggleButtons[0]!)
-      await waitFor(() =>
-        expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
-          { field: 'p7', direction: 'desc' },
-          { field: 'n1', direction: 'asc' }
-        ])
-      )
-
-      // Move second rule (n1) up -> becomes primary
-      const moveUpButtons = within(popover).getAllByRole('button', { name: 'Move up' })
-      fireEvent.click(moveUpButtons[1]!)
-      await waitFor(() =>
-        expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
-          { field: 'n1', direction: 'asc' },
-          { field: 'p7', direction: 'desc' }
-        ])
-      )
-
-      // Remove first rule (n1)
-      const removeButtons = within(popover).getAllByRole('button', { name: 'Remove sort rule' })
-      fireEvent.click(removeButtons[0]!)
-      await waitFor(() =>
-        expect(readViewsJson(app).views[0]?.tables.t2?.sort).toEqual([
-          { field: 'p7', direction: 'desc' }
-        ])
-      )
-
-      // Clear all
-      fireEvent.click(within(popover).getByRole('button', { name: 'Clear all' }))
+      fireEvent.click(within(splitT2).getByRole('button', { name: 'Table & template settings' }))
+      const settingsPop = await findOpenPopover()
+      fireEvent.click(within(settingsPop).getByRole('button', { name: 'Clear sort (2)' }))
       await waitFor(() => expect(readViewsJson(app).views[0]?.tables.t2?.sort ?? []).toEqual([]))
 
-      // Esc during drag cancels with 0 writes
+      // Double-click resize handle resets single column width
       const handle = within(splitT2).getByRole('separator', { name: /Cloud Platform/ })
+      fireEvent.doubleClick(handle)
+      await waitFor(() => expect(readViewsJson(app).views[0]?.tables.t2?.widths).toBeUndefined())
+
+      // Edit template is directly accessible from multi-template card Settings dropdown
+      fireEvent.click(within(splitT2).getByRole('button', { name: 'Table & template settings' }))
+      const settingsPop2 = await findOpenPopover()
+      fireEvent.click(
+        within(settingsPop2).getByRole('button', { name: 'Edit "Access Key" template' })
+      )
+      const editTplDialog = await within(document.body).findByRole('dialog')
+      expect(within(editTplDialog).getByDisplayValue('Access Key')).toBeTruthy()
+      fireEvent.click(within(editTplDialog).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
+
+      // Esc during drag cancels with 0 writes
       const processSpy = vi.spyOn(app.vault, 'process')
       fireEvent.mouseDown(handle, { clientX: 150 })
       fireEvent.mouseMove(handle.ownerDocument, { clientX: 250 })
@@ -1128,14 +1172,12 @@ describe('Multi-template views in the workbench', () => {
             templateIds={['t2']}
             merged={false}
             showTemplateColumn={false}
-            filterSourceRecords={[]}
             rows={[]}
-            columnFilters={{}}
+            columnFilters={viewsModule.EMPTY_TABLE_FILTER_STATE}
             iconAssetsById={{}}
             selectedRecordPath={null}
             portalContainer={document.body}
             onSelectRecord={vi.fn<() => void>()}
-            onColumnFiltersChange={vi.fn<() => void>()}
             onCommitLayout={onCommit}
           />
         </div>
@@ -1154,14 +1196,12 @@ describe('Multi-template views in the workbench', () => {
             templateIds={['t2']}
             merged={false}
             showTemplateColumn={false}
-            filterSourceRecords={[]}
             rows={[]}
-            columnFilters={{}}
+            columnFilters={viewsModule.EMPTY_TABLE_FILTER_STATE}
             iconAssetsById={{}}
             selectedRecordPath={null}
             portalContainer={otherDoc.body}
             onSelectRecord={vi.fn<() => void>()}
-            onColumnFiltersChange={vi.fn<() => void>()}
             onCommitLayout={onCommit}
           />
         </div>
@@ -1202,14 +1242,14 @@ describe('Saving view layouts and revisions', () => {
           return run()
         }
         const allRecords = within(view.contentEl).getByRole('tab', { name: 'All records' })
-        fireEvent.keyDown(
-          within(view.contentEl).getByRole('button', { name: 'Template actions' }),
-          {
-            key: 'ArrowDown'
-          }
-        )
+        const cloudTab = within(view.contentEl).getByRole('tab', {
+          name: 'Cloud Services',
+          selected: true
+        })
+        fireEvent.pointerDown(cloudTab)
+        fireEvent.click(cloudTab)
         fireEvent.click(
-          await within(document.body).findByRole('menuitem', { name: 'New template' })
+          await within(document.body).findByRole('menuitem', { name: 'New template in view' })
         )
         const dialog = within(await within(document.body).findByRole('dialog'))
         fireEvent.change(dialog.getByLabelText(/Template name/), { target: { value: 'TestNew' } })
@@ -1450,27 +1490,44 @@ describe('Saving view layouts and revisions', () => {
       )
       expect(firstRowBtn).toBeTruthy()
 
-      // Filter popover produces removable chip strip
-      const filterBtn = within(splitT2).getByRole('button', { name: /^Filter/ })
+      // Top-level Filter popover produces segmented editable pill strip above cards
+      const filterBtn = within(view.contentEl).getByRole('button', { name: /^Filter/ })
       fireEvent.click(filterBtn)
-      await chooseOption(await findOpenPopoverLabel('Filter value'), 'Aliyun')
+      const filterPop = await findOpenPopover()
+      fireEvent.click(within(filterPop).getByRole('button', { name: 'Platform' }))
+      fireEvent.click(within(filterPop).getByRole('button', { name: 'Aliyun' }))
       fireEvent.click(filterBtn)
       await waitFor(() =>
-        expect(within(splitT2).getByRole('heading', { name: 'Access Key · 1' })).toBeTruthy()
+        expect(within(splitT2).getByRole('heading', { name: 'Access Key · 1 / 2' })).toBeTruthy()
       )
-      const filterChip = within(splitT2).getByRole('button', { name: 'Cloud Platform: Aliyun' })
-      fireEvent.click(filterChip)
+      expect(
+        within(view.contentEl).getByRole('button', { name: 'Change condition for Platform' })
+      ).toBeTruthy()
+      expect(
+        within(view.contentEl).getByRole('button', { name: 'Edit filter value for Platform' })
+          .textContent
+      ).toContain('Aliyun')
+      const removeFilterBtn = within(view.contentEl).getByRole('button', {
+        name: 'Remove Platform filter'
+      })
+      fireEvent.click(removeFilterBtn)
       await waitFor(() =>
         expect(within(splitT2).getByRole('heading', { name: 'Access Key · 2' })).toBeTruthy()
       )
 
-      // Detail drawer starts closed; row click opens slide-over inspector drawer & supports toast-backed copy
-      expect(view.contentEl.querySelector('[data-slot="drawer-content"][data-open]')).toBeNull()
+      // Hover quick-copy button copies primary value without opening detail drawer
       const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
         value: { writeText }
       })
+      const quickCopyBtns = within(splitT2).getAllByRole('button', { name: 'Copy primary field' })
+      fireEvent.click(quickCopyBtns[0]!)
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+      expect(view.contentEl.querySelector('[data-slot="drawer-content"][data-open]')).toBeNull()
+
+      // Detail drawer starts closed; row click opens slide-over inspector drawer & supports toast-backed copy
+      expect(view.contentEl.querySelector('[data-slot="drawer-content"][data-open]')).toBeNull()
       const liveRowBtn = splitT2.querySelector<HTMLButtonElement>(
         'tbody tr td:first-child button[data-slot="record-select-btn"]'
       )!
@@ -1499,7 +1556,7 @@ describe('Saving view layouts and revisions', () => {
     }
   })
 
-  it('opens view actions only on re-clicking the active custom tab or right-clicking any custom tab', async () => {
+  it('opens view actions only on re-clicking the active custom tab and does not open a context menu on right-click', async () => {
     const { app, views } = await seedCloudApp()
     app.vault.setExternalFile(
       viewsPath,
@@ -1572,20 +1629,18 @@ describe('Saving view layouts and revisions', () => {
       fireEvent.click(activeOtherTab)
       fireEvent.click(await within(document.body).findByRole('menuitem', { name: 'Move tab left' }))
       await waitFor(() => expect(readViewsJson(app).views[0]?.id).toBe('v_late'))
+      await waitFor(() =>
+        expect(document.querySelector('[data-slot="menu-content"][data-open]')).toBeNull()
+      )
 
-      // Right-clicking an inactive custom tab opens its context menu (without Delete view) to edit it directly
+      // Right-clicking a custom tab does not open a context menu
       const inactiveCloudTab = within(view.contentEl).getByRole('tab', {
         name: 'Cloud Services',
         selected: false
       })
       fireEvent.contextMenu(inactiveCloudTab)
-      const ctxEdit = await within(document.body).findByRole('menuitem', { name: 'Edit view' })
-      expect(within(document.body).queryByRole('menuitem', { name: 'Delete view' })).toBeNull()
-      fireEvent.click(ctxEdit)
-      const editDialog = within(await within(document.body).findByRole('dialog'))
-      expect(editDialog.getByDisplayValue('Cloud Services')).toBeTruthy()
-      fireEvent.click(editDialog.getByRole('button', { name: 'Close' }))
-      await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
+      expect(document.querySelector('[data-slot="context-menu-content"]')).toBeNull()
+      expect(document.querySelector('[data-slot="menu-content"][data-open]')).toBeNull()
 
       // Creating a custom view with zero templates is allowed and renders the empty-view state
       fireEvent.click(within(view.contentEl).getByRole('button', { name: 'New view' }))

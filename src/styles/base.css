@@ -259,20 +259,77 @@
   display: none;
 }
 
-/* Reveal muted sort icons only on hover-capable pointers or keyboard focus. */
+/* Reveal muted sort icons on hover/focus, and softly on touch devices. */
 .cb-root .cb-sort-idle-icon {
-  opacity: 0;
+  opacity: 0.35;
   transition: opacity 150ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .cb-root .cb-sort-idle-icon {
+    opacity: 0;
+  }
+
   .cb-root th:hover .cb-sort-idle-icon {
-    opacity: 0.55;
+    opacity: 0.65;
   }
 }
 
 .cb-root th button:focus-visible .cb-sort-idle-icon {
-  opacity: 0.7;
+  opacity: 0.75;
+}
+
+.cb-root .cb-resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  right: 3px;
+  width: 1px;
+  background-color: transparent;
+  transition:
+    background-color 140ms ease,
+    width 140ms ease;
+}
+
+.cb-root thead:hover .cb-resize-handle::after {
+  background-color: var(--cb-line);
+}
+
+.cb-root .cb-resize-handle:hover::after,
+.cb-root .cb-resize-handle:focus-visible::after,
+.cb-root .cb-resize-handle[data-resizing='true']::after {
+  background-color: var(--cb-accent);
+  width: 2px;
+  right: 2px;
+}
+
+.cb-root .cb-row-actions {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 130ms ease;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--cb-row-hover) 26%,
+    var(--cb-row-hover) 100%
+  );
+}
+
+.cb-root .cb-tables tr[data-selected='true'] .cb-row-actions {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--cb-soft) 50%, var(--cb-bg)) 26%,
+    color-mix(in srgb, var(--cb-soft) 50%, var(--cb-bg)) 100%
+  );
+}
+
+.cb-root .cb-tables tr:hover .cb-row-actions,
+.cb-root .cb-tables tr:focus-within .cb-row-actions,
+.cb-root .cb-tables tr:has([data-popup-open]) .cb-row-actions {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .cb-root .cb-records[hidden] {
@@ -288,7 +345,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cb-root .cb-sort-idle-icon {
+  .cb-root .cb-sort-idle-icon,
+  .cb-root .cb-resize-handle::after,
+  .cb-root .cb-row-actions {
     transition: none;
   }
 }

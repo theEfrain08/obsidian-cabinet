@@ -379,10 +379,10 @@ describe('Creating and editing records', () => {
       })
       await openWorkbench(app)
 
-      fireEvent.keyDown(within(document.body).getByRole('button', { name: 'Template actions' }), {
-        key: 'ArrowDown'
-      })
-      fireEvent.click(await within(document.body).findByRole('menuitem', { name: 'New template' }))
+      fireEvent.click(
+        within(document.body).getByRole('button', { name: 'Table & template settings' })
+      )
+      fireEvent.click(await within(document.body).findByRole('button', { name: 'New template' }))
       const dialog = await within(document.body).findByRole('dialog')
       fireEvent.change(within(dialog).getByLabelText('Template name'), {
         target: { value: 'Software License' }
