@@ -776,6 +776,7 @@ export interface TableLayoutConfig {
 export const ViewConfigSchema = z.object({
   id: z.string(),
   name: z.string(),
+  description: z.string().optional(),
   templates: z.array(z.string()),
   tables: z.record(z.string(), TableLayoutConfigSchema),
   merged: TableLayoutConfigSchema.optional()
@@ -784,6 +785,7 @@ export const ViewConfigSchema = z.object({
 export interface ViewConfig {
   readonly id: string
   readonly name: string
+  readonly description?: string
   readonly templates: readonly string[]
   readonly tables: Readonly<Record<string, TableLayoutConfig>>
   readonly merged?: TableLayoutConfig

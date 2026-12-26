@@ -1,9 +1,10 @@
-import { Eye, EyeOff, Lock, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { RefObject, SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 
+import { Eye, EyeOff, Plus, RotateCcw, Trash2 } from '@/components/animate-ui/icons'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -431,10 +432,11 @@ export function RecordEditorDialog({
     return (
       <div
         role="alert"
-        className="flex flex-wrap items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3 py-2 text-[12px] text-cb-danger"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3 py-2 text-cb-caption-lg text-cb-danger"
       >
         <span>{t(POLICY_CONFLICT_KEYS[conflict.reason])}</span>
         <Button
+          animateIcon
           type="button"
           variant="outline"
           size="xs"
@@ -529,9 +531,10 @@ export function RecordEditorDialog({
 
     if (isCleared) {
       return (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg px-3 py-2 text-[12.5px] text-cb-warn">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg px-3 py-2 text-cb-body-sm text-cb-warn">
           <span>{t('recordEditor.willClearNotice')}</span>
           <Button
+            animateIcon
             type="button"
             variant="outline"
             size="xs"
@@ -578,10 +581,14 @@ export function RecordEditorDialog({
             ]}
           />
           {isPendingEncryption ? (
-            <p className="text-[12px] text-cb-warn">{t('recordEditor.encryptedPendingHint')}</p>
+            <p className="text-cb-caption-lg text-cb-warn">
+              {t('recordEditor.encryptedPendingHint')}
+            </p>
           ) : isExistingEncrypted ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[12px] text-cb-label">{t('recordEditor.encryptedExistingHint')}</p>
+              <p className="text-cb-caption-lg text-cb-label">
+                {t('recordEditor.encryptedExistingHint')}
+              </p>
               <Button
                 type="button"
                 variant="ghost"
@@ -635,7 +642,7 @@ export function RecordEditorDialog({
       return (
         <div className="flex flex-col gap-2">
           {options.length === 0 && historicalItems.length === 0 ? (
-            <p className="text-[12.5px] text-cb-label">{t('recordEditor.choiceEmptyHint')}</p>
+            <p className="text-cb-body-sm text-cb-label">{t('recordEditor.choiceEmptyHint')}</p>
           ) : useChips ? (
             <ToggleGroup multiple={multiple} value={[...selected]}>
               {options.map((opt) => (
@@ -739,10 +746,12 @@ export function RecordEditorDialog({
             </div>
           ) : null}
           {isPendingEncryption ? (
-            <p className="text-[12px] text-cb-warn">{t('recordEditor.encryptedPendingHint')}</p>
+            <p className="text-cb-caption-lg text-cb-warn">
+              {t('recordEditor.encryptedPendingHint')}
+            </p>
           ) : isExistingEncrypted ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[12px] text-cb-label">
+              <p className="text-cb-caption-lg text-cb-label">
                 {t('recordEditor.encryptedChoiceKeepHint')}
               </p>
               <Button
@@ -821,6 +830,7 @@ export function RecordEditorDialog({
               />
             )}
             <Button
+              animateIcon
               type="button"
               variant="ghost"
               size="icon-xs"
@@ -840,10 +850,14 @@ export function RecordEditorDialog({
             </Button>
           </div>
           {isPendingEncryption ? (
-            <p className="text-[12px] text-cb-warn">{t('recordEditor.encryptedPendingHint')}</p>
+            <p className="text-cb-caption-lg text-cb-warn">
+              {t('recordEditor.encryptedPendingHint')}
+            </p>
           ) : isExistingEncrypted ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[12px] text-cb-label">{t('recordEditor.encryptedExistingHint')}</p>
+              <p className="text-cb-caption-lg text-cb-label">
+                {t('recordEditor.encryptedExistingHint')}
+              </p>
               <Button
                 type="button"
                 variant="ghost"
@@ -951,7 +965,7 @@ export function RecordEditorDialog({
               ref={setControlRef(errorKey)}
               id={inputId}
               type="text"
-              className="min-w-[180px] flex-1"
+              className="min-w-cb-field flex-1"
               value={strVal}
               placeholder={includeTime ? 'YYYY-MM-DD HH:mm' : t('recordEditor.datePlaceholder')}
               aria-invalid={fieldError ? true : undefined}
@@ -985,10 +999,10 @@ export function RecordEditorDialog({
             ) : null}
           </div>
           {includeTime ? (
-            <span className="text-[11.5px] text-cb-faint">{t('date.timeHint')}</span>
+            <span className="text-cb-caption text-cb-faint">{t('date.timeHint')}</span>
           ) : null}
           {formatted && formatted !== strVal ? (
-            <span className="text-[11.5px] text-cb-label">
+            <span className="text-cb-caption text-cb-label">
               {t('recordEditor.datePreview', { value: formatted })}
             </span>
           ) : null}
@@ -1024,7 +1038,7 @@ export function RecordEditorDialog({
             ref={setControlRef(errorKey)}
             id={inputId}
             type="tel"
-            className="min-w-[180px] flex-1"
+            className="min-w-cb-field flex-1"
             value={strVal}
             aria-invalid={fieldError ? true : undefined}
             aria-describedby={describedBy}
@@ -1249,7 +1263,7 @@ export function RecordEditorDialog({
               {submitError ? (
                 <div
                   role="alert"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2.5 text-[13px] text-cb-danger"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2.5 text-cb-body text-cb-danger"
                 >
                   <span>
                     {submitError.kind === 'notice'
@@ -1261,6 +1275,7 @@ export function RecordEditorDialog({
                   (submitError.reason === 'stale' || submitError.reason === 'conflict') &&
                   onReloadLatest ? (
                     <Button
+                      animateIcon
                       type="button"
                       variant="outline"
                       size="xs"
@@ -1291,10 +1306,11 @@ export function RecordEditorDialog({
               {hasPolicyConflicts ? (
                 <div
                   role="alert"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2.5 text-[13px] text-cb-danger"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2.5 text-cb-body text-cb-danger"
                 >
                   <span>{t('recordEditor.policyConflictBanner')}</span>
                   <Button
+                    animateIcon
                     type="button"
                     variant="outline"
                     size="xs"
@@ -1319,7 +1335,7 @@ export function RecordEditorDialog({
               ) : null}
 
               {!deviceAuthorized && sensitiveFieldIds.size > 0 ? (
-                <p className="rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg px-3.5 py-2 text-[12.5px] text-cb-warn">
+                <p className="rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg px-3.5 py-2 text-cb-body-sm text-cb-warn">
                   {t('recordEditor.unauthorizedEncryptedHint')}
                 </p>
               ) : null}
@@ -1328,7 +1344,7 @@ export function RecordEditorDialog({
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="cb-record-template"
-                    className="text-[12.5px] font-cb-body text-cb-ink"
+                    className="text-cb-body-sm font-cb-body text-cb-ink"
                   >
                     {t('recordEditor.templateSelectLabel')}
                   </label>
@@ -1353,7 +1369,7 @@ export function RecordEditorDialog({
                   />
                 </div>
               ) : (
-                <p className="text-[12.5px] font-cb-body text-cb-label">
+                <p className="text-cb-body-sm font-cb-body text-cb-label">
                   {t('recordEditor.templateLockedLabel', { name: activeTemplateName })}
                 </p>
               )}
@@ -1389,7 +1405,7 @@ export function RecordEditorDialog({
                         <div className="flex flex-wrap items-center gap-2">
                           <label
                             htmlFor={`cb-field-${field.fieldId}`}
-                            className="text-[13px] font-cb-body text-cb-ink"
+                            className="text-cb-body font-cb-body text-cb-ink"
                           >
                             {field.label}
                             {field.required ? (
@@ -1403,17 +1419,17 @@ export function RecordEditorDialog({
                             ) : null}
                           </label>
                           {isPendingEncryption ? (
-                            <Badge variant="warn" className="h-[20px] px-2 text-[11px]">
+                            <Badge variant="warn" className="h-cb-badge-md px-2 text-cb-caption-sm">
                               {t('workbench.records.pendingEncryptionBadge')}
                             </Badge>
                           ) : isExistingEncrypted ? (
-                            <Badge variant="soft" className="h-[20px] px-2 text-[11px]">
+                            <Badge variant="soft" className="h-cb-badge-md px-2 text-cb-caption-sm">
                               {t('workbench.records.encryptedBadge')}
                             </Badge>
                           ) : null}
                         </div>
                         {field.description ? (
-                          <p id={descId} className="text-[12px] text-cb-label">
+                          <p id={descId} className="text-cb-caption-lg text-cb-label">
                             {field.description}
                           </p>
                         ) : null}
@@ -1441,7 +1457,7 @@ export function RecordEditorDialog({
                           <p
                             id={`cb-err-${field.fieldId}`}
                             role="alert"
-                            className="text-[12px] text-cb-danger"
+                            className="text-cb-caption-lg text-cb-danger"
                           >
                             {translateFormError(fieldError)}
                           </p>
@@ -1461,13 +1477,13 @@ export function RecordEditorDialog({
                     return (
                       <>
                         <div className="flex flex-col gap-3.5">
-                          <h3 className="text-[11.5px] font-cb-heading tracking-wide text-cb-label uppercase">
+                          <h3 className="text-cb-caption font-cb-heading tracking-wide text-cb-label uppercase">
                             {t('recordEditor.sectionDetails')}
                           </h3>
                           {publicFields.map(renderTemplateField)}
                         </div>
                         <div className="flex flex-col gap-3.5 rounded-cb-card border border-solid border-cb-line bg-cb-subtle/35 p-3.5">
-                          <h3 className="flex items-center gap-1.5 text-[11.5px] font-cb-heading tracking-wide text-cb-label uppercase">
+                          <h3 className="flex items-center gap-1.5 text-cb-caption font-cb-heading tracking-wide text-cb-label uppercase">
                             <Lock className="size-3.5 text-cb-accent" aria-hidden="true" />
                             {t('recordEditor.sectionProtected')}
                           </h3>
@@ -1487,10 +1503,16 @@ export function RecordEditorDialog({
                 className="m-0 flex min-w-0 flex-col gap-3 border-0 border-t border-solid border-cb-line px-0 pt-4 pb-0"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-[13.5px] font-cb-heading text-cb-ink">
+                  <h3 className="text-cb-body-lg font-cb-heading text-cb-ink">
                     {t('recordEditor.extraFieldsTitle')}
                   </h3>
-                  <Button type="button" variant="outline" size="xs" onClick={handleAddLocalField}>
+                  <Button
+                    animateIcon
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={handleAddLocalField}
+                  >
                     <Plus data-icon="inline-start" aria-hidden="true" />
                     {t('actions.addExtraField')}
                   </Button>
@@ -1499,10 +1521,10 @@ export function RecordEditorDialog({
                 {mode === 'edit' && formView.removedFields.length > 0 ? (
                   <div className="flex flex-col gap-3 rounded-cb-card border border-solid border-cb-line bg-cb-subtle/60 p-3.5">
                     <div>
-                      <h4 className="text-[12.5px] font-cb-heading text-cb-ink">
+                      <h4 className="text-cb-body-sm font-cb-heading text-cb-ink">
                         {t('recordEditor.removedFieldsTitle')}
                       </h4>
-                      <p className="text-[12px] text-cb-label">
+                      <p className="text-cb-caption-lg text-cb-label">
                         {t('recordEditor.removedFieldHint')}
                       </p>
                     </div>
@@ -1529,11 +1551,14 @@ export function RecordEditorDialog({
                           <div className="flex flex-wrap items-center gap-2">
                             <label
                               htmlFor={`cb-field-${removed.fieldId}`}
-                              className="text-[12.5px] font-cb-body text-cb-ink"
+                              className="text-cb-body-sm font-cb-body text-cb-ink"
                             >
                               {label}
                             </label>
-                            <Badge variant="neutral" className="h-[20px] px-2 text-[11px]">
+                            <Badge
+                              variant="neutral"
+                              className="h-cb-badge-md px-2 text-cb-caption-sm"
+                            >
                               {t('workbench.records.removedFieldBadge')}
                             </Badge>
                           </div>
@@ -1555,7 +1580,7 @@ export function RecordEditorDialog({
                             <p
                               id={`cb-err-${removed.fieldId}`}
                               role="alert"
-                              className="text-[12px] text-cb-danger"
+                              className="text-cb-caption-lg text-cb-danger"
                             >
                               {translateFormError(fieldError)}
                             </p>
@@ -1574,7 +1599,7 @@ export function RecordEditorDialog({
                   )
                   .map((fieldId) => (
                     <div key={`orphan-conflict-${fieldId}`} className="flex flex-col gap-1.5">
-                      <div className="text-[12.5px] font-cb-body text-cb-ink">
+                      <div className="text-cb-body-sm font-cb-body text-cb-ink">
                         {Object.hasOwn(schema.fields, fieldId)
                           ? (schema.fields[fieldId]?.name ?? fieldId)
                           : fieldId}
@@ -1584,11 +1609,11 @@ export function RecordEditorDialog({
                   ))}
 
                 <div className="flex flex-col gap-2.5">
-                  <h4 className="text-[12.5px] font-cb-heading text-cb-label">
+                  <h4 className="text-cb-body-sm font-cb-heading text-cb-label">
                     {t('recordEditor.localFieldsTitle')}
                   </h4>
                   {state.localDrafts.length === 0 ? (
-                    <p className="text-[12.5px] text-cb-label">
+                    <p className="text-cb-body-sm text-cb-label">
                       {t('recordEditor.localFieldsEmpty')}
                     </p>
                   ) : (
@@ -1648,6 +1673,7 @@ export function RecordEditorDialog({
                               }))}
                             />
                             <Button
+                              animateIcon
                               type="button"
                               variant="ghost"
                               size="icon"
@@ -1666,7 +1692,7 @@ export function RecordEditorDialog({
                             </Button>
                           </div>
                           {nameErr ? (
-                            <p role="alert" className="text-[12px] text-cb-danger">
+                            <p role="alert" className="text-cb-caption-lg text-cb-danger">
                               {translateFormError(nameErr)}
                             </p>
                           ) : null}
@@ -1791,6 +1817,7 @@ export function RecordEditorDialog({
                             )}
                             {masked && draft.kind !== 'boolean' ? (
                               <Button
+                                animateIcon
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
@@ -1821,13 +1848,13 @@ export function RecordEditorDialog({
                             ) : null}
                           </div>
                           {valErr ? (
-                            <p role="alert" className="text-[12px] text-cb-danger">
+                            <p role="alert" className="text-cb-caption-lg text-cb-danger">
                               {translateFormError(valErr)}
                             </p>
                           ) : null}
 
                           {!alwaysEnc && !draft.originalEncrypted ? (
-                            <label className="inline-flex w-fit cursor-pointer items-center gap-1.5 text-[12px] text-cb-label">
+                            <label className="inline-flex w-fit cursor-pointer items-center gap-1.5 text-cb-caption-lg text-cb-label">
                               <Checkbox
                                 checked={draft.encrypt}
                                 onCheckedChange={(checked) =>
@@ -1850,10 +1877,16 @@ export function RecordEditorDialog({
             </DrawerBody>
 
             <DrawerFooter>
-              <Button type="button" variant="outline" disabled={saving} onClick={requestClose}>
+              <Button
+                type="button"
+                variant="text"
+                className="px-4"
+                disabled={saving}
+                onClick={requestClose}
+              >
                 {t('actions.cancel')}
               </Button>
-              <Button type="submit" disabled={saving}>
+              <Button type="submit" className="px-5" disabled={saving}>
                 {saving ? t('actions.saving') : t('actions.save')}
               </Button>
             </DrawerFooter>
@@ -1873,7 +1906,8 @@ export function RecordEditorDialog({
             <Button
               ref={keepEditingRef}
               type="button"
-              variant="outline"
+              variant="text"
+              className="px-4"
               onClick={() => {
                 setDiscardConfirmOpen(false)
                 queueMicrotask(() => {
@@ -1886,6 +1920,7 @@ export function RecordEditorDialog({
             <Button
               type="button"
               variant="destructive"
+              className="px-4"
               onClick={() => {
                 setDiscardConfirmOpen(false)
                 onOpenChange(false)

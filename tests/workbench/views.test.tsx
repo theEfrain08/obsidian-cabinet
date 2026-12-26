@@ -379,19 +379,53 @@ describe('Multi-template views in the workbench', () => {
       await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
       const { view } = await openWorkbench(app)
 
-      // Create new custom view
+      // Create new custom view with inline required validation, clear buttons, description tooltip, and two-column pinned list
       fireEvent.click(within(view.contentEl).getByRole('button', { name: 'New view' }))
       const viewDialog = await within(document.body).findByRole('dialog')
-      fireEvent.change(within(viewDialog).getByLabelText('View name'), {
+      const nameInput = within(viewDialog).getByLabelText<HTMLInputElement>(/^Name/)
+      expect(nameInput.required).toBe(true)
+      fireEvent.click(within(viewDialog).getByRole('button', { name: 'Save' }))
+      expect(await within(viewDialog).findByRole('alert')).toBeTruthy()
+      expect(nameInput.getAttribute('aria-invalid')).toBe('true')
+      fireEvent.change(nameInput, {
+        target: { value: 'Temp name' }
+      })
+      expect(nameInput.getAttribute('aria-invalid')).toBeNull()
+      fireEvent.click(within(viewDialog).getByRole('button', { name: 'Clear name' }))
+      expect(nameInput.value).toBe('')
+      fireEvent.change(nameInput, {
         target: { value: 'Keys only' }
       })
-      fireEvent.click(
-        within(viewDialog).getByLabelText('Access Key', { selector: 'input[type="checkbox"]' })
-      )
-      fireEvent.click(within(viewDialog).getByRole('button', { name: 'Save' }))
-      await waitFor(() => {
-        expect(within(view.contentEl).getByRole('tab', { name: 'Keys only' })).toBeTruthy()
+      const descField = within(viewDialog).getByLabelText<HTMLTextAreaElement>('Description')
+      expect(descField.tagName).toBe('TEXTAREA')
+      expect(descField.placeholder).toBe('Enter view description')
+      expect(within(viewDialog).queryByLabelText('Set as default view')).toBeNull()
+      fireEvent.change(descField, {
+        target: { value: 'Temporary description' }
       })
+      fireEvent.click(within(viewDialog).getByRole('button', { name: 'Clear description' }))
+      expect(descField.value).toBe('')
+      fireEvent.change(descField, {
+        target: { value: 'Only access key credentials' }
+      })
+      fireEvent.click(
+        within(viewDialog).getByRole('button', { name: 'Access Key', pressed: false })
+      )
+      expect(
+        within(viewDialog).getByRole('button', { name: 'Access Key', pressed: true })
+      ).toBeTruthy()
+      fireEvent.click(within(viewDialog).getByRole('button', { name: 'Save' }))
+      const keysTab = await waitFor(() =>
+        within(view.contentEl).getByRole('tab', { name: 'Keys only' })
+      )
+      expect(readViewsJson(app).views.find((item) => item.name === 'Keys only')?.description).toBe(
+        'Only access key credentials'
+      )
+      fireEvent.focus(keysTab)
+      await waitFor(() => {
+        expect(within(document.body).getByText('Only access key credentials')).toBeTruthy()
+      })
+      fireEvent.blur(keysTab)
 
       // Filter split:t2 by Tencent Cloud, then create an Aliyun record -> saved-hidden notice + jump
       const splitT2 = view.contentEl.querySelector<HTMLElement>('[data-table-key="split:t2"]')!
@@ -1262,13 +1296,23 @@ describe('Saving view layouts and revisions', () => {
         plugin.onload()
         await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
         const { view } = await openWorkbench(app)
-        fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Edit view' }))
-        const dialog = within(await within(document.body).findByRole('dialog'))
-        fireEvent.click(dialog.getByRole('button', { name: 'Move tab right' }))
+        fireEvent.click(
+          within(view.contentEl).getByRole('tab', { name: 'Cloud Services', selected: true })
+        )
+        fireEvent.click(
+          await within(document.body).findByRole('menuitem', { name: 'Move tab right' })
+        )
         await waitFor(() => {
           expect(readViewsJson(app).views[1]?.id).toBe('v_cloud')
-          expect(dialog.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false)
+          expect(plugin.store.getState().views?.views[1]?.id).toBe('v_cloud')
         })
+        fireEvent.click(
+          within(view.contentEl).getByRole('tab', { name: 'Cloud Services', selected: true })
+        )
+        fireEvent.click(await within(document.body).findByRole('menuitem', { name: 'Edit view' }))
+        const dialog = within(await within(document.body).findByRole('dialog'))
+        expect(dialog.queryByRole('button', { name: 'Move tab left' })).toBeNull()
+        expect(dialog.queryByRole('button', { name: 'Move tab right' })).toBeNull()
         if (external) {
           app.vault.setExternalFile(
             viewsPath,
@@ -1280,7 +1324,7 @@ describe('Saving view layouts and revisions', () => {
             external ? 'Other pane' : 'Cloud Services'
           )
         )
-        fireEvent.change(dialog.getByLabelText('View name'), {
+        fireEvent.change(dialog.getByLabelText(/^Name/), {
           target: { value: 'EditedAfterMove' }
         })
         fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
@@ -1314,19 +1358,25 @@ describe('Saving view layouts and revisions', () => {
       plugin.onload()
       await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
       const { view } = await openWorkbench(app)
-      fireEvent.click(within(view.contentEl).getByRole('button', { name: 'Edit view' }))
-      const dialog = within(await within(document.body).findByRole('dialog'))
       const move = async (name: string, index: number) => {
-        fireEvent.click(dialog.getByRole('button', { name }))
+        fireEvent.click(
+          within(view.contentEl).getByRole('tab', { name: 'Cloud Services', selected: true })
+        )
+        fireEvent.click(await within(document.body).findByRole('menuitem', { name }))
         await waitFor(() => {
           expect(readViewsJson(app).views[index]?.id).toBe('v_cloud')
-          expect(dialog.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false)
+          expect(plugin.store.getState().views?.views[index]?.id).toBe('v_cloud')
         })
       }
       await move('Move tab right', 1)
       await move('Move tab left', 0)
       await move('Move tab right', 1)
-      fireEvent.click(dialog.getByRole('button', { name: 'Delete view' }))
+      fireEvent.click(
+        within(view.contentEl).getByRole('tab', { name: 'Cloud Services', selected: true })
+      )
+      fireEvent.click(await within(document.body).findByRole('menuitem', { name: 'Edit view' }))
+      const dialog = within(await within(document.body).findByRole('dialog'))
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete' }))
       const confirm = within(await within(document.body).findByRole('alertdialog'))
       fireEvent.click(confirm.getByRole('button', { name: 'Delete' }))
       await waitFor(() => expect(readViewsJson(app).views).toEqual([other]))
@@ -1444,6 +1494,112 @@ describe('Saving view layouts and revisions', () => {
       await waitFor(() =>
         expect(view.contentEl.querySelector('[data-slot="drawer-content"][data-open]')).toBeNull()
       )
+    } finally {
+      plugin.unload()
+    }
+  })
+
+  it('opens view actions only on re-clicking the active custom tab or right-clicking any custom tab', async () => {
+    const { app, views } = await seedCloudApp()
+    app.vault.setExternalFile(
+      viewsPath,
+      JSON.stringify({ ...views, views: [...views.views, other] })
+    )
+    const plugin = new CabinetPlugin(asObsidianApp(app), TEST_MANIFEST)
+    try {
+      plugin.onload()
+      await waitFor(() => expect(plugin.store.getState().status).toBe('ready'))
+      const { view } = await openWorkbench(app)
+
+      // Pointer click on an inactive custom tab switches to it without opening the view menu
+      const otherTab = within(view.contentEl).getByRole('tab', {
+        name: 'Additional view',
+        selected: false
+      })
+      fireEvent.pointerDown(otherTab)
+      fireEvent.focus(otherTab)
+      fireEvent.click(otherTab)
+      await waitFor(() =>
+        expect(
+          within(view.contentEl).getByRole('tab', { name: 'Additional view', selected: true })
+        ).toBeTruthy()
+      )
+      expect(within(document.body).queryByRole('menuitem', { name: 'Edit view' })).toBeNull()
+
+      // Clicking the already-active custom tab opens its menu (without Delete view) and clicking again closes it
+      const activeOtherTab = within(view.contentEl).getByRole('tab', {
+        name: 'Additional view',
+        selected: true
+      })
+      fireEvent.pointerDown(activeOtherTab)
+      fireEvent.click(activeOtherTab)
+      await within(document.body).findByRole('menuitem', { name: 'Edit view' })
+      expect(within(document.body).queryByRole('menuitem', { name: 'Delete view' })).toBeNull()
+
+      fireEvent.pointerDown(activeOtherTab)
+      fireEvent.click(activeOtherTab)
+      await waitFor(() =>
+        expect(within(document.body).queryByRole('menuitem', { name: 'Edit view' })).toBeNull()
+      )
+
+      // Opening again supports setting default view and direct tab reorder
+      fireEvent.pointerDown(activeOtherTab)
+      fireEvent.click(activeOtherTab)
+      fireEvent.click(
+        await within(document.body).findByRole('menuitem', { name: 'Set as default view' })
+      )
+      await waitFor(() => {
+        expect(readViewsJson(app).defaultView).toBe('v_late')
+        expect(activeOtherTab.hasAttribute('data-default-view')).toBe(true)
+      })
+
+      fireEvent.pointerDown(activeOtherTab)
+      fireEvent.click(activeOtherTab)
+      fireEvent.click(
+        await within(document.body).findByRole('menuitem', { name: 'Remove as default view' })
+      )
+      await waitFor(() => {
+        expect(readViewsJson(app).defaultView).toBe('all')
+        expect(activeOtherTab.hasAttribute('data-default-view')).toBe(false)
+        expect(
+          within(view.contentEl)
+            .getByRole('tab', { name: 'All records' })
+            .hasAttribute('data-default-view')
+        ).toBe(false)
+      })
+
+      fireEvent.pointerDown(activeOtherTab)
+      fireEvent.click(activeOtherTab)
+      fireEvent.click(await within(document.body).findByRole('menuitem', { name: 'Move tab left' }))
+      await waitFor(() => expect(readViewsJson(app).views[0]?.id).toBe('v_late'))
+
+      // Right-clicking an inactive custom tab opens its context menu (without Delete view) to edit it directly
+      const inactiveCloudTab = within(view.contentEl).getByRole('tab', {
+        name: 'Cloud Services',
+        selected: false
+      })
+      fireEvent.contextMenu(inactiveCloudTab)
+      const ctxEdit = await within(document.body).findByRole('menuitem', { name: 'Edit view' })
+      expect(within(document.body).queryByRole('menuitem', { name: 'Delete view' })).toBeNull()
+      fireEvent.click(ctxEdit)
+      const editDialog = within(await within(document.body).findByRole('dialog'))
+      expect(editDialog.getByDisplayValue('Cloud Services')).toBeTruthy()
+      fireEvent.click(editDialog.getByRole('button', { name: 'Close' }))
+      await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
+
+      // Creating a custom view with zero templates is allowed and renders the empty-view state
+      fireEvent.click(within(view.contentEl).getByRole('button', { name: 'New view' }))
+      const emptyViewDialog = within(await within(document.body).findByRole('dialog'))
+      fireEvent.change(emptyViewDialog.getByLabelText(/^Name/), {
+        target: { value: 'Scratch view' }
+      })
+      fireEvent.click(emptyViewDialog.getByRole('button', { name: 'Save' }))
+      await waitFor(() => {
+        expect(
+          readViewsJson(app).views.find((item) => item.name === 'Scratch view')?.templates
+        ).toEqual([])
+        expect(within(view.contentEl).getByText('No templates in this view')).toBeTruthy()
+      })
     } finally {
       plugin.unload()
     }

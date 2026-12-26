@@ -64,7 +64,7 @@ export function AlertDialogTitle({ className, ...props }: AlertDialogPrimitive.T
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
       className={cn(
-        'text-[16px] leading-snug font-cb-heading tracking-[-0.01em] text-cb-ink',
+        'text-cb-title leading-snug font-cb-heading tracking-[-0.01em] text-cb-ink',
         className
       )}
       {...props}
@@ -79,7 +79,7 @@ export function AlertDialogDescription({
   return (
     <AlertDialogPrimitive.Description
       data-slot="alert-dialog-description"
-      className={cn('text-[13.5px] leading-relaxed text-cb-label', className)}
+      className={cn('text-cb-body-lg leading-relaxed text-cb-label', className)}
       {...props}
     />
   )

@@ -1,8 +1,9 @@
+import { AnimateIcon } from '@animate-ui/react/icons'
 import { CopyButton, CopyButtonIcon } from '@animate-ui/react/primitives/buttons/copy'
-import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 
+import { Check, Copy } from '@/components/animate-ui/icons'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/components/ui/cn'
 
@@ -40,27 +41,29 @@ export function SecureCopyButton({
   }, [copied])
 
   return (
-    <CopyButton
-      type="button"
-      content=""
-      copied={copied}
-      disabled={disabled}
-      aria-label={ariaLabel}
-      className={cn(buttonVariants({ variant, size }), className)}
-      onClick={(event) => {
-        event.preventDefault()
-        void (async () => {
-          const ok = await onCopy()
-          if (ok) setCopied(true)
-        })()
-      }}
-    >
-      <CopyButtonIcon
-        aria-hidden="true"
-        icon={<Copy className="size-3.5" />}
-        copiedIcon={<Check className="size-3.5 text-cb-good" />}
-      />
-      {label ? <span>{copied && copiedLabel ? copiedLabel : label}</span> : null}
-    </CopyButton>
+    <AnimateIcon animateOnHover asChild>
+      <CopyButton
+        type="button"
+        content=""
+        copied={copied}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        className={cn(buttonVariants({ variant, size }), className)}
+        onClick={(event) => {
+          event.preventDefault()
+          void (async () => {
+            const ok = await onCopy()
+            if (ok) setCopied(true)
+          })()
+        }}
+      >
+        <CopyButtonIcon
+          aria-hidden="true"
+          icon={<Copy className="size-3.5" />}
+          copiedIcon={<Check animate className="size-3.5 text-cb-good" />}
+        />
+        {label ? <span>{copied && copiedLabel ? copiedLabel : label}</span> : null}
+      </CopyButton>
+    </AnimateIcon>
   )
 }

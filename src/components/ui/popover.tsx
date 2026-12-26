@@ -1,9 +1,23 @@
+import { AnimateIcon } from '@animate-ui/react/icons'
 import { Popover as PopoverPrimitive } from '@animate-ui/react/primitives/base-ui/popover'
 
 import { cn } from '@/components/ui/cn'
 
 export const Popover = PopoverPrimitive.Root
-export const PopoverTrigger = PopoverPrimitive.Trigger
+
+export function PopoverTrigger({
+  animateIcon = false,
+  ...props
+}: PopoverPrimitive.Trigger.Props & { readonly animateIcon?: boolean }) {
+  const trigger = <PopoverPrimitive.Trigger {...props} />
+  return animateIcon ? (
+    <AnimateIcon animateOnHover asChild>
+      {trigger}
+    </AnimateIcon>
+  ) : (
+    trigger
+  )
+}
 
 export interface PopoverContentProps extends PopoverPrimitive.Popup.Props {
   readonly container?: HTMLElement | null

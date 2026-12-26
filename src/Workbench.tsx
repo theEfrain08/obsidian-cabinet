@@ -1,28 +1,15 @@
+import { AnimateIcon } from '@animate-ui/react/icons'
 import { Collapsible } from '@animate-ui/react/primitives/base-ui/collapsible'
 import { Fade } from '@animate-ui/react/primitives/effects/fade'
 import { SlidingNumber } from '@animate-ui/react/primitives/texts/sliding-number'
 import {
   ReducedMotionConfig,
+  toCssTiming,
   useMotionTokens,
-  useShouldReduceMotion
+  useShouldReduceMotion,
+  useTempoTransition
 } from '@animate-ui/react/utils/motion'
-import {
-  ArrowLeft,
-  ChevronDown,
-  Eye,
-  EyeOff,
-  FileText,
-  Lock,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  Search,
-  Settings,
-  ShieldAlert,
-  SlidersHorizontal,
-  Trash2,
-  X
-} from 'lucide-react'
+import { ChevronDown, Search, ShieldAlert, Star as DefaultViewStar } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -30,6 +17,22 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 
 import cabinetLogoUrl from '@/assets/cabinet-logo.svg?inline'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Ellipsis,
+  Eye,
+  EyeOff,
+  FileText,
+  Lock,
+  Pencil,
+  Plus,
+  Settings,
+  SlidersHorizontal,
+  Star,
+  Trash2,
+  X
+} from '@/components/animate-ui/icons'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -42,6 +45,12 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/components/ui/cn'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
 import { SecureCopyButton } from '@/components/ui/copy-action'
 import { Input } from '@/components/ui/input'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
@@ -98,8 +107,10 @@ import {
   matchesColumnFilters,
   pruneInvalidColumnFilters,
   removeTemplateFromViewInConfig,
+  reorderViewsInConfig,
   resolveActiveTableModel,
   resolveViewTemplateIds,
+  setDefaultViewInConfig,
   updateViewTableLayout
 } from './views'
 import type { TableLayoutPatch, ViewLayoutTarget } from './views'
@@ -296,7 +307,7 @@ function RevealedTotpPanel({
   }, [seed])
 
   if (state.status === 'error') {
-    return <span className="text-[12.5px] text-cb-danger">{t('totp.invalidSeed')}</span>
+    return <span className="text-cb-body-sm text-cb-danger">{t('totp.invalidSeed')}</span>
   }
   if (state.status === 'loading') {
     return <span className="font-cb-mono text-cb-label">{t('common.loading')}</span>
@@ -308,12 +319,12 @@ function RevealedTotpPanel({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="inline-flex flex-wrap items-center gap-2">
-        <span className="font-cb-mono text-[16px] font-bold tracking-[0.12em] text-cb-ink tabular-nums">
+        <span className="font-cb-mono text-cb-title font-bold tracking-[0.12em] text-cb-ink tabular-nums">
           {state.code}
         </span>
         <Badge
           variant={isUrgent ? 'warn' : 'soft'}
-          className="inline-flex items-center gap-0.5 font-cb-mono text-[11px] tabular-nums"
+          className="inline-flex items-center gap-0.5 font-cb-mono text-cb-caption-sm tabular-nums"
         >
           <SlidingNumber number={state.remainingSeconds} padStart initiallyStable />
           {unitSuffix ? <span aria-hidden="true">{unitSuffix}</span> : null}
@@ -366,7 +377,7 @@ function RevealedRecoveryCodesPanel({
   return (
     <div className="flex w-full flex-col gap-2">
       {!lineView ? (
-        <pre className="m-0 rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3 py-2 text-left font-cb-mono text-[12.5px] whitespace-pre-wrap text-cb-ink">
+        <pre className="m-0 rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3 py-2 text-left font-cb-mono text-cb-body-sm whitespace-pre-wrap text-cb-ink">
           {text}
         </pre>
       ) : (
@@ -379,7 +390,7 @@ function RevealedRecoveryCodesPanel({
                 key={entry.key}
                 className="flex items-center justify-between gap-2 rounded-cb-item border border-solid border-cb-line/60 bg-cb-bg px-2.5 py-1"
               >
-                <span className="truncate font-cb-mono text-[12.5px] text-cb-ink">
+                <span className="truncate font-cb-mono text-cb-body-sm text-cb-ink">
                   {entry.line}
                 </span>
                 <SecureCopyButton
@@ -456,7 +467,7 @@ function TopRouteLabel({
         transitionEnd: { filter: 'none' }
       }}
       transition={transition.reveal}
-      className="inline-block truncate text-[15px] leading-none font-cb-heading tracking-[-0.01em] text-cb-label sm:text-[16px]"
+      className="inline-block truncate text-cb-title-sm leading-none font-cb-heading tracking-[-0.01em] text-cb-label sm:text-cb-title"
     >
       {label}
     </motion.span>
@@ -491,11 +502,41 @@ function WorkbenchPageMotion({
           transitionEnd: { filter: 'none' }
         }
       }}
-      className="mx-auto flex w-full max-w-[1220px] flex-1 flex-col gap-5 px-cb-pad pt-5 pb-14 cb-compact:gap-4 cb-compact:pt-4 cb-compact:pb-10"
+      className="mx-auto flex w-full max-w-cb-content flex-1 flex-col gap-5 px-cb-pad pt-5 pb-14 cb-compact:gap-4 cb-compact:pt-4 cb-compact:pb-10"
     >
       {children}
     </motion.div>
   )
+}
+
+const VIEW_SLIDE_DISTANCE = 60
+
+function getRelativeTabLeft(list: HTMLElement, element: Element): number {
+  const listRect = list.getBoundingClientRect()
+  return element.getBoundingClientRect().left - listRect.left - list.clientLeft + list.scrollLeft
+}
+
+function sanitizeExitGhost(node: HTMLElement): HTMLElement {
+  const ghost = node.cloneNode(true)
+  if (!(ghost instanceof HTMLElement)) {
+    throw new Error('Expected cloned element to be HTMLElement')
+  }
+  ghost.removeAttribute('id')
+  ghost.setAttribute('aria-hidden', 'true')
+  ghost.inert = true
+  for (const el of ghost.querySelectorAll('[id],[data-table-key],[data-slot],[tabindex]')) {
+    el.removeAttribute('id')
+    el.removeAttribute('data-table-key')
+    el.removeAttribute('data-slot')
+    el.removeAttribute('tabindex')
+  }
+  ghost.style.position = 'absolute'
+  ghost.style.inset = '0 0 auto 0'
+  ghost.style.width = '100%'
+  ghost.style.margin = '0'
+  ghost.style.pointerEvents = 'none'
+  ghost.style.zIndex = '0'
+  return ghost
 }
 
 export function Workbench(props: WorkbenchProps) {
@@ -596,9 +637,39 @@ function DirectoryWorkbench({
   const [hasSwitchedRoute, setHasSwitchedRoute] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
+  const [activeViewMenuOpen, setActiveViewMenuOpen] = useState(false)
+  const [activeViewAnchor, setActiveViewAnchor] = useState<HTMLElement | null>(null)
+  const [contextViewMenuId, setContextViewMenuId] = useState<string | null>(null)
   const motionTokens = useMotionTokens()
+  const reduceMotion = useShouldReduceMotion()
+  const viewSlideEnterTransition = useTempoTransition(
+    reduceMotion
+      ? { duration: 0.3, ease: motionTokens.ease.out }
+      : { duration: 0.4, ease: motionTokens.ease.out }
+  )
+  const [viewSlide, setViewSlide] = useState<{
+    readonly active: boolean
+    readonly dir: -1 | 1
+  }>({ active: false, dir: 1 })
   const toastManager = useMemo(() => createToastManager(), [])
   const activeGoodToastIdRef = useRef<string | null>(null)
+  const viewStageRef = useRef<HTMLDivElement>(null)
+  const viewContentRef = useRef<HTMLDivElement>(null)
+  const viewGhostCleanupRef = useRef<(() => void) | null>(null)
+  const viewTabsListRef = useRef<HTMLDivElement>(null)
+  const pendingTabReorderRef = useRef<{
+    readonly movedId: string
+    readonly expectedOrderKey: string
+    readonly beforeTabs: ReadonlyMap<string, number>
+    readonly beforeIndicatorLeft: number | null
+  } | null>(null)
+  const tabReorderAnimsRef = useRef<readonly Animation[]>([])
+  const tabReorderCleanupRef = useRef<(() => void) | null>(null)
+  const tabReorderRunIdRef = useRef(0)
+  const activeTabPressRef = useRef<{
+    readonly viewId: string
+    readonly wasActive: boolean
+  } | null>(null)
   const [viewDialog, setViewDialog] = useState<{
     readonly open: boolean
     readonly mode: 'create' | 'edit'
@@ -677,6 +748,14 @@ function DirectoryWorkbench({
     return () => {
       mountedRef.current = false
       revealSeqRef.current += 1
+      viewGhostCleanupRef.current?.()
+      viewGhostCleanupRef.current = null
+      tabReorderCleanupRef.current?.()
+      tabReorderCleanupRef.current = null
+      for (const anim of tabReorderAnimsRef.current) {
+        anim.cancel()
+      }
+      tabReorderAnimsRef.current = []
     }
   }, [])
 
@@ -761,6 +840,10 @@ function DirectoryWorkbench({
         setPaneNotice(null)
         setSelectedRecordPath(null)
         setPartialViewsRetryNeeded(false)
+        setActiveViewMenuOpen(false)
+        setContextViewMenuId(null)
+        setViewSlide({ active: false, dir: 1 })
+        pendingTabReorderRef.current = null
       }
       if (
         next.status === 'ready' &&
@@ -912,6 +995,139 @@ function DirectoryWorkbench({
   )
 
   const customViews = useMemo(() => views?.views ?? [], [views])
+  const customViewsOrderKey = useMemo(
+    () => customViews.map((view) => view.id).join('\u001f'),
+    [customViews]
+  )
+
+  useLayoutEffect(() => {
+    const pending = pendingTabReorderRef.current
+    if (!pending || pending.expectedOrderKey !== customViewsOrderKey) return
+    pendingTabReorderRef.current = null
+
+    tabReorderCleanupRef.current?.()
+    tabReorderCleanupRef.current = null
+    const runId = ++tabReorderRunIdRef.current
+    for (const anim of tabReorderAnimsRef.current) {
+      anim.cancel()
+    }
+    tabReorderAnimsRef.current = []
+
+    if (reduceMotion) return
+    const list = viewTabsListRef.current
+    if (!list) return
+
+    const { duration, easing } = toCssTiming(motionTokens.spring.selection)
+    if (duration <= 0) return
+
+    const moves: Array<{
+      readonly content: HTMLElement
+      readonly tab: HTMLElement | null
+      readonly id: string
+      readonly dx: number
+    }> = []
+    for (const content of list.querySelectorAll<HTMLElement>('[data-view-tab-content]')) {
+      const id = content.dataset.viewTabContent
+      if (!id) continue
+      const prevLeft = pending.beforeTabs.get(id)
+      if (prevLeft === undefined) continue
+      const dx = prevLeft - getRelativeTabLeft(list, content)
+      if (Math.abs(dx) < 0.5) continue
+      moves.push({
+        content,
+        tab: content.closest<HTMLElement>('[data-animate-ui-tab]'),
+        id,
+        dx
+      })
+    }
+    if (moves.length === 0) return
+
+    const startTime = performance.now()
+    const running: Animation[] = []
+
+    for (const { content, tab, id, dx } of moves) {
+      if (typeof content.animate !== 'function') continue
+      if (tab) {
+        tab.style.zIndex = id === pending.movedId ? '3' : '1'
+      }
+      const anim = content.animate([{ translate: `${dx}px 0px` }, { translate: '0px 0px' }], {
+        duration,
+        easing,
+        fill: 'backwards',
+        composite: 'add'
+      })
+      anim.startTime = startTime
+      const clearZIndex = () => {
+        if (tab && tabReorderRunIdRef.current === runId) {
+          tab.style.zIndex = ''
+        }
+      }
+      void anim.finished.then(clearZIndex, clearZIndex)
+      running.push(anim)
+    }
+
+    const indicator = list.querySelector<HTMLElement>('[data-slot="tabs-indicator"]')
+    const activeTab = list.querySelector<HTMLElement>('[data-animate-ui-tab][aria-selected="true"]')
+    if (
+      indicator &&
+      activeTab &&
+      pending.beforeIndicatorLeft !== null &&
+      typeof indicator.animate === 'function'
+    ) {
+      const expectedIndicatorLeft = getRelativeTabLeft(list, activeTab)
+      const indicatorDx = pending.beforeIndicatorLeft - expectedIndicatorLeft
+      if (Math.abs(indicatorDx) >= 0.5) {
+        let disposed = false
+        let observer: MutationObserver | null = null
+        let fallbackTimer: number | null = null
+
+        const stopWaiting = () => {
+          if (disposed) return
+          disposed = true
+          observer?.disconnect()
+          observer = null
+          if (fallbackTimer !== null) {
+            window.clearTimeout(fallbackTimer)
+            fallbackTimer = null
+          }
+        }
+
+        const startIndicatorGlide = () => {
+          stopWaiting()
+          if (
+            tabReorderRunIdRef.current !== runId ||
+            (typeof indicator.getAnimations === 'function' && indicator.getAnimations().length > 0)
+          ) {
+            return
+          }
+          const anim = indicator.animate(
+            [{ translate: `${indicatorDx}px 0px` }, { translate: '0px 0px' }],
+            { duration, easing, fill: 'backwards', composite: 'add' }
+          )
+          anim.startTime = startTime
+          running.push(anim)
+          tabReorderAnimsRef.current = running
+        }
+
+        const currentLeft = parseFloat(indicator.style.left)
+        if (Number.isFinite(currentLeft) && Math.abs(currentLeft - expectedIndicatorLeft) < 1) {
+          startIndicatorGlide()
+        } else {
+          observer = new MutationObserver(() => {
+            const left = parseFloat(indicator.style.left)
+            if (Number.isFinite(left) && Math.abs(left - expectedIndicatorLeft) < 1) {
+              startIndicatorGlide()
+            }
+          })
+          observer.observe(indicator, { attributes: true, attributeFilter: ['style'] })
+          fallbackTimer = window.setTimeout(stopWaiting, 150)
+          tabReorderCleanupRef.current = stopWaiting
+        }
+      }
+    }
+
+    tabReorderAnimsRef.current = running
+  }, [customViewsOrderKey, motionTokens.spring.selection, reduceMotion])
   const activeCustomView = useMemo(
     () =>
       activeViewId === ALL_RECORDS_VIEW_ID
@@ -1068,11 +1284,65 @@ function DirectoryWorkbench({
     [schema, activeItem]
   )
 
+  const clearViewGhost = () => {
+    viewGhostCleanupRef.current?.()
+    viewGhostCleanupRef.current = null
+  }
+
+  const launchViewExitGhost = (dir: -1 | 1) => {
+    clearViewGhost()
+    const stage = viewStageRef.current
+    const content = viewContentRef.current
+    if (!stage || !content || typeof content.animate !== 'function') return
+    const ghost = sanitizeExitGhost(content)
+    stage.append(ghost)
+    const keyframes: Keyframe[] = reduceMotion
+      ? [
+          { opacity: 1, filter: 'blur(0px)' },
+          { opacity: 0, filter: motionTokens.blur.panel }
+        ]
+      : [
+          { opacity: 1, transform: 'translateX(0px)' },
+          { opacity: 0, transform: `translateX(${-dir * VIEW_SLIDE_DISTANCE}px)` }
+        ]
+    const animation = ghost.animate(keyframes, {
+      duration: (reduceMotion ? 150 : 200) * motionTokens.tempo,
+      easing: `cubic-bezier(${motionTokens.ease.leave.join(',')})`,
+      fill: 'forwards'
+    })
+    const cleanup = () => {
+      animation.cancel()
+      ghost.remove()
+      if (viewGhostCleanupRef.current === cleanup) {
+        viewGhostCleanupRef.current = null
+      }
+    }
+    viewGhostCleanupRef.current = cleanup
+    void animation.finished.then(cleanup, cleanup)
+  }
+
   const handleSelectView = (nextViewId: string) => {
+    tabReorderCleanupRef.current?.()
+    tabReorderCleanupRef.current = null
+    for (const anim of tabReorderAnimsRef.current) {
+      anim.cancel()
+    }
+    tabReorderAnimsRef.current = []
+    if (nextViewId !== effectiveViewId) {
+      const viewOrder = [ALL_RECORDS_VIEW_ID, ...customViews.map((view) => view.id)]
+      const prevIdx = viewOrder.indexOf(effectiveViewId)
+      const nextIdx = viewOrder.indexOf(nextViewId)
+      const dir: -1 | 1 = prevIdx !== -1 && nextIdx !== -1 && nextIdx < prevIdx ? -1 : 1
+      setViewSlide({ active: true, dir })
+      launchViewExitGhost(dir)
+    } else {
+      clearViewGhost()
+    }
     revealSeqRef.current += 1
     setRevealedValues({})
     setDetailOpen(false)
     setSelectedRecordPath(null)
+    setActiveViewMenuOpen(false)
     setActiveViewId(nextViewId)
     setLayoutMode('split')
     setSearchQuery('')
@@ -1232,6 +1502,75 @@ function DirectoryWorkbench({
       delete next[`split:${templateId}`]
       return next
     })
+  }
+
+  const defaultViewId = views?.defaultView ?? ALL_RECORDS_VIEW_ID
+
+  const handleSetDefaultView = async (viewId: string) => {
+    if (!views || !actions?.saveViews) return
+    setActiveViewMenuOpen(false)
+    const nextViews = setDefaultViewInConfig(views, viewId)
+    if (nextViews === views) return
+    const res = await actions.saveViews(
+      nextViews,
+      viewsRaw !== null ? { expectedViewsRaw: viewsRaw } : undefined
+    )
+    if (!mountedRef.current) return
+    if (!res.ok) {
+      setPaneNotice({
+        tone: 'danger',
+        actionReason: res.reason,
+        ...(res.detail ? { detail: res.detail } : {})
+      })
+      return
+    }
+    if (viewId === ALL_RECORDS_VIEW_ID) {
+      pushGoodToast(t('workbench.views.defaultViewCleared'))
+    } else {
+      const viewName = views.views.find((item) => item.id === viewId)?.name ?? ''
+      pushGoodToast(t('workbench.views.defaultViewSet', { name: viewName }))
+    }
+  }
+
+  const handleQuickReorderView = async (viewId: string, delta: -1 | 1) => {
+    if (!views || !actions?.saveViews) return
+    setActiveViewMenuOpen(false)
+    const nextViews = reorderViewsInConfig(views, viewId, delta)
+    const expectedOrderKey = nextViews.views.map((view) => view.id).join('\u001f')
+    if (!reduceMotion && expectedOrderKey !== customViewsOrderKey) {
+      const list = viewTabsListRef.current
+      if (list) {
+        const beforeTabs = new Map<string, number>()
+        for (const content of list.querySelectorAll<HTMLElement>('[data-view-tab-content]')) {
+          const id = content.dataset.viewTabContent
+          if (id) {
+            beforeTabs.set(id, getRelativeTabLeft(list, content))
+          }
+        }
+        const indicator = list.querySelector<HTMLElement>('[data-slot="tabs-indicator"]')
+        pendingTabReorderRef.current = {
+          movedId: viewId,
+          expectedOrderKey,
+          beforeTabs,
+          beforeIndicatorLeft: indicator ? getRelativeTabLeft(list, indicator) : null
+        }
+      }
+    }
+    const res = await actions.saveViews(
+      nextViews,
+      viewsRaw !== null ? { expectedViewsRaw: viewsRaw } : undefined
+    )
+    if (!mountedRef.current) return
+    if (!res.ok) {
+      if (pendingTabReorderRef.current?.expectedOrderKey === expectedOrderKey) {
+        pendingTabReorderRef.current = null
+      }
+      setPaneNotice({
+        tone: 'danger',
+        actionReason: res.reason,
+        ...(res.detail ? { detail: res.detail } : {})
+      })
+    }
   }
 
   const writeClipboard = async (text: string, isStillValid?: () => boolean): Promise<boolean> => {
@@ -1496,7 +1835,7 @@ function DirectoryWorkbench({
       return (
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-cb-mono text-cb-ink">{t('workbench.records.encryptedMask')}</span>
-          <span className="text-[12px] text-cb-warn">
+          <span className="text-cb-caption-lg text-cb-warn">
             {t('workbench.records.missingFieldDefEncryptedHint')}
           </span>
         </span>
@@ -1535,12 +1874,12 @@ function DirectoryWorkbench({
                 }
               />
             ) : (
-              <span className="font-cb-mono text-[13px] break-all text-cb-ink">
+              <span className="font-cb-mono text-cb-body break-all text-cb-ink">
                 {formatDisplayFieldValue(kind, revealedEntry.value, displayLanguage)}
               </span>
             )
           ) : (
-            <span className="font-cb-mono text-[13px] tracking-[0.06em] text-cb-label">
+            <span className="font-cb-mono text-cb-body tracking-[0.06em] text-cb-label">
               {t('workbench.records.encryptedMask')}
             </span>
           )}
@@ -1548,6 +1887,7 @@ function DirectoryWorkbench({
         {actions ? (
           <div className="flex shrink-0 items-center gap-0.5">
             <Button
+              animateIcon
               type="button"
               variant="ghost"
               size="icon-xs"
@@ -1703,6 +2043,7 @@ function DirectoryWorkbench({
     return (
       <div className="flex flex-wrap items-center gap-1.5">
         <Button
+          animateIcon
           type="button"
           variant="outline"
           size="sm"
@@ -1713,6 +2054,7 @@ function DirectoryWorkbench({
           {t('actions.edit')}
         </Button>
         <Button
+          animateIcon
           type="button"
           variant="ghost"
           size="sm"
@@ -1724,6 +2066,7 @@ function DirectoryWorkbench({
           {t('actions.openNote')}
         </Button>
         <Button
+          animateIcon
           type="button"
           variant="ghost"
           size="sm"
@@ -1743,7 +2086,7 @@ function DirectoryWorkbench({
     return (
       <div className="flex flex-col gap-4">
         {!isRecordWritable(activeItem.record) ? (
-          <p className="rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg px-3 py-2 text-[12.5px] text-cb-warn">
+          <p className="rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg px-3 py-2 text-cb-body-sm text-cb-warn">
             {t('workbench.records.readOnlyNotice')}
           </p>
         ) : null}
@@ -1751,7 +2094,7 @@ function DirectoryWorkbench({
         {activeItem.record.issues.length > 0 ? (
           <div
             role="alert"
-            className="flex flex-col gap-1 rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3 py-2.5 text-[12.5px] text-cb-danger"
+            className="flex flex-col gap-1 rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3 py-2.5 text-cb-body-sm text-cb-danger"
           >
             <span className="font-cb-heading">{t('workbench.records.issuesTitle')}</span>
             {activeItem.record.issues.map((issue) => (
@@ -1776,12 +2119,14 @@ function DirectoryWorkbench({
                   className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0"
                 >
                   <dt className="flex flex-col gap-0.5">
-                    <span className="text-[12px] font-cb-body text-cb-label">{field.label}</span>
+                    <span className="text-cb-caption-lg font-cb-body text-cb-label">
+                      {field.label}
+                    </span>
                     {field.description ? (
-                      <span className="text-[11px] text-cb-faint">{field.description}</span>
+                      <span className="text-cb-caption-sm text-cb-faint">{field.description}</span>
                     ) : null}
                   </dt>
-                  <dd className="flex w-full flex-wrap items-center justify-between gap-2 text-left text-[13.5px] text-cb-ink">
+                  <dd className="flex w-full flex-wrap items-center justify-between gap-2 text-left text-cb-body-lg text-cb-ink">
                     {field.status === 'conflict' ? (
                       <Badge variant="destructive">{t('workbench.records.conflictBadge')}</Badge>
                     ) : field.status === 'pending-encryption' ? (
@@ -1919,7 +2264,7 @@ function DirectoryWorkbench({
             defaultOpen={populatedDetailFields.length === 0}
             className="rounded-cb-control border border-solid border-cb-line/80 bg-cb-bg/60"
           >
-            <Collapsible.Trigger className="group flex w-full items-center justify-between gap-2 px-3 py-2 text-[12px] font-cb-body text-cb-label transition-colors hover:text-cb-ink">
+            <Collapsible.Trigger className="group flex w-full items-center justify-between gap-2 px-3 py-2 text-cb-caption-lg font-cb-body text-cb-label transition-colors hover:text-cb-ink">
               <span>
                 {t('workbench.records.emptyFieldsToggle', { count: emptyDetailFields.length })}
               </span>
@@ -1933,7 +2278,7 @@ function DirectoryWorkbench({
                 {emptyDetailFields.map((field) => (
                   <div
                     key={field.fieldId}
-                    className="flex items-center justify-between gap-3 py-1.5 text-[12.5px]"
+                    className="flex items-center justify-between gap-3 py-1.5 text-cb-body-sm"
                   >
                     <dt className="text-cb-label">{field.label}</dt>
                     <dd className="text-cb-faint">{t('workbench.records.valueEmpty')}</dd>
@@ -1946,12 +2291,12 @@ function DirectoryWorkbench({
 
         {/* Extra fields: removed historical fields + local fields */}
         <section className="flex flex-col gap-2.5 border-t border-solid border-cb-line pt-3.5">
-          <h3 className="text-[12.5px] font-cb-heading text-cb-ink">
+          <h3 className="text-cb-body-sm font-cb-heading text-cb-ink">
             {t('workbench.records.extraFieldsTitle')}
           </h3>
           {(activeFormView?.removedFields.length ?? 0) === 0 &&
           (activeFormView?.localFields.length ?? 0) === 0 ? (
-            <p className="text-[12.5px] text-cb-label">{t('workbench.records.noExtraFields')}</p>
+            <p className="text-cb-body-sm text-cb-label">{t('workbench.records.noExtraFields')}</p>
           ) : (
             <dl key={`extra:${activeItem.record.path}`} className="flex flex-col gap-2.5">
               {(activeFormView?.removedFields ?? []).map((removed) => {
@@ -1959,11 +2304,11 @@ function DirectoryWorkbench({
                 return (
                   <div
                     key={`rm-${removed.fieldId}`}
-                    className="flex flex-col gap-1 border-b border-solid border-cb-line/60 pb-2 text-[13px] last:border-b-0 last:pb-0"
+                    className="flex flex-col gap-1 border-b border-solid border-cb-line/60 pb-2 text-cb-body last:border-b-0 last:pb-0"
                   >
-                    <dt className="flex items-center gap-1.5 text-[12px] text-cb-label">
+                    <dt className="flex items-center gap-1.5 text-cb-caption-lg text-cb-label">
                       <span>{label}</span>
-                      <Badge variant="neutral" className="h-[18px] px-1.5 text-[10px]">
+                      <Badge variant="neutral" className="h-cb-badge-sm px-1.5 text-cb-badge-sm">
                         {t('workbench.records.removedFieldBadge')}
                       </Badge>
                     </dt>
@@ -2001,11 +2346,11 @@ function DirectoryWorkbench({
               {(activeFormView?.localFields ?? []).map((local) => (
                 <div
                   key={`loc-${local.id}`}
-                  className="flex flex-col gap-1 border-b border-solid border-cb-line/60 pb-2 text-[13px] last:border-b-0 last:pb-0"
+                  className="flex flex-col gap-1 border-b border-solid border-cb-line/60 pb-2 text-cb-body last:border-b-0 last:pb-0"
                 >
-                  <dt className="flex items-center gap-1.5 text-[12px] text-cb-label">
+                  <dt className="flex items-center gap-1.5 text-cb-caption-lg text-cb-label">
                     <span>{local.name}</span>
-                    <Badge variant="neutral" className="h-[18px] px-1.5 text-[10px]">
+                    <Badge variant="neutral" className="h-cb-badge-sm px-1.5 text-cb-badge-sm">
                       {t('workbench.records.localFieldBadge')}
                     </Badge>
                   </dt>
@@ -2040,6 +2385,10 @@ function DirectoryWorkbench({
   }
 
   const isConfigPage = managing && status === 'ready' && schema !== null && actions !== undefined
+  const canManageViews = Boolean(actions?.saveViews && views && viewsCorruptDetail === null)
+  const activeCustomViewIndex = activeCustomView
+    ? customViews.findIndex((view) => view.id === activeCustomView.id)
+    : -1
   const isDetailDrawerOpen =
     status === 'ready' && schema !== null && !isConfigPage && detailOpen && activeItem !== null
 
@@ -2076,7 +2425,7 @@ function DirectoryWorkbench({
       >
         {/* Layer 1: Persistent top Logo & route bar */}
         <header className="z-10 shrink-0 border-b border-solid border-cb-line/80 bg-cb-canvas">
-          <div className="mx-auto flex w-full max-w-[1220px] flex-wrap items-center justify-between gap-4 px-cb-pad py-3.5 cb-compact:py-2.5">
+          <div className="mx-auto flex w-full max-w-cb-content flex-wrap items-center justify-between gap-4 px-cb-pad py-3.5 cb-compact:py-2.5">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <h1 className="min-w-0 text-[22px] leading-none font-bold tracking-wide text-cb-ink sm:text-[24px]">
                 {isConfigPage ? (
@@ -2131,10 +2480,11 @@ function DirectoryWorkbench({
                 <Fade transition={motionTokens.transition.swap} className="inline-flex">
                   <Button
                     ref={configBackRef}
+                    animateIcon
                     type="button"
                     variant="outline"
                     size="lg"
-                    className="rounded-[10px] px-3 text-[13px]"
+                    className="rounded-cb-toolbar px-3 text-cb-body"
                     onClick={requestCloseConfig}
                   >
                     <ArrowLeft data-icon="inline-start" className="size-3.5" aria-hidden="true" />
@@ -2145,10 +2495,11 @@ function DirectoryWorkbench({
 
               {status === 'ready' && viewVerified ? (
                 <Button
+                  animateIcon
                   type="button"
                   variant="outline"
                   size="lg"
-                  className="rounded-[10px] border-cb-good/20 bg-cb-good-bg px-3 text-[12.5px] text-cb-good shadow-none hover:bg-[color-mix(in_srgb,var(--cb-good)_14%,var(--cb-good-bg))] hover:text-cb-good"
+                  className="rounded-cb-toolbar border-cb-good/20 bg-cb-good-bg px-3 text-cb-body-sm text-cb-good shadow-none hover:bg-[color-mix(in_srgb,var(--cb-good)_14%,var(--cb-good-bg))] hover:text-cb-good"
                   aria-label={t('workbench.lockSessionAriaLabel')}
                   onClick={onLockSession}
                 >
@@ -2160,7 +2511,7 @@ function DirectoryWorkbench({
                   type="button"
                   variant="outline"
                   size="lg"
-                  className="rounded-[10px] border-cb-warn/20 bg-cb-warn-bg px-3 text-[12.5px] text-cb-warn shadow-none hover:bg-[color-mix(in_srgb,var(--cb-warn)_14%,var(--cb-warn-bg))] hover:text-cb-warn"
+                  className="rounded-cb-toolbar border-cb-warn/20 bg-cb-warn-bg px-3 text-cb-body-sm text-cb-warn shadow-none hover:bg-[color-mix(in_srgb,var(--cb-warn)_14%,var(--cb-warn-bg))] hover:text-cb-warn"
                   onClick={onOpenSettings}
                 >
                   <ShieldAlert className="size-3.5" aria-hidden="true" />
@@ -2176,17 +2527,18 @@ function DirectoryWorkbench({
                         render={
                           <Button
                             ref={manageRef}
+                            animateIcon
                             type="button"
                             variant="outline"
                             size="icon-lg"
                             aria-label={t('actions.moreActions')}
-                            className="rounded-[10px] text-cb-label"
+                            className="rounded-cb-toolbar text-cb-label"
                           />
                         }
                       />
                     }
                   >
-                    <MoreHorizontal className="size-4" aria-hidden="true" />
+                    <Ellipsis animation="pulse" className="size-4" aria-hidden="true" />
                   </TooltipTrigger>
                   <TooltipContent container={portalContainer ?? null}>
                     {t('actions.moreActions')}
@@ -2235,14 +2587,14 @@ function DirectoryWorkbench({
                       {keyMismatchPaths.length > 0 ? (
                         <div
                           role="alert"
-                          className="flex shrink-0 flex-wrap items-start justify-between gap-3 rounded-xl border border-solid border-cb-danger/30 bg-cb-danger-bg px-4 py-3 text-[12.5px] text-cb-danger"
+                          className="flex shrink-0 flex-wrap items-start justify-between gap-3 rounded-xl border border-solid border-cb-danger/30 bg-cb-danger-bg px-4 py-3 text-cb-body-sm text-cb-danger"
                         >
                           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span className="font-cb-heading">
                               {t('workbench.records.keyMismatchTitle')}
                             </span>
                             <span>{t('workbench.records.keyMismatchDescription')}</span>
-                            <span className="font-cb-mono text-[11.5px] break-all">
+                            <span className="font-cb-mono text-cb-caption break-all">
                               {keyMismatchPaths.join(', ')}
                             </span>
                           </div>
@@ -2264,14 +2616,14 @@ function DirectoryWorkbench({
                       {viewsCorruptDetail !== null ? (
                         <div
                           role="alert"
-                          className="flex shrink-0 flex-wrap items-start justify-between gap-3 rounded-xl border border-solid border-cb-warn/30 bg-cb-warn-bg px-4 py-3 text-[12.5px] text-cb-warn"
+                          className="flex shrink-0 flex-wrap items-start justify-between gap-3 rounded-xl border border-solid border-cb-warn/30 bg-cb-warn-bg px-4 py-3 text-cb-body-sm text-cb-warn"
                         >
                           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span className="font-cb-heading">
                               {t('workbench.records.viewsCorruptTitle')}
                             </span>
                             <span>{t('workbench.records.viewsCorruptDescription')}</span>
-                            <span className="font-cb-mono text-[11.5px] break-all">
+                            <span className="font-cb-mono text-cb-caption break-all">
                               {viewsCorruptDetail}
                             </span>
                           </div>
@@ -2307,13 +2659,13 @@ function DirectoryWorkbench({
                       {unreadableRecordPaths.length > 0 ? (
                         <div
                           role="alert"
-                          className="flex shrink-0 flex-wrap items-start justify-between gap-3 rounded-xl border border-solid border-cb-warn/30 bg-cb-warn-bg px-4 py-3 text-[12.5px] text-cb-warn"
+                          className="flex shrink-0 flex-wrap items-start justify-between gap-3 rounded-xl border border-solid border-cb-warn/30 bg-cb-warn-bg px-4 py-3 text-cb-body-sm text-cb-warn"
                         >
                           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span className="font-cb-heading">
                               {t('workbench.records.unreadableRecordsTitle')}
                             </span>
-                            <span className="font-cb-mono text-[11.5px] break-all">
+                            <span className="font-cb-mono text-cb-caption break-all">
                               {unreadableRecordPaths.join(', ')}
                             </span>
                           </div>
@@ -2335,7 +2687,7 @@ function DirectoryWorkbench({
                       {syncError !== null ? (
                         <div
                           role="alert"
-                          className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-solid border-cb-danger/30 bg-cb-danger-bg px-4 py-3 text-[12.5px] text-cb-danger"
+                          className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-solid border-cb-danger/30 bg-cb-danger-bg px-4 py-3 text-cb-body-sm text-cb-danger"
                         >
                           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span className="font-cb-heading">
@@ -2361,7 +2713,7 @@ function DirectoryWorkbench({
                       {paneNotice ? (
                         <output
                           className={cn(
-                            'flex shrink-0 items-center justify-between gap-3 rounded-xl border border-solid px-4 py-2.5 text-[12.5px]',
+                            'flex shrink-0 items-center justify-between gap-3 rounded-xl border border-solid px-4 py-2.5 text-cb-body-sm',
                             paneNotice.tone === 'warn'
                               ? 'border-cb-warn/30 bg-cb-warn-bg text-cb-warn'
                               : 'border-cb-danger/30 bg-cb-danger-bg text-cb-danger'
@@ -2424,6 +2776,7 @@ function DirectoryWorkbench({
                               </Button>
                             ) : null}
                             <Button
+                              animateIcon
                               type="button"
                               variant="ghost"
                               size="icon-xs"
@@ -2437,9 +2790,10 @@ function DirectoryWorkbench({
                       ) : null}
 
                       {filterPrunedNotice ? (
-                        <output className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-solid border-cb-warn/30 bg-cb-warn-bg px-4 py-2.5 text-[12.5px] text-cb-warn">
+                        <output className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-solid border-cb-warn/30 bg-cb-warn-bg px-4 py-2.5 text-cb-body-sm text-cb-warn">
                           <span>{t('workbench.views.filterPrunedNotice')}</span>
                           <Button
+                            animateIcon
                             type="button"
                             variant="ghost"
                             size="icon-xs"
@@ -2452,7 +2806,7 @@ function DirectoryWorkbench({
                       ) : null}
 
                       {savedHiddenNotice ? (
-                        <output className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-solid border-cb-accent/25 bg-cb-soft px-4 py-2.5 text-[12.5px] text-cb-accent">
+                        <output className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-solid border-cb-accent/25 bg-cb-soft px-4 py-2.5 text-cb-body-sm text-cb-accent">
                           <span>
                             {t('workbench.views.savedHiddenNotice', {
                               id: savedHiddenNotice.shortId
@@ -2482,6 +2836,7 @@ function DirectoryWorkbench({
                               {t('actions.viewRecord')}
                             </Button>
                             <Button
+                              animateIcon
                               type="button"
                               variant="ghost"
                               size="icon-xs"
@@ -2494,420 +2849,738 @@ function DirectoryWorkbench({
                         </output>
                       ) : null}
 
-                      {/* Layer 2: View Switcher + Search + Record Creation */}
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                          <Tabs
-                            className="min-w-0"
-                            value={effectiveViewId}
-                            onValueChange={(value) => {
-                              if (typeof value === 'string') handleSelectView(value)
-                            }}
+                      {/* Layer 2: Primary View Switcher Bar */}
+                      <div className="flex min-w-0 items-center gap-2 cb-compact:gap-1.5">
+                        <Tabs
+                          className="max-w-full min-w-0"
+                          value={effectiveViewId}
+                          onValueChange={(value) => {
+                            if (typeof value === 'string') handleSelectView(value)
+                          }}
+                        >
+                          <TabsList
+                            ref={viewTabsListRef}
+                            variant="line"
+                            aria-label={t('workbench.views.allRecords')}
                           >
-                            <TabsList aria-label={t('workbench.views.allRecords')}>
+                            {canManageViews && defaultViewId !== ALL_RECORDS_VIEW_ID ? (
+                              <ContextMenu
+                                onOpenChange={(open) => {
+                                  if (open) setActiveViewMenuOpen(false)
+                                }}
+                              >
+                                <ContextMenuTrigger
+                                  render={
+                                    <TabsTrigger value={ALL_RECORDS_VIEW_ID}>
+                                      {t('workbench.views.allRecords')}
+                                    </TabsTrigger>
+                                  }
+                                />
+                                <ContextMenuContent container={portalContainer ?? null}>
+                                  <ContextMenuItem
+                                    onClick={() => {
+                                      void handleSetDefaultView(ALL_RECORDS_VIEW_ID)
+                                    }}
+                                  >
+                                    <Star aria-hidden="true" />
+                                    {t('viewEditor.defaultViewLabel')}
+                                  </ContextMenuItem>
+                                </ContextMenuContent>
+                              </ContextMenu>
+                            ) : (
                               <TabsTrigger value={ALL_RECORDS_VIEW_ID}>
                                 {t('workbench.views.allRecords')}
                               </TabsTrigger>
-                              {customViews.map((view) => (
-                                <TabsTrigger key={view.id} value={view.id}>
-                                  {view.name}
-                                </TabsTrigger>
-                              ))}
-                            </TabsList>
-                          </Tabs>
-                          {actions?.saveViews && views && viewsCorruptDetail === null ? (
-                            <div className="flex shrink-0 items-center gap-1">
-                              <Tooltip>
-                                <TooltipTrigger
-                                  render={
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon-lg"
-                                      className="rounded-[10px] text-cb-label"
-                                      aria-label={t('actions.newView')}
-                                      onClick={() => setViewDialog({ open: true, mode: 'create' })}
-                                    />
+                            )}
+                            {customViews.map((view, idx) => {
+                              const isActive = view.id === effectiveViewId
+                              const isDefault = view.id === defaultViewId
+                              const viewDescription = view.description?.trim() ?? ''
+                              if (!canManageViews) {
+                                const readonlyTrigger = (
+                                  <TabsTrigger
+                                    key={view.id}
+                                    value={view.id}
+                                    data-default-view={isDefault ? '' : undefined}
+                                  >
+                                    {isDefault ? (
+                                      <DefaultViewStar
+                                        className="size-3 shrink-0 fill-current text-cb-star"
+                                        aria-hidden="true"
+                                      />
+                                    ) : null}
+                                    <span>{view.name}</span>
+                                  </TabsTrigger>
+                                )
+                                return viewDescription ? (
+                                  <Tooltip key={view.id}>
+                                    <TooltipTrigger render={readonlyTrigger} />
+                                    <TooltipContent
+                                      side="bottom"
+                                      sideOffset={8}
+                                      container={portalContainer ?? null}
+                                    >
+                                      {viewDescription}
+                                    </TooltipContent>
+                                  </Tooltip>
+                                ) : (
+                                  readonlyTrigger
+                                )
+                              }
+                              const tabTrigger = (
+                                <TabsTrigger
+                                  value={view.id}
+                                  data-default-view={isDefault ? '' : undefined}
+                                  aria-haspopup={isActive ? 'menu' : undefined}
+                                  aria-expanded={isActive ? activeViewMenuOpen : undefined}
+                                  onPointerDown={() => {
+                                    activeTabPressRef.current = {
+                                      viewId: view.id,
+                                      wasActive: isActive
+                                    }
+                                  }}
+                                  onClick={
+                                    isActive
+                                      ? (evt) => {
+                                          const press = activeTabPressRef.current
+                                          activeTabPressRef.current = null
+                                          if (
+                                            press &&
+                                            press.viewId === view.id &&
+                                            !press.wasActive
+                                          ) {
+                                            return
+                                          }
+                                          setActiveViewAnchor(evt.currentTarget)
+                                          setActiveViewMenuOpen((prev) => !prev)
+                                        }
+                                      : () => {
+                                          activeTabPressRef.current = null
+                                        }
                                   }
                                 >
-                                  <Plus className="size-4" aria-hidden="true" />
-                                </TooltipTrigger>
-                                <TooltipContent container={portalContainer ?? null}>
-                                  {t('actions.newView')}
-                                </TooltipContent>
-                              </Tooltip>
-                              {activeCustomView && viewTemplateIds.length > 0 ? (
-                                <Tooltip>
-                                  <TooltipTrigger
-                                    render={
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon-lg"
-                                        className="rounded-[10px] text-cb-label"
-                                        aria-label={t('actions.editView')}
-                                        onClick={() =>
-                                          setViewDialog({
-                                            open: true,
-                                            mode: 'edit',
-                                            viewId: activeCustomView.id
-                                          })
-                                        }
-                                      />
-                                    }
+                                  <span
+                                    data-view-tab-content={view.id}
+                                    className="inline-flex items-center gap-1"
                                   >
-                                    <Pencil className="size-3.5" aria-hidden="true" />
-                                  </TooltipTrigger>
-                                  <TooltipContent container={portalContainer ?? null}>
-                                    {t('actions.editView')}
-                                  </TooltipContent>
-                                </Tooltip>
-                              ) : null}
-                            </div>
-                          ) : null}
-                        </div>
+                                    {isDefault ? (
+                                      <DefaultViewStar
+                                        className="size-3 shrink-0 fill-current text-cb-star"
+                                        aria-hidden="true"
+                                      />
+                                    ) : null}
+                                    <span>{view.name}</span>
+                                    {isActive ? (
+                                      <motion.span
+                                        aria-hidden="true"
+                                        initial={reduceMotion ? false : { opacity: 0, scale: 0.8 }}
+                                        animate={{
+                                          opacity: 1,
+                                          scale: 1,
+                                          rotate: activeViewMenuOpen ? 180 : 0
+                                        }}
+                                        transition={
+                                          reduceMotion
+                                            ? motionTokens.transition.instant
+                                            : motionTokens.transition.overlay
+                                        }
+                                        className={cn(
+                                          'inline-flex shrink-0 items-center justify-center transition-colors duration-300',
+                                          activeViewMenuOpen ? 'text-cb-ink' : 'text-cb-faint'
+                                        )}
+                                      >
+                                        <ChevronDown className="size-3.5" aria-hidden="true" />
+                                      </motion.span>
+                                    ) : null}
+                                  </span>
+                                </TabsTrigger>
+                              )
+                              return (
+                                <ContextMenu
+                                  key={view.id}
+                                  onOpenChange={(open) => {
+                                    if (open) {
+                                      setActiveViewMenuOpen(false)
+                                      setContextViewMenuId(view.id)
+                                    } else {
+                                      setContextViewMenuId((curr) =>
+                                        curr === view.id ? null : curr
+                                      )
+                                    }
+                                  }}
+                                >
+                                  {viewDescription ? (
+                                    <Tooltip
+                                      disabled={
+                                        (isActive && activeViewMenuOpen) ||
+                                        contextViewMenuId === view.id
+                                      }
+                                    >
+                                      <TooltipTrigger
+                                        render={<ContextMenuTrigger render={tabTrigger} />}
+                                      />
+                                      <TooltipContent
+                                        side="bottom"
+                                        sideOffset={8}
+                                        container={portalContainer ?? null}
+                                      >
+                                        {viewDescription}
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  ) : (
+                                    <ContextMenuTrigger render={tabTrigger} />
+                                  )}
+                                  <ContextMenuContent container={portalContainer ?? null}>
+                                    <ContextMenuItem
+                                      onClick={() =>
+                                        setViewDialog({ open: true, mode: 'edit', viewId: view.id })
+                                      }
+                                    >
+                                      <Pencil aria-hidden="true" />
+                                      {t('actions.editView')}
+                                    </ContextMenuItem>
+                                    <ContextMenuItem
+                                      onClick={() => {
+                                        void handleSetDefaultView(
+                                          isDefault ? ALL_RECORDS_VIEW_ID : view.id
+                                        )
+                                      }}
+                                    >
+                                      <Star
+                                        className={
+                                          isDefault ? 'fill-current text-cb-star' : undefined
+                                        }
+                                        aria-hidden="true"
+                                      />
+                                      {isDefault
+                                        ? t('viewEditor.unsetDefaultViewLabel')
+                                        : t('viewEditor.defaultViewLabel')}
+                                    </ContextMenuItem>
+                                    {customViews.length > 1 ? (
+                                      <>
+                                        <ContextMenuItem
+                                          disabled={idx === 0}
+                                          onClick={() => {
+                                            void handleQuickReorderView(view.id, -1)
+                                          }}
+                                        >
+                                          <ArrowLeft aria-hidden="true" />
+                                          {t('viewEditor.moveLeft')}
+                                        </ContextMenuItem>
+                                        <ContextMenuItem
+                                          disabled={idx === customViews.length - 1}
+                                          onClick={() => {
+                                            void handleQuickReorderView(view.id, 1)
+                                          }}
+                                        >
+                                          <ArrowRight aria-hidden="true" />
+                                          {t('viewEditor.moveRight')}
+                                        </ContextMenuItem>
+                                      </>
+                                    ) : null}
+                                  </ContextMenuContent>
+                                </ContextMenu>
+                              )
+                            })}
+                          </TabsList>
+                        </Tabs>
 
-                        {!(templateEntries.length === 0 && indexedRecords.length === 0) &&
-                        !(activeCustomView && viewTemplateIds.length === 0) ? (
-                          <div className="flex shrink-0 flex-wrap items-center gap-2">
-                            <search className="relative flex w-full max-w-[240px] min-w-[170px] flex-1 items-center sm:flex-initial">
-                              <label htmlFor={searchId} className="sr-only">
-                                {t('workbench.records.searchLabel')}
-                              </label>
-                              <Search
-                                className="pointer-events-none absolute left-3 size-3.5 text-cb-faint"
-                                aria-hidden="true"
-                              />
-                              <Input
-                                id={searchId}
-                                type="search"
-                                className="h-9 w-full rounded-[10px] bg-cb-bg pr-8 pl-9 text-[13px] placeholder:text-cb-faint"
-                                value={searchQuery}
-                                placeholder={t('workbench.records.searchLabel')}
-                                title={t('workbench.records.searchPlaceholder')}
-                                onChange={(evt) => setSearchQuery(evt.currentTarget.value)}
-                              />
-                              {searchQuery.length > 0 ? (
+                        {canManageViews && activeCustomView ? (
+                          <Menu
+                            open={activeViewMenuOpen}
+                            onOpenChange={(nextOpen, details) => {
+                              if (!nextOpen && activeViewAnchor !== null) {
+                                if (
+                                  details.reason === 'outside-press' &&
+                                  details.event.target instanceof Node &&
+                                  activeViewAnchor.contains(details.event.target)
+                                ) {
+                                  details.cancel()
+                                  return
+                                }
+                                if (
+                                  details.reason === 'focus-out' &&
+                                  'relatedTarget' in details.event &&
+                                  details.event.relatedTarget instanceof Node &&
+                                  activeViewAnchor.contains(details.event.relatedTarget)
+                                ) {
+                                  details.cancel()
+                                  return
+                                }
+                              }
+                              setActiveViewMenuOpen(nextOpen)
+                            }}
+                          >
+                            <MenuContent
+                              anchor={activeViewAnchor}
+                              align="start"
+                              sideOffset={6}
+                              container={portalContainer ?? null}
+                            >
+                              <MenuItem
+                                onClick={() => {
+                                  setActiveViewMenuOpen(false)
+                                  setViewDialog({
+                                    open: true,
+                                    mode: 'edit',
+                                    viewId: activeCustomView.id
+                                  })
+                                }}
+                              >
+                                <Pencil aria-hidden="true" />
+                                {t('actions.editView')}
+                              </MenuItem>
+                              <MenuItem
+                                onClick={() => {
+                                  const activeIsDefault = activeCustomView.id === defaultViewId
+                                  void handleSetDefaultView(
+                                    activeIsDefault ? ALL_RECORDS_VIEW_ID : activeCustomView.id
+                                  )
+                                }}
+                              >
+                                <Star
+                                  className={
+                                    activeCustomView.id === defaultViewId
+                                      ? 'fill-current text-cb-star'
+                                      : undefined
+                                  }
+                                  aria-hidden="true"
+                                />
+                                {activeCustomView.id === defaultViewId
+                                  ? t('viewEditor.unsetDefaultViewLabel')
+                                  : t('viewEditor.defaultViewLabel')}
+                              </MenuItem>
+                              {customViews.length > 1 ? (
+                                <>
+                                  <MenuItem
+                                    disabled={activeCustomViewIndex <= 0}
+                                    onClick={() => {
+                                      void handleQuickReorderView(activeCustomView.id, -1)
+                                    }}
+                                  >
+                                    <ArrowLeft aria-hidden="true" />
+                                    {t('viewEditor.moveLeft')}
+                                  </MenuItem>
+                                  <MenuItem
+                                    disabled={
+                                      activeCustomViewIndex === -1 ||
+                                      activeCustomViewIndex >= customViews.length - 1
+                                    }
+                                    onClick={() => {
+                                      void handleQuickReorderView(activeCustomView.id, 1)
+                                    }}
+                                  >
+                                    <ArrowRight aria-hidden="true" />
+                                    {t('viewEditor.moveRight')}
+                                  </MenuItem>
+                                </>
+                              ) : null}
+                            </MenuContent>
+                          </Menu>
+                        ) : null}
+
+                        {canManageViews ? (
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
                                 <Button
                                   type="button"
                                   variant="ghost"
-                                  size="icon-xs"
-                                  className="absolute right-1.5"
-                                  aria-label={t('actions.clearSearch')}
-                                  onClick={() => setSearchQuery('')}
-                                >
-                                  <X aria-hidden="true" />
-                                </Button>
-                              ) : null}
-                            </search>
+                                  size="icon"
+                                  className="shrink-0 rounded-cb-tab text-cb-label hover:text-cb-ink"
+                                  aria-label={t('actions.newView')}
+                                  onClick={() => setViewDialog({ open: true, mode: 'create' })}
+                                />
+                              }
+                            >
+                              <Plus className="size-4" aria-hidden="true" />
+                            </TooltipTrigger>
+                            <TooltipContent container={portalContainer ?? null}>
+                              {t('actions.newView')}
+                            </TooltipContent>
+                          </Tooltip>
+                        ) : null}
+                      </div>
 
-                            {actions && templateEntries.length > 0 ? (
-                              <Menu>
-                                <MenuTrigger
-                                  render={
+                      {/* Main Content: Directional Slide Transition for Active View Workspace */}
+                      <div ref={viewStageRef} className="relative flex min-w-0 flex-col">
+                        <motion.div
+                          ref={viewContentRef}
+                          key={effectiveViewId}
+                          initial={
+                            viewSlide.active
+                              ? reduceMotion
+                                ? { opacity: 0, filter: motionTokens.blur.panel }
+                                : {
+                                    opacity: 0,
+                                    x: viewSlide.dir * VIEW_SLIDE_DISTANCE
+                                  }
+                              : false
+                          }
+                          animate={
+                            reduceMotion
+                              ? {
+                                  opacity: 1,
+                                  filter: 'blur(0px)',
+                                  transitionEnd: { filter: 'none' }
+                                }
+                              : { opacity: 1, x: 0 }
+                          }
+                          transition={viewSlideEnterTransition}
+                          className="relative z-1 flex min-w-0 flex-col"
+                        >
+                          {templateEntries.length === 0 && indexedRecords.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center gap-3.5 rounded-2xl border border-solid border-cb-line bg-cb-bg px-6 py-16 text-center shadow-cb-secondary">
+                              <p className="text-cb-title font-cb-heading text-cb-ink">
+                                {t('workbench.records.noTemplatesTitle')}
+                              </p>
+                              <p className="max-w-[420px] text-cb-body text-cb-label">
+                                {t('workbench.records.noTemplatesDescription')}
+                              </p>
+                              {actions ? (
+                                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                                  <Button
+                                    animateIcon
+                                    type="button"
+                                    size="lg"
+                                    className="rounded-cb-toolbar px-4"
+                                    onClick={() => openTemplateBuilder({ mode: 'create' })}
+                                  >
+                                    <Plus data-icon="inline-start" aria-hidden="true" />
+                                    {t('actions.newTemplate')}
+                                  </Button>
+                                  {actions.applyStarterPresets &&
+                                  viewsCorruptDetail === null &&
+                                  isBlankDirectoryConfig(schema, views) ? (
                                     <Button
                                       type="button"
                                       variant="outline"
                                       size="lg"
-                                      aria-label={t('workbench.templateActions')}
-                                      className="rounded-[10px] px-3 text-[13px]"
-                                    />
-                                  }
-                                >
-                                  {t('configManager.tabs.templates')}
-                                  <ChevronDown
-                                    className="size-3.5 transition-transform duration-200 group-data-popup-open/button:rotate-180 motion-reduce:transition-none"
-                                    aria-hidden="true"
-                                  />
-                                </MenuTrigger>
-                                <MenuContent container={portalContainer ?? null}>
-                                  <MenuItem onClick={() => openTemplateBuilder({ mode: 'create' })}>
-                                    <Plus aria-hidden="true" />
-                                    {t('actions.newTemplate')}
-                                  </MenuItem>
-                                  {activeCustomView &&
-                                  viewTemplateIds.length === 1 &&
-                                  viewTemplateIds[0] ? (
-                                    <MenuItem
-                                      onClick={() =>
-                                        setTemplateDialog({
-                                          open: true,
-                                          mode: 'edit',
-                                          templateId: viewTemplateIds[0]!
+                                      className="rounded-cb-toolbar px-4"
+                                      onClick={() => {
+                                        void actions.applyStarterPresets?.().then((res) => {
+                                          if (res.ok) {
+                                            setPartialViewsRetryNeeded(false)
+                                            pushGoodToast(
+                                              t('configManager.templates.starterLoaded')
+                                            )
+                                          } else if (
+                                            res.partialSaved?.schema &&
+                                            !res.partialSaved.views
+                                          ) {
+                                            setPartialViewsRetryNeeded(true)
+                                            setPaneNotice({
+                                              tone: 'danger',
+                                              key: 'configManager.templates.partialSaveNotice'
+                                            })
+                                          } else {
+                                            setPaneNotice({
+                                              tone: 'danger',
+                                              actionReason: res.reason,
+                                              ...(res.detail ? { detail: res.detail } : {})
+                                            })
+                                          }
+                                          return undefined
                                         })
-                                      }
+                                      }}
                                     >
-                                      <Pencil aria-hidden="true" />
-                                      {t('actions.editTemplate')}
-                                    </MenuItem>
+                                      {t('actions.loadStarterPresets')}
+                                    </Button>
                                   ) : null}
-                                </MenuContent>
-                              </Menu>
-                            ) : null}
-
-                            {actions && templateEntries.length > 0 ? (
-                              <Button
-                                type="button"
-                                data-slot="new-record"
-                                size="lg"
-                                disabled={enabledTemplateEntries.length === 0}
-                                className="rounded-[10px] px-4 text-[13px] font-semibold"
-                                onClick={openCreateRecordDialog}
-                              >
-                                <Plus data-icon="inline-start" aria-hidden="true" />
-                                {t('actions.newRecord')}
-                              </Button>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </div>
-
-                      {/* Main Content: Empty States or Split/Merged Toggle + Independent Template Cards */}
-                      {templateEntries.length === 0 && indexedRecords.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center gap-3.5 rounded-2xl border border-solid border-cb-line bg-cb-bg px-6 py-16 text-center shadow-cb-secondary">
-                          <p className="text-[16px] font-cb-heading text-cb-ink">
-                            {t('workbench.records.noTemplatesTitle')}
-                          </p>
-                          <p className="max-w-[420px] text-[13px] text-cb-label">
-                            {t('workbench.records.noTemplatesDescription')}
-                          </p>
-                          {actions ? (
-                            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                              <Button
-                                type="button"
-                                size="lg"
-                                className="rounded-[10px] px-4"
-                                onClick={() => openTemplateBuilder({ mode: 'create' })}
-                              >
-                                <Plus data-icon="inline-start" aria-hidden="true" />
-                                {t('actions.newTemplate')}
-                              </Button>
-                              {actions.applyStarterPresets &&
-                              viewsCorruptDetail === null &&
-                              isBlankDirectoryConfig(schema, views) ? (
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : activeCustomView && viewTemplateIds.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-solid border-cb-line bg-cb-bg px-6 py-14 text-center shadow-cb-secondary">
+                              <p className="text-cb-title-sm font-cb-heading text-cb-ink">
+                                {t('workbench.views.emptyViewTitle')}
+                              </p>
+                              <p className="text-cb-body text-cb-label">
+                                {t('workbench.views.emptyViewDescription')}
+                              </p>
+                              {actions?.saveViews ? (
                                 <Button
                                   type="button"
                                   variant="outline"
-                                  size="lg"
-                                  className="rounded-[10px] px-4"
-                                  onClick={() => {
-                                    void actions.applyStarterPresets?.().then((res) => {
-                                      if (res.ok) {
-                                        setPartialViewsRetryNeeded(false)
-                                        pushGoodToast(t('configManager.templates.starterLoaded'))
-                                      } else if (
-                                        res.partialSaved?.schema &&
-                                        !res.partialSaved.views
-                                      ) {
-                                        setPartialViewsRetryNeeded(true)
-                                        setPaneNotice({
-                                          tone: 'danger',
-                                          key: 'configManager.templates.partialSaveNotice'
-                                        })
-                                      } else {
-                                        setPaneNotice({
-                                          tone: 'danger',
-                                          actionReason: res.reason,
-                                          ...(res.detail ? { detail: res.detail } : {})
-                                        })
-                                      }
-                                      return undefined
+                                  size="default"
+                                  className="rounded-cb-toolbar"
+                                  onClick={() =>
+                                    setViewDialog({
+                                      open: true,
+                                      mode: 'edit',
+                                      viewId: activeCustomView.id
                                     })
-                                  }}
+                                  }
                                 >
-                                  {t('actions.loadStarterPresets')}
+                                  {t('actions.editView')}
                                 </Button>
                               ) : null}
                             </div>
-                          ) : null}
-                        </div>
-                      ) : activeCustomView && viewTemplateIds.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-solid border-cb-line bg-cb-bg px-6 py-14 text-center shadow-cb-secondary">
-                          <p className="text-[15px] font-cb-heading text-cb-ink">
-                            {t('workbench.views.emptyViewTitle')}
-                          </p>
-                          <p className="text-[13px] text-cb-label">
-                            {t('workbench.views.emptyViewDescription')}
-                          </p>
-                          {actions?.saveViews ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="default"
-                              className="rounded-[10px]"
-                              onClick={() =>
-                                setViewDialog({
-                                  open: true,
-                                  mode: 'edit',
-                                  viewId: activeCustomView.id
-                                })
-                              }
-                            >
-                              {t('actions.editView')}
-                            </Button>
-                          ) : null}
-                        </div>
-                      ) : (
-                        <div className="flex min-w-0 flex-col gap-4">
-                          {activeCustomView && viewTemplateIds.length >= 2 ? (
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                              <nav
-                                aria-label={t('workbench.views.layoutNavLabel')}
-                                className="flex shrink-0 flex-wrap items-center gap-2.5"
-                              >
-                                <ToggleGroup
-                                  variant="segmented"
-                                  multiple={false}
-                                  value={[effectiveLayoutMode]}
-                                  onValueChange={(nextValues) => {
-                                    const next = nextValues[0]
-                                    if (next === 'split' || next === 'merged') {
-                                      handleChangeLayoutMode(next)
-                                    }
-                                  }}
-                                >
-                                  <ToggleGroupItem value="split">
-                                    {t('workbench.views.splitLayout')}
-                                  </ToggleGroupItem>
-                                  <ToggleGroupItem value="merged">
-                                    {t('workbench.views.mergedLayout')}
-                                  </ToggleGroupItem>
-                                </ToggleGroup>
-                              </nav>
-                              <span className="text-[12px] text-cb-faint tabular-nums">
-                                {t('workbench.views.summaryCount', {
-                                  shown: filteredRecords.length,
-                                  total: viewAllRecords.length
-                                })}
-                              </span>
-                            </div>
-                          ) : null}
+                          ) : (
+                            <div className="flex min-w-0 flex-col gap-3">
+                              {/* Layer 3: Active View Toolbar (Search, Multi-template Layout Toggle, Templates & Record Creation) */}
+                              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+                                  <search className="relative flex w-full max-w-[280px] min-w-cb-field flex-1 items-center cb-compact:max-w-none">
+                                    <label htmlFor={searchId} className="sr-only">
+                                      {t('workbench.records.searchLabel')}
+                                    </label>
+                                    <Search
+                                      className="pointer-events-none absolute left-3 size-3.5 text-cb-faint"
+                                      aria-hidden="true"
+                                    />
+                                    <Input
+                                      id={searchId}
+                                      type="search"
+                                      className="h-9 w-full rounded-cb-toolbar bg-cb-bg pr-8 pl-9 text-cb-body placeholder:text-cb-faint"
+                                      value={searchQuery}
+                                      placeholder={t('workbench.records.searchLabel')}
+                                      title={t('workbench.records.searchPlaceholder')}
+                                      onChange={(evt) => setSearchQuery(evt.currentTarget.value)}
+                                    />
+                                    {searchQuery.length > 0 ? (
+                                      <Button
+                                        animateIcon
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon-xs"
+                                        className="absolute right-1.5"
+                                        aria-label={t('actions.clearSearch')}
+                                        onClick={() => setSearchQuery('')}
+                                      >
+                                        <X aria-hidden="true" />
+                                      </Button>
+                                    ) : null}
+                                  </search>
 
-                          {/* Layer 3: Independent Elevated Template Cards */}
-                          <div className="cb-tables flex min-w-0 flex-col gap-5">
-                            {tableSections.map((section) => {
-                              const splitTplId = section.splitTemplateId
-                              const splitTplEnabled =
-                                splitTplId !== undefined &&
-                                Object.hasOwn(schema.templates, splitTplId) &&
-                                Boolean(schema.templates[splitTplId]?.enabled)
-                              const sectionLayout =
-                                activeCustomView === null
-                                  ? allViewLayout
-                                  : section.merged
-                                    ? activeCustomView.merged
-                                    : splitTplId !== undefined &&
-                                        Object.hasOwn(activeCustomView.tables, splitTplId)
-                                      ? activeCustomView.tables[splitTplId]
-                                      : undefined
-                              const sectionFilters = filtersByTableKey[section.tableKey] ?? {}
-                              return (
-                                <RecordsDataTable
-                                  key={`${effectiveViewId}:${section.tableKey}`}
-                                  tableKey={section.tableKey}
-                                  title={section.title}
-                                  schema={schema}
-                                  templateIds={section.templateIds}
-                                  merged={section.merged}
-                                  showTemplateColumn={section.showTemplateColumn}
-                                  {...(sectionLayout ? { layout: sectionLayout } : {})}
-                                  filterSourceRecords={section.filterSourceRecords}
-                                  rows={section.rows}
-                                  searchQuery={searchQuery}
-                                  columnFilters={sectionFilters}
-                                  iconAssetsById={iconAssetsById}
-                                  selectedRecordPath={
-                                    detailOpen ? (activeItem?.record.path ?? null) : null
-                                  }
-                                  portalContainer={portalContainer ?? null}
-                                  canRemoveTemplate={
-                                    activeCustomView !== null &&
+                                  {activeCustomView && viewTemplateIds.length >= 2 ? (
+                                    <div className="flex flex-wrap items-center gap-2.5">
+                                      <nav
+                                        aria-label={t('workbench.views.layoutNavLabel')}
+                                        className="flex shrink-0 items-center"
+                                      >
+                                        <ToggleGroup
+                                          variant="segmented"
+                                          multiple={false}
+                                          value={[effectiveLayoutMode]}
+                                          onValueChange={(nextValues) => {
+                                            const next = nextValues[0]
+                                            if (next === 'split' || next === 'merged') {
+                                              handleChangeLayoutMode(next)
+                                            }
+                                          }}
+                                        >
+                                          <ToggleGroupItem value="split">
+                                            {t('workbench.views.splitLayout')}
+                                          </ToggleGroupItem>
+                                          <ToggleGroupItem value="merged">
+                                            {t('workbench.views.mergedLayout')}
+                                          </ToggleGroupItem>
+                                        </ToggleGroup>
+                                      </nav>
+                                      <span className="text-cb-caption-lg text-cb-faint tabular-nums">
+                                        {t('workbench.views.summaryCount', {
+                                          shown: filteredRecords.length,
+                                          total: viewAllRecords.length
+                                        })}
+                                      </span>
+                                    </div>
+                                  ) : null}
+                                </div>
+
+                                {actions && templateEntries.length > 0 ? (
+                                  <div className="flex shrink-0 items-center gap-2">
+                                    <Menu>
+                                      <MenuTrigger
+                                        render={
+                                          <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="lg"
+                                            aria-label={t('workbench.templateActions')}
+                                            className="rounded-cb-toolbar px-3 text-cb-body"
+                                          />
+                                        }
+                                      >
+                                        {t('configManager.tabs.templates')}
+                                        <ChevronDown
+                                          className="size-3.5 transition-transform duration-350 ease-[cubic-bezier(0.215,0.61,0.355,1)] group-data-popup-open/button:rotate-180 motion-reduce:transition-none"
+                                          aria-hidden="true"
+                                        />
+                                      </MenuTrigger>
+                                      <MenuContent container={portalContainer ?? null}>
+                                        <MenuItem
+                                          onClick={() => openTemplateBuilder({ mode: 'create' })}
+                                        >
+                                          <Plus aria-hidden="true" />
+                                          {t('actions.newTemplate')}
+                                        </MenuItem>
+                                        {activeCustomView &&
+                                        viewTemplateIds.length === 1 &&
+                                        viewTemplateIds[0] ? (
+                                          <MenuItem
+                                            onClick={() =>
+                                              setTemplateDialog({
+                                                open: true,
+                                                mode: 'edit',
+                                                templateId: viewTemplateIds[0]!
+                                              })
+                                            }
+                                          >
+                                            <Pencil aria-hidden="true" />
+                                            {t('actions.editTemplate')}
+                                          </MenuItem>
+                                        ) : null}
+                                      </MenuContent>
+                                    </Menu>
+
+                                    <Button
+                                      animateIcon
+                                      type="button"
+                                      data-slot="new-record"
+                                      size="lg"
+                                      disabled={enabledTemplateEntries.length === 0}
+                                      className="rounded-cb-toolbar px-4 text-cb-body font-semibold"
+                                      onClick={openCreateRecordDialog}
+                                    >
+                                      <Plus data-icon="inline-start" aria-hidden="true" />
+                                      {t('actions.newRecord')}
+                                    </Button>
+                                  </div>
+                                ) : null}
+                              </div>
+
+                              {/* Layer 4: Independent Elevated Template Cards */}
+                              <div className="cb-tables flex min-w-0 flex-col gap-5">
+                                {tableSections.map((section) => {
+                                  const splitTplId = section.splitTemplateId
+                                  const splitTplEnabled =
                                     splitTplId !== undefined &&
-                                    Boolean(actions?.saveViews)
-                                  }
-                                  {...(splitTplId !== undefined &&
-                                  activeCustomView !== null &&
-                                  actions?.saveViews
-                                    ? {
-                                        onRemoveTemplate: () => {
-                                          void handleRemoveTemplateFromActiveView(splitTplId)
-                                        }
+                                    Object.hasOwn(schema.templates, splitTplId) &&
+                                    Boolean(schema.templates[splitTplId]?.enabled)
+                                  const sectionLayout =
+                                    activeCustomView === null
+                                      ? allViewLayout
+                                      : section.merged
+                                        ? activeCustomView.merged
+                                        : splitTplId !== undefined &&
+                                            Object.hasOwn(activeCustomView.tables, splitTplId)
+                                          ? activeCustomView.tables[splitTplId]
+                                          : undefined
+                                  const sectionFilters = filtersByTableKey[section.tableKey] ?? {}
+                                  return (
+                                    <RecordsDataTable
+                                      key={`${effectiveViewId}:${section.tableKey}`}
+                                      tableKey={section.tableKey}
+                                      title={section.title}
+                                      schema={schema}
+                                      templateIds={section.templateIds}
+                                      merged={section.merged}
+                                      showTemplateColumn={section.showTemplateColumn}
+                                      {...(sectionLayout ? { layout: sectionLayout } : {})}
+                                      filterSourceRecords={section.filterSourceRecords}
+                                      rows={section.rows}
+                                      searchQuery={searchQuery}
+                                      columnFilters={sectionFilters}
+                                      iconAssetsById={iconAssetsById}
+                                      selectedRecordPath={
+                                        detailOpen ? (activeItem?.record.path ?? null) : null
                                       }
-                                    : {})}
-                                  {...(tableSections.length > 1 &&
-                                  splitTplId !== undefined &&
-                                  splitTplEnabled &&
-                                  actions
-                                    ? {
-                                        onQuickCreate: () => {
-                                          setRecordDialog({
-                                            open: true,
-                                            mode: 'create',
-                                            templateId: splitTplId
-                                          })
-                                        }
+                                      portalContainer={portalContainer ?? null}
+                                      canRemoveTemplate={
+                                        activeCustomView !== null &&
+                                        splitTplId !== undefined &&
+                                        Boolean(actions?.saveViews)
                                       }
-                                    : {})}
-                                  onSelectRecord={handleSelectRecord}
-                                  onCopyPrimaryValue={handleCopyPrimaryValue}
-                                  {...(actions
-                                    ? {
-                                        onEditRecord: openEditRecordByPath,
-                                        onOpenRecordNote: (recordPath: string) => {
-                                          void actions.openRecordNote(recordPath)
-                                        },
-                                        onDeleteRecord: openDeleteRecordByPath,
-                                        canWriteRecord: isRecordWritable
-                                      }
-                                    : {})}
-                                  onColumnFiltersChange={(nextFilters) => {
-                                    setFiltersByTableKey((prev) => {
-                                      const next = { ...prev }
-                                      if (Object.keys(nextFilters).length === 0) {
-                                        delete next[section.tableKey]
-                                      } else {
-                                        next[section.tableKey] = nextFilters
-                                      }
-                                      return next
-                                    })
-                                  }}
-                                  onCommitLayout={(nextLayout) => {
-                                    if (activeCustomView === null) {
-                                      void handleCommitTableLayout({ kind: 'all' }, nextLayout)
-                                    } else if (section.merged) {
-                                      void handleCommitTableLayout({ kind: 'merged' }, nextLayout)
-                                    } else if (splitTplId !== undefined) {
-                                      void handleCommitTableLayout(
-                                        { kind: 'split', templateId: splitTplId },
-                                        nextLayout
-                                      )
-                                    }
-                                  }}
-                                  {...(activeCustomView !== null && actions?.updateViewTableLayout
-                                    ? {
-                                        onCommitLayoutPatch: (patch: TableLayoutPatch) => {
-                                          if (section.merged) {
-                                            void handleCommitTableLayoutPatch(
-                                              activeCustomView.id,
-                                              { kind: 'merged' },
-                                              patch
-                                            )
-                                          } else if (splitTplId !== undefined) {
-                                            void handleCommitTableLayoutPatch(
-                                              activeCustomView.id,
-                                              { kind: 'split', templateId: splitTplId },
-                                              patch
-                                            )
+                                      {...(splitTplId !== undefined &&
+                                      activeCustomView !== null &&
+                                      actions?.saveViews
+                                        ? {
+                                            onRemoveTemplate: () => {
+                                              void handleRemoveTemplateFromActiveView(splitTplId)
+                                            }
                                           }
+                                        : {})}
+                                      {...(tableSections.length > 1 &&
+                                      splitTplId !== undefined &&
+                                      splitTplEnabled &&
+                                      actions
+                                        ? {
+                                            onQuickCreate: () => {
+                                              setRecordDialog({
+                                                open: true,
+                                                mode: 'create',
+                                                templateId: splitTplId
+                                              })
+                                            }
+                                          }
+                                        : {})}
+                                      onSelectRecord={handleSelectRecord}
+                                      onCopyPrimaryValue={handleCopyPrimaryValue}
+                                      {...(actions
+                                        ? {
+                                            onEditRecord: openEditRecordByPath,
+                                            onOpenRecordNote: (recordPath: string) => {
+                                              void actions.openRecordNote(recordPath)
+                                            },
+                                            onDeleteRecord: openDeleteRecordByPath,
+                                            canWriteRecord: isRecordWritable
+                                          }
+                                        : {})}
+                                      onColumnFiltersChange={(nextFilters) => {
+                                        setFiltersByTableKey((prev) => {
+                                          const next = { ...prev }
+                                          if (Object.keys(nextFilters).length === 0) {
+                                            delete next[section.tableKey]
+                                          } else {
+                                            next[section.tableKey] = nextFilters
+                                          }
+                                          return next
+                                        })
+                                      }}
+                                      onCommitLayout={(nextLayout) => {
+                                        if (activeCustomView === null) {
+                                          void handleCommitTableLayout({ kind: 'all' }, nextLayout)
+                                        } else if (section.merged) {
+                                          void handleCommitTableLayout(
+                                            { kind: 'merged' },
+                                            nextLayout
+                                          )
+                                        } else if (splitTplId !== undefined) {
+                                          void handleCommitTableLayout(
+                                            { kind: 'split', templateId: splitTplId },
+                                            nextLayout
+                                          )
                                         }
-                                      }
-                                    : {})}
-                                />
-                              )
-                            })}
-                          </div>
-                        </div>
-                      )}
+                                      }}
+                                      {...(activeCustomView !== null &&
+                                      actions?.updateViewTableLayout
+                                        ? {
+                                            onCommitLayoutPatch: (patch: TableLayoutPatch) => {
+                                              if (section.merged) {
+                                                void handleCommitTableLayoutPatch(
+                                                  activeCustomView.id,
+                                                  { kind: 'merged' },
+                                                  patch
+                                                )
+                                              } else if (splitTplId !== undefined) {
+                                                void handleCommitTableLayoutPatch(
+                                                  activeCustomView.id,
+                                                  { kind: 'split', templateId: splitTplId },
+                                                  patch
+                                                )
+                                              }
+                                            }
+                                          }
+                                        : {})}
+                                    />
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </motion.div>
+                      </div>
                     </div>
                   ) : (
                     <div className="mx-auto w-full max-w-[580px] pt-4">
@@ -2943,7 +3616,7 @@ function DirectoryWorkbench({
                               </div>
                             </dl>
                           ) : status === 'loading' ? (
-                            <p className="rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-[13px] text-cb-label">
+                            <p className="rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-cb-body text-cb-label">
                               {t('workbench.directoryCard.checkingDir', {
                                 path: directoryPath ?? ''
                               })}
@@ -2962,7 +3635,7 @@ function DirectoryWorkbench({
                               ) : null}
                               <p
                                 role="alert"
-                                className="rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2.5 text-[13px] text-cb-danger"
+                                className="rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2.5 text-cb-body text-cb-danger"
                               >
                                 {directoryError
                                   ? formatDirectoryError(t, directoryError)
@@ -3016,7 +3689,7 @@ function DirectoryWorkbench({
                 <div className="relative flex shrink-0 flex-col gap-3 border-b border-solid border-cb-line px-5 py-4 pr-12">
                   <div className="flex min-w-0 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="line-clamp-2 text-[17px] leading-snug font-cb-heading tracking-tight text-cb-ink">
+                      <h2 className="line-clamp-2 text-cb-title-lg leading-snug font-cb-heading tracking-tight text-cb-ink">
                         {activeItem.summary.slice(0, 2).join(' · ') || activeItem.shortId}
                       </h2>
                       <Badge variant="soft">
@@ -3027,21 +3700,23 @@ function DirectoryWorkbench({
                       </Badge>
                     </div>
                     <p
-                      className="truncate font-cb-mono text-[11.5px] text-cb-label"
+                      className="truncate font-cb-mono text-cb-caption text-cb-label"
                       title={activeItem.record.path}
                     >
                       {`${t('workbench.records.recordPathLabel')}: ${activeItem.record.path}`}
                     </p>
                   </div>
                   {renderDetailActions(activeItem.record)}
-                  <button
-                    type="button"
-                    aria-label={t('actions.close')}
-                    onClick={closeDetailDrawer}
-                    className="absolute top-3.5 right-3.5 inline-flex size-8 items-center justify-center rounded-lg text-cb-label transition-colors hover:bg-cb-subtle hover:text-cb-ink"
-                  >
-                    <X className="size-4" aria-hidden="true" />
-                  </button>
+                  <AnimateIcon animateOnHover asChild>
+                    <button
+                      type="button"
+                      aria-label={t('actions.close')}
+                      onClick={closeDetailDrawer}
+                      className="absolute top-3.5 right-3.5 inline-flex size-8 items-center justify-center rounded-lg text-cb-label transition-colors hover:bg-cb-subtle hover:text-cb-ink"
+                    >
+                      <X className="size-4" aria-hidden="true" />
+                    </button>
+                  </AnimateIcon>
                 </div>
                 <div className="cb-detail cb-scroll cb-scroll-stable min-h-0 flex-1 overflow-y-auto bg-cb-surface px-5 py-4">
                   <div className="flex flex-col gap-4">{renderDetailFieldsBody()}</div>
@@ -3251,14 +3926,15 @@ function DirectoryWorkbench({
                     })}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
-                <p className="px-5 text-[12.5px] text-cb-label">
+                <p className="px-5 text-cb-body-sm text-cb-label">
                   {t('confirmDialogs.encryptPending.note')}
                 </p>
                 <AlertDialogFooter>
                   <Button
                     ref={encryptCancelRef}
                     type="button"
-                    variant="outline"
+                    variant="text"
+                    className="px-4"
                     disabled={encryptingPending}
                     onClick={() => setPendingEncryptConfirm(null)}
                   >
@@ -3266,6 +3942,7 @@ function DirectoryWorkbench({
                   </Button>
                   <Button
                     type="button"
+                    className="px-4"
                     disabled={encryptingPending}
                     onClick={() => {
                       void handleConfirmEncryptPending()
@@ -3301,14 +3978,15 @@ function DirectoryWorkbench({
                     })}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
-                <p className="px-5 text-[12.5px] text-cb-warn">
+                <p className="px-5 text-cb-body-sm text-cb-warn">
                   {t('confirmDialogs.deleteRecord.warning')}
                 </p>
                 <AlertDialogFooter>
                   <Button
                     ref={deleteCancelRef}
                     type="button"
-                    variant="outline"
+                    variant="text"
+                    className="px-4"
                     disabled={deletingRecord}
                     onClick={() => setDeleteConfirm(null)}
                   >
@@ -3317,6 +3995,7 @@ function DirectoryWorkbench({
                   <Button
                     type="button"
                     variant="destructive"
+                    className="px-4"
                     disabled={deletingRecord}
                     onClick={() => {
                       void handleConfirmDeleteRecord()

@@ -1,8 +1,19 @@
-import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react'
+import {
+  PinnedList,
+  PinnedListItem,
+  PinnedListItems,
+  PinnedListPinned,
+  PinnedListTrigger,
+  PinnedListUnpinned
+} from '@animate-ui/react/primitives/pinned-list'
+import { useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/motion'
+import { LoaderCircle, Pin } from 'lucide-react'
+import { AnimatePresence, motion, useAnimate } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject, SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Trash2, X } from '@/components/animate-ui/icons'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -13,27 +24,23 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { cn } from '@/components/ui/cn'
 import {
-  Drawer,
-  DrawerBody,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle
-} from '@/components/ui/drawer'
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 
 import { formatWorkbenchActionError } from './i18n'
 import type { WorkbenchActionResult } from './i18n'
 import type { SchemaConfig, ViewsConfig } from './records'
-import {
-  createViewInConfig,
-  deleteViewInConfig,
-  reorderViewsInConfig,
-  updateViewInConfig
-} from './views'
+import { createViewInConfig, deleteViewInConfig, updateViewInConfig } from './views'
 
 export interface ViewEditorDialogProps {
   readonly open: boolean
@@ -66,15 +73,21 @@ export function ViewEditorDialog({
   onSavedViewId
 }: ViewEditorDialogProps) {
   const { t } = useTranslation()
+  const motionTokens = useMotionTokens()
+  const reduceMotion = useShouldReduceMotion()
+  const [nameFieldScope, animateNameField] = useAnimate<HTMLDivElement>()
   const wasOpenRef = useRef(false)
   const editSessionIdRef = useRef(0)
   const baseViewsRawRef = useRef<string | undefined>(viewsRaw ?? undefined)
   const keepEditingRef = useRef<HTMLButtonElement | null>(null)
   const lastFocusedRef = useRef<HTMLElement | null>(null)
+  const nameInputRef = useRef<HTMLInputElement | null>(null)
+  const descInputRef = useRef<HTMLTextAreaElement | null>(null)
   const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
   const [selectedTemplates, setSelectedTemplates] = useState<string[]>([])
-  const [setAsDefault, setSetAsDefault] = useState(false)
   const [initialSnapshot, setInitialSnapshot] = useState('')
+  const [nameError, setNameError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
@@ -87,14 +100,19 @@ export function ViewEditorDialog({
       const existing =
         mode === 'edit' && viewId ? views.views.find((item) => item.id === viewId) : undefined
       const initName = existing?.name ?? ''
+      const initDescription = existing?.description ?? ''
       const initTemplates = existing ? [...existing.templates] : []
-      const initDefault = existing ? views.defaultView === existing.id : false
       setName(initName)
+      setDescription(initDescription)
       setSelectedTemplates(initTemplates)
-      setSetAsDefault(initDefault)
       setInitialSnapshot(
-        JSON.stringify({ name: initName, templates: initTemplates, def: initDefault })
+        JSON.stringify({
+          name: initName,
+          desc: initDescription,
+          templates: initTemplates
+        })
       )
+      setNameError(null)
       setError(null)
       setSaving(false)
       setConfirmDeleteOpen(false)
@@ -107,7 +125,11 @@ export function ViewEditorDialog({
   }, [open, mode, viewId, views, viewsRaw])
 
   const isDirty =
-    JSON.stringify({ name, templates: selectedTemplates, def: setAsDefault }) !== initialSnapshot
+    JSON.stringify({
+      name,
+      desc: description,
+      templates: selectedTemplates
+    }) !== initialSnapshot
 
   const requestClose = () => {
     if (saving) return
@@ -139,35 +161,23 @@ export function ViewEditorDialog({
   })
 
   const templateEntries = Object.entries(schema.templates)
-  const currentViewIndex =
-    mode === 'edit' && viewId ? views.views.findIndex((item) => item.id === viewId) : -1
+  const templateById = new Map(templateEntries)
+  const pinnedEntries = selectedTemplates
+    .map((tplId) => {
+      const tpl = templateById.get(tplId)
+      return tpl ? ([tplId, tpl] as const) : null
+    })
+    .filter(
+      (entry): entry is readonly [string, SchemaConfig['templates'][string]] => entry !== null
+    )
+  const selectedSet = new Set(selectedTemplates)
+  const unpinnedEntries = templateEntries.filter(([tplId]) => !selectedSet.has(tplId))
 
   const toggleTemplate = (tplId: string) => {
     setSelectedTemplates((prev) =>
       prev.includes(tplId) ? prev.filter((id) => id !== tplId) : [...prev, tplId]
     )
     setError(null)
-  }
-
-  const handleReorder = async (delta: -1 | 1) => {
-    if (!viewId || saving) return
-    const sessionId = editSessionIdRef.current
-    setSaving(true)
-    setError(null)
-    try {
-      const next = reorderViewsInConfig(views, viewId, delta)
-      const res = await onSaveViews(next, { expectedViewsRaw: baseViewsRawRef.current })
-      if (editSessionIdRef.current !== sessionId) return
-      if (!res.ok) {
-        setError(formatWorkbenchActionError(t, res.reason, res.detail))
-      } else {
-        baseViewsRawRef.current = res.data
-      }
-    } finally {
-      if (editSessionIdRef.current === sessionId) {
-        setSaving(false)
-      }
-    }
   }
 
   const handleDelete = async () => {
@@ -198,27 +208,36 @@ export function ViewEditorDialog({
     }
   }
 
+  const triggerNameShake = () => {
+    if (reduceMotion || !nameFieldScope.current) return
+    const s = motionTokens.shift.shake
+    void animateNameField(
+      nameFieldScope.current,
+      { x: [0, -s, s, -0.66 * s, 0.66 * s, -0.33 * s, 0.33 * s, 0] },
+      motionTokens.transition.shake
+    )
+  }
+
   const handleSubmit = async (evt: SyntheticEvent<HTMLFormElement>) => {
     evt.preventDefault()
     if (saving) return
     const trimmed = name.trim()
     if (trimmed.length === 0) {
-      setError(t('viewEditor.validation.nameRequired'))
-      return
-    }
-    if (selectedTemplates.length === 0) {
-      setError(t('viewEditor.validation.templatesRequired'))
+      setNameError(t('viewEditor.validation.nameRequired'))
+      triggerNameShake()
+      nameInputRef.current?.focus()
       return
     }
     const sessionId = editSessionIdRef.current
     setSaving(true)
+    setNameError(null)
     setError(null)
     try {
       if (mode === 'create') {
         const created = createViewInConfig(views, {
           name: trimmed,
-          templates: selectedTemplates,
-          setAsDefault
+          description,
+          templates: selectedTemplates
         })
         const res = await onSaveViews(
           created.views,
@@ -235,8 +254,8 @@ export function ViewEditorDialog({
       } else if (viewId) {
         const updated = updateViewInConfig(views, viewId, {
           name: trimmed,
-          templates: selectedTemplates,
-          setAsDefault
+          description,
+          templates: selectedTemplates
         })
         const res = await onSaveViews(
           updated,
@@ -264,7 +283,7 @@ export function ViewEditorDialog({
 
   return (
     <>
-      <Drawer
+      <Dialog
         open={open}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
@@ -274,137 +293,321 @@ export function ViewEditorDialog({
           }
         }}
       >
-        <DrawerContent
+        <DialogContent
           container={portalContainer ?? null}
           closeLabel={t('actions.close')}
-          maxWidthClassName="max-w-[520px]"
+          maxWidthClassName="max-w-[540px]"
         >
-          <DrawerHeader>
-            <DrawerTitle>
+          <DialogHeader>
+            <DialogTitle>
               {mode === 'edit' ? t('viewEditor.editTitle') : t('viewEditor.createTitle')}
-            </DrawerTitle>
-            <DrawerDescription>{t('viewEditor.description')}</DrawerDescription>
-          </DrawerHeader>
+            </DialogTitle>
+            <DialogDescription>{t('viewEditor.description')}</DialogDescription>
+          </DialogHeader>
 
           <form
             className="flex min-h-0 flex-1 flex-col"
             noValidate
             onSubmit={(evt) => void handleSubmit(evt)}
           >
-            <DrawerBody className="flex flex-col gap-4">
-              {error ? (
-                <p
-                  role="alert"
-                  className="rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3 py-2 text-[12.5px] text-cb-danger"
-                >
-                  {error}
-                </p>
-              ) : null}
+            <DialogBody className="flex flex-col gap-4">
+              <AnimatePresence initial={false}>
+                {error ? (
+                  <motion.div
+                    key="submit-error"
+                    initial={{ height: 0, opacity: 0, filter: motionTokens.blur.disclosure }}
+                    animate={{
+                      height: 'auto',
+                      opacity: 1,
+                      filter: 'blur(0px)',
+                      transitionEnd: { filter: 'none' }
+                    }}
+                    exit={{
+                      height: 0,
+                      opacity: 0,
+                      filter: motionTokens.blur.disclosure,
+                      transition: motionTokens.transition.fade
+                    }}
+                    transition={motionTokens.transition.disclosure}
+                    className="overflow-hidden"
+                  >
+                    <p
+                      role="alert"
+                      className="rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3 py-2 text-cb-body-sm text-cb-danger"
+                    >
+                      {error}
+                    </p>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="cb-view-name" className="text-[12.5px] font-cb-body text-cb-ink">
+                <label htmlFor="cb-view-name" className="text-cb-body-sm font-cb-body text-cb-ink">
                   {t('viewEditor.nameLabel')}
+                  <span
+                    className="ml-1 text-cb-danger"
+                    title={t('recordEditor.requiredBadge')}
+                    aria-hidden="true"
+                  >
+                    *
+                  </span>
                 </label>
-                <Input
-                  id="cb-view-name"
-                  value={name}
-                  placeholder={t('viewEditor.namePlaceholder')}
-                  onChange={(evt) => {
-                    setName(evt.currentTarget.value)
-                    setError(null)
-                  }}
-                />
+                <div ref={nameFieldScope} className="relative flex items-center">
+                  <Input
+                    ref={nameInputRef}
+                    id="cb-view-name"
+                    required
+                    value={name}
+                    placeholder={t('viewEditor.namePlaceholder')}
+                    aria-invalid={nameError ? true : undefined}
+                    aria-describedby={nameError ? 'cb-view-name-error' : undefined}
+                    className={cn(
+                      name.length > 0 && 'pr-8',
+                      nameError && 'border-cb-danger hover:border-cb-danger'
+                    )}
+                    onChange={(evt) => {
+                      setName(evt.currentTarget.value)
+                      setNameError(null)
+                      setError(null)
+                    }}
+                  />
+                  {name.length > 0 && !saving ? (
+                    <Button
+                      animateIcon
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="absolute right-1.5 text-cb-faint hover:text-cb-ink"
+                      aria-label={t('viewEditor.clearName')}
+                      onClick={() => {
+                        setName('')
+                        setNameError(null)
+                        setError(null)
+                        nameInputRef.current?.focus()
+                      }}
+                    >
+                      <X aria-hidden="true" />
+                    </Button>
+                  ) : null}
+                </div>
+                <AnimatePresence initial={false}>
+                  {nameError ? (
+                    <motion.div
+                      key="name-error"
+                      initial={{ height: 0, opacity: 0, filter: motionTokens.blur.icon }}
+                      animate={{
+                        height: 'auto',
+                        opacity: 1,
+                        filter: 'blur(0px)',
+                        transitionEnd: { filter: 'none' }
+                      }}
+                      exit={{
+                        height: 0,
+                        opacity: 0,
+                        filter: motionTokens.blur.icon,
+                        transition: motionTokens.transition.fade
+                      }}
+                      transition={motionTokens.transition.disclosure}
+                      className="overflow-hidden"
+                    >
+                      <p
+                        id="cb-view-name-error"
+                        role="alert"
+                        className="pt-0.5 text-cb-caption-lg text-cb-danger"
+                      >
+                        {nameError}
+                      </p>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="cb-view-desc" className="text-cb-body-sm font-cb-body text-cb-ink">
+                  {t('viewEditor.descLabel')}
+                </label>
+                <div className="relative">
+                  <Textarea
+                    ref={descInputRef}
+                    id="cb-view-desc"
+                    rows={2}
+                    value={description}
+                    placeholder={t('viewEditor.descPlaceholder')}
+                    className={description.length > 0 ? 'min-h-[64px] pr-8' : 'min-h-[64px]'}
+                    onChange={(evt) => {
+                      setDescription(evt.currentTarget.value)
+                      setError(null)
+                    }}
+                  />
+                  {description.length > 0 && !saving ? (
+                    <Button
+                      animateIcon
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="absolute top-1.5 right-1.5 text-cb-faint hover:text-cb-ink"
+                      aria-label={t('viewEditor.clearDesc')}
+                      onClick={() => {
+                        setDescription('')
+                        setError(null)
+                        descInputRef.current?.focus()
+                      }}
+                    >
+                      <X aria-hidden="true" />
+                    </Button>
+                  ) : null}
+                </div>
               </div>
 
               <div className="flex flex-col gap-2">
-                <span className="text-[12.5px] font-cb-body text-cb-ink">
+                <span className="text-cb-body-sm font-cb-body text-cb-ink">
                   {t('viewEditor.templatesLabel')}
                 </span>
                 {templateEntries.length === 0 ? (
-                  <p className="text-[12.5px] text-cb-label">{t('viewEditor.templatesEmpty')}</p>
+                  <p className="text-cb-body-sm text-cb-label">{t('viewEditor.templatesEmpty')}</p>
                 ) : (
-                  <div className="flex flex-col gap-1.5 rounded-cb-card border border-solid border-cb-line bg-cb-subtle/60 p-3">
-                    {templateEntries.map(([tplId, tpl]) => (
-                      <label
-                        key={tplId}
-                        className="flex cursor-pointer items-center justify-between gap-2 text-[13px] text-cb-ink"
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <Checkbox
-                            checked={selectedTemplates.includes(tplId)}
-                            onCheckedChange={() => toggleTemplate(tplId)}
-                          />
-                          <span>{tpl.name}</span>
+                  <PinnedList
+                    onPinnedChange={toggleTemplate}
+                    className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+                  >
+                    <PinnedListPinned className="flex min-h-[156px] flex-col rounded-cb-card border border-solid border-cb-line bg-cb-subtle/50 p-2.5">
+                      <div className="flex items-center justify-between gap-2 px-1 pb-2">
+                        <span className="text-cb-caption-lg font-normal text-cb-label">
+                          {t('viewEditor.pinnedLabel')}
                         </span>
-                        {!tpl.enabled ? (
-                          <Badge variant="neutral" className="h-[20px] px-1.5 text-[10.5px]">
-                            {t('workbench.records.templateBadgeDisabled')}
-                          </Badge>
-                        ) : null}
-                      </label>
-                    ))}
-                  </div>
+                        <span className="rounded-cb-pill bg-cb-soft px-1.5 py-0.5 text-cb-badge font-normal text-cb-accent tabular-nums">
+                          {pinnedEntries.length}
+                        </span>
+                      </div>
+                      <PinnedListItems className="flex flex-1 flex-col gap-1.5">
+                        {pinnedEntries.length === 0 ? (
+                          <div className="flex flex-1 items-center justify-center rounded-cb-control border border-dashed border-cb-line px-3 py-4 text-center text-cb-caption-lg text-cb-faint">
+                            {t('viewEditor.pinnedEmpty')}
+                          </div>
+                        ) : (
+                          pinnedEntries.map(([tplId, tpl]) => (
+                            <PinnedListItem key={tplId} id={tplId} customTrigger>
+                              <PinnedListTrigger
+                                type="button"
+                                aria-pressed={true}
+                                className="group/pin flex w-full items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-line bg-cb-bg px-2.5 py-2 text-left text-cb-body-sm font-normal text-cb-ink shadow-cb-secondary transition-colors outline-none hover:border-cb-accent/40 hover:bg-cb-surface focus-visible:border-cb-accent"
+                              >
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                  <span className="truncate font-normal">{tpl.name}</span>
+                                  {!tpl.enabled ? (
+                                    <Badge
+                                      variant="neutral"
+                                      className="h-cb-badge-md shrink-0 px-1.5 text-cb-badge"
+                                    >
+                                      {t('workbench.records.templateBadgeDisabled')}
+                                    </Badge>
+                                  ) : null}
+                                </span>
+                                <Pin
+                                  className="size-3.5 shrink-0 fill-current text-cb-accent transition-transform duration-200 group-hover/pin:-rotate-12"
+                                  aria-hidden="true"
+                                />
+                              </PinnedListTrigger>
+                            </PinnedListItem>
+                          ))
+                        )}
+                      </PinnedListItems>
+                    </PinnedListPinned>
+
+                    <PinnedListUnpinned className="flex min-h-[156px] flex-col rounded-cb-card border border-solid border-cb-line bg-cb-subtle/30 p-2.5">
+                      <div className="flex items-center justify-between gap-2 px-1 pb-2">
+                        <span className="text-cb-caption-lg font-normal text-cb-label">
+                          {t('viewEditor.unpinnedLabel')}
+                        </span>
+                        <span className="rounded-cb-pill bg-cb-tag px-1.5 py-0.5 text-cb-badge font-normal text-cb-label tabular-nums">
+                          {unpinnedEntries.length}
+                        </span>
+                      </div>
+                      <PinnedListItems className="flex flex-1 flex-col gap-1.5">
+                        {unpinnedEntries.length === 0 ? (
+                          <div className="flex flex-1 items-center justify-center rounded-cb-control border border-dashed border-cb-line px-3 py-4 text-center text-cb-caption-lg text-cb-faint">
+                            {t('viewEditor.unpinnedEmpty')}
+                          </div>
+                        ) : (
+                          unpinnedEntries.map(([tplId, tpl]) => (
+                            <PinnedListItem key={tplId} id={tplId} customTrigger>
+                              <PinnedListTrigger
+                                type="button"
+                                aria-pressed={false}
+                                className="group/pin flex w-full items-center justify-between gap-2 rounded-cb-control border border-solid border-cb-line/80 bg-cb-bg/75 px-2.5 py-2 text-left text-cb-body-sm font-normal text-cb-text transition-colors outline-none hover:border-cb-outline hover:bg-cb-bg hover:text-cb-ink focus-visible:border-cb-accent"
+                              >
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                  <span className="truncate font-normal">{tpl.name}</span>
+                                  {!tpl.enabled ? (
+                                    <Badge
+                                      variant="neutral"
+                                      className="h-cb-badge-md shrink-0 px-1.5 text-cb-badge"
+                                    >
+                                      {t('workbench.records.templateBadgeDisabled')}
+                                    </Badge>
+                                  ) : null}
+                                </span>
+                                <Pin
+                                  className="size-3.5 shrink-0 text-cb-faint opacity-70 transition-[color,opacity,transform] duration-200 group-hover/pin:rotate-12 group-hover/pin:text-cb-accent group-hover/pin:opacity-100"
+                                  aria-hidden="true"
+                                />
+                              </PinnedListTrigger>
+                            </PinnedListItem>
+                          ))
+                        )}
+                      </PinnedListItems>
+                    </PinnedListUnpinned>
+                  </PinnedList>
                 )}
               </div>
+            </DialogBody>
 
-              <label className="inline-flex cursor-pointer items-center gap-2 text-[12.5px] text-cb-text">
-                <Checkbox
-                  checked={setAsDefault}
-                  onCheckedChange={(checked) => setSetAsDefault(checked)}
-                />
-                {t('viewEditor.defaultViewLabel')}
-              </label>
-
+            <DialogFooter
+              className={mode === 'edit' && existingView ? 'justify-between' : undefined}
+            >
               {mode === 'edit' && existingView ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-solid border-cb-line pt-3">
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      disabled={saving || currentViewIndex <= 0}
-                      onClick={() => void handleReorder(-1)}
-                    >
-                      <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-                      {t('viewEditor.moveLeft')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      disabled={saving || currentViewIndex >= views.views.length - 1}
-                      onClick={() => void handleReorder(1)}
-                    >
-                      <ArrowRight data-icon="inline-start" aria-hidden="true" />
-                      {t('viewEditor.moveRight')}
-                    </Button>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    className="text-cb-danger hover:bg-cb-danger-bg hover:text-cb-danger"
-                    disabled={saving}
-                    onClick={() => setConfirmDeleteOpen(true)}
-                  >
-                    <Trash2 data-icon="inline-start" aria-hidden="true" />
-                    {t('actions.deleteView')}
-                  </Button>
-                </div>
+                <Button
+                  animateIcon
+                  type="button"
+                  variant="ghost"
+                  className="text-cb-danger hover:bg-cb-danger-bg hover:text-cb-danger"
+                  disabled={saving}
+                  onClick={() => setConfirmDeleteOpen(true)}
+                >
+                  <Trash2 data-icon="inline-start" aria-hidden="true" />
+                  {t('actions.delete')}
+                </Button>
               ) : null}
-            </DrawerBody>
-
-            <DrawerFooter>
-              <Button type="button" variant="outline" disabled={saving} onClick={requestClose}>
-                {t('actions.cancel')}
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? t('actions.saving') : t('actions.save')}
-              </Button>
-            </DrawerFooter>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="text"
+                  className="px-4"
+                  disabled={saving}
+                  onClick={requestClose}
+                >
+                  {t('actions.cancel')}
+                </Button>
+                <Button
+                  type="submit"
+                  className="px-5"
+                  disabled={saving}
+                  aria-busy={saving || undefined}
+                >
+                  {saving ? (
+                    <LoaderCircle
+                      data-icon="inline-start"
+                      className="size-3.5 motion-safe:animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  {t('actions.save')}
+                </Button>
+              </div>
+            </DialogFooter>
           </form>
-        </DrawerContent>
-      </Drawer>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={discardConfirmOpen} onOpenChange={setDiscardConfirmOpen}>
         <AlertDialogContent container={portalContainer ?? null} initialFocus={keepEditingRef}>
@@ -418,7 +621,8 @@ export function ViewEditorDialog({
             <Button
               ref={keepEditingRef}
               type="button"
-              variant="outline"
+              variant="text"
+              className="px-4"
               onClick={() => {
                 setDiscardConfirmOpen(false)
                 queueMicrotask(() => {
@@ -431,6 +635,7 @@ export function ViewEditorDialog({
             <Button
               type="button"
               variant="destructive"
+              className="px-4"
               onClick={() => {
                 setDiscardConfirmOpen(false)
                 onOpenChange(false)
@@ -453,12 +658,18 @@ export function ViewEditorDialog({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <Button type="button" variant="outline" onClick={() => setConfirmDeleteOpen(false)}>
+            <Button
+              type="button"
+              variant="text"
+              className="px-4"
+              onClick={() => setConfirmDeleteOpen(false)}
+            >
               {t('actions.cancel')}
             </Button>
             <Button
               type="button"
               variant="destructive"
+              className="px-5"
               disabled={saving}
               onClick={() => void handleDelete()}
             >

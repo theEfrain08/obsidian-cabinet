@@ -117,7 +117,7 @@ export function OptionIconView({
       return (
         <span
           className={cn(
-            'inline-flex size-5 shrink-0 items-center justify-center rounded-cb-badge bg-cb-soft px-0.5 text-[11px] font-cb-heading text-cb-accent',
+            'inline-flex size-5 shrink-0 items-center justify-center rounded-cb-badge bg-cb-soft px-0.5 text-cb-caption-sm font-cb-heading text-cb-accent',
             className
           )}
           aria-hidden="true"
@@ -147,7 +147,7 @@ export function OptionIconView({
     return (
       <span
         className={cn(
-          'inline-flex size-5 shrink-0 items-center justify-center rounded-cb-badge bg-cb-tag text-[11px] font-cb-heading text-cb-label',
+          'inline-flex size-5 shrink-0 items-center justify-center rounded-cb-badge bg-cb-tag text-cb-caption-sm font-cb-heading text-cb-label',
           className
         )}
         aria-hidden="true"

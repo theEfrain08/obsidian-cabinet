@@ -1,9 +1,10 @@
+import { AnimateIcon } from '@animate-ui/react/icons'
 import { Drawer as DrawerPrimitive } from '@animate-ui/react/primitives/base-ui/drawer'
 import { useScrollFade } from '@animate-ui/react/primitives/effects/scroll-fade'
-import { X } from 'lucide-react'
 import { useCallback, useRef } from 'react'
 import type { ComponentProps } from 'react'
 
+import { X } from '@/components/animate-ui/icons'
 import { cn } from '@/components/ui/cn'
 
 export function Drawer(props: DrawerPrimitive.Root.Props) {
@@ -55,12 +56,14 @@ export function DrawerContent({
             {children}
           </DrawerPrimitive.Content>
           {showCloseButton ? (
-            <DrawerPrimitive.Close
-              aria-label={closeLabel}
-              className="absolute top-3.5 right-3.5 inline-flex size-7 items-center justify-center rounded-cb-item text-cb-label transition-colors hover:bg-cb-subtle hover:text-cb-ink"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </DrawerPrimitive.Close>
+            <AnimateIcon animateOnHover asChild>
+              <DrawerPrimitive.Close
+                aria-label={closeLabel}
+                className="absolute top-3.5 right-3.5 inline-flex size-7 items-center justify-center rounded-cb-item text-cb-label transition-colors hover:bg-cb-subtle hover:text-cb-ink"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </DrawerPrimitive.Close>
+            </AnimateIcon>
           ) : null}
         </DrawerPrimitive.Popup>
       </DrawerPrimitive.Viewport>
@@ -86,7 +89,7 @@ export function DrawerTitle({ className, ...props }: DrawerPrimitive.Title.Props
     <DrawerPrimitive.Title
       data-slot="drawer-title"
       className={cn(
-        'text-[17px] leading-snug font-cb-heading tracking-[-0.01em] text-cb-ink',
+        'text-cb-title-lg leading-snug font-cb-heading tracking-[-0.01em] text-cb-ink',
         className
       )}
       {...props}
@@ -98,7 +101,7 @@ export function DrawerDescription({ className, ...props }: DrawerPrimitive.Descr
   return (
     <DrawerPrimitive.Description
       data-slot="drawer-description"
-      className={cn('text-[12.5px] leading-relaxed text-cb-label', className)}
+      className={cn('text-cb-body-sm leading-relaxed text-cb-label', className)}
       {...props}
     />
   )

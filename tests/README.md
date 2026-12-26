@@ -39,7 +39,7 @@ Name each test after the condition that triggers the behavior and the observable
 
 ### Test data
 
-- The [sample record](fixtures/examples/records/7f3a9c2d84b6.md) uses template `t2` from the [schema](fixtures/examples/_config/schema.json) and appears in the [Cloud Services view](fixtures/examples/_config/views.json). Its ciphertext is a placeholder. These three files support [parsing tests](fixtures/examples.ts). They lack the key and settings required to open a data directory.
+- The [sample record](fixtures/examples/records/7f3a9c2d84b6.md) uses template `t2` from the [schema](fixtures/examples/_config/schema.json) and appears in the [Cloud Services view](fixtures/examples/_config/views.json). Its ciphertext is a placeholder. These three files support [parsing tests](fixtures/examples.ts). They lack the key and settings required to open a storage directory.
 - For read and write tests, use the [Obsidian stub](fixtures/obsidian-stub.ts) to create an in-memory vault and a separate `SecretStorage` instance. Initialize the directory with `initializeDataDirectory`. Use only fictional records and credentials. Open panes with the [workbench helpers](workbench/fixtures.ts) and clear window state after each test.
 - For concurrency tests, use [`createDeferred`](fixtures/plugin.ts) to pause a read or commit. Trigger an external edit, lock the session, or switch directories before resuming the operation. Check the file contents, the current view, and the result of the delayed operation. Avoid fixed delays that assume a particular execution order.
 

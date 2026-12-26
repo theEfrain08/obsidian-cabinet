@@ -1,3 +1,4 @@
+import { AnimateIcon } from '@animate-ui/react/icons'
 import { ContextMenu as ContextMenuPrimitive } from '@animate-ui/react/primitives/base-ui/context-menu'
 import type { ComponentProps } from 'react'
 
@@ -28,7 +29,7 @@ export function ContextMenuContent({
         <ContextMenuPrimitive.Popup
           data-slot="context-menu-content"
           className={cn(
-            'relative min-w-[180px] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-solid border-cb-line/80 bg-cb-bg/75 p-1.5 text-cb-text shadow-cb-pop outline-none before:pointer-events-none before:absolute before:inset-0 before:-z-2 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 data-closed:overflow-hidden',
+            'relative min-w-cb-menu origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-solid border-cb-line/80 bg-cb-bg/75 p-1.5 text-cb-text shadow-cb-pop outline-none before:pointer-events-none before:absolute before:inset-0 before:-z-2 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 data-closed:overflow-hidden',
             className
           )}
           {...props}
@@ -46,16 +47,18 @@ export function ContextMenuItem({
   ...props
 }: ContextMenuPrimitive.Item.Props & { readonly variant?: 'default' | 'destructive' }) {
   return (
-    <ContextMenuPrimitive.Item
-      data-slot="context-menu-item"
-      className={cn(
-        MENU_ITEM_CLASS,
-        variant === 'destructive' &&
-          'text-cb-danger data-highlighted:bg-cb-danger-bg data-highlighted:text-cb-danger',
-        className
-      )}
-      {...props}
-    />
+    <AnimateIcon animateOnHover asChild>
+      <ContextMenuPrimitive.Item
+        data-slot="context-menu-item"
+        className={cn(
+          MENU_ITEM_CLASS,
+          variant === 'destructive' &&
+            'text-cb-danger data-highlighted:bg-cb-danger-bg data-highlighted:text-cb-danger',
+          className
+        )}
+        {...props}
+      />
+    </AnimateIcon>
   )
 }
 

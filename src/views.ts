@@ -599,6 +599,7 @@ export function createViewInConfig(
   views: ViewsConfig,
   input: {
     readonly name: string
+    readonly description?: string
     readonly templates: readonly string[]
     readonly setAsDefault?: boolean
   }
@@ -606,9 +607,11 @@ export function createViewInConfig(
   const existingIds = new Set(views.views.map((view) => view.id))
   existingIds.add(ALL_RECORDS_VIEW_ID)
   const viewId = generateSchemaEntityId('v', existingIds)
+  const trimmedDescription = input.description?.trim()
   const nextView: ViewConfig = {
     id: viewId,
     name: input.name.trim(),
+    ...(trimmedDescription ? { description: trimmedDescription } : {}),
     templates: [...new Set(input.templates)],
     tables: {}
   }
@@ -627,6 +630,7 @@ export function updateViewInConfig(
   viewId: string,
   input: {
     readonly name: string
+    readonly description?: string
     readonly templates: readonly string[]
     readonly setAsDefault?: boolean
   }
@@ -641,11 +645,15 @@ export function updateViewInConfig(
         nextTables[tplId] = layout
       }
     }
+    const nextDescription =
+      input.description === undefined ? view.description : input.description.trim() || undefined
     return {
-      ...view,
+      id: view.id,
       name: input.name.trim(),
+      ...(nextDescription !== undefined ? { description: nextDescription } : {}),
       templates: nextTemplates,
-      tables: nextTables
+      tables: nextTables,
+      ...(view.merged !== undefined ? { merged: view.merged } : {})
     }
   })
 
@@ -733,5 +741,17 @@ export function reorderViewsInConfig(
   return {
     ...views,
     views: copy
+  }
+}
+
+export function setDefaultViewInConfig(views: ViewsConfig, viewId: string): ViewsConfig {
+  const target =
+    viewId === ALL_RECORDS_VIEW_ID || views.views.some((view) => view.id === viewId)
+      ? viewId
+      : ALL_RECORDS_VIEW_ID
+  if ((views.defaultView ?? ALL_RECORDS_VIEW_ID) === target) return views
+  return {
+    ...views,
+    defaultView: target
   }
 }

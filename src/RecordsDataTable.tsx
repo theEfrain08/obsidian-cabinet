@@ -8,25 +8,30 @@ import {
 } from '@tanstack/react-table'
 import type { ColumnDef, ColumnSizingState } from '@tanstack/react-table'
 import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  Columns3,
-  Copy,
-  FileText,
-  Filter,
-  Info,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Trash2,
-  X
+  ArrowDown as SortArrowDown,
+  ArrowUp as SortArrowUp,
+  ArrowUpDown as SortArrowUpDown,
+  Info
 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Columns3,
+  Copy,
+  Ellipsis,
+  FileText,
+  Filter,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+  X
+} from '@/components/animate-ui/icons'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/components/ui/cn'
@@ -77,7 +82,7 @@ const TABLE_FEATURES = tableFeatures({
   columnResizingFeature
 })
 
-const POPOVER_SELECT_CLASS = 'h-8 w-full text-[12.5px]'
+const POPOVER_SELECT_CLASS = 'h-8 w-full text-cb-body-sm'
 
 export interface IndexedTableRecord {
   readonly record: ParsedRecord
@@ -146,7 +151,7 @@ function RecordIdCell({
     return (
       <span
         className={cn(
-          'block max-w-full truncate font-cb-mono text-[11.5px] text-cb-faint tabular-nums',
+          'block max-w-full truncate font-cb-mono text-cb-caption text-cb-faint tabular-nums',
           isSelected && 'text-cb-accent'
         )}
       >
@@ -163,7 +168,7 @@ function RecordIdCell({
       aria-label={ariaLabel}
       aria-pressed={isSelected}
       className={cn(
-        'max-w-full truncate font-cb-mono text-[12px] font-normal text-cb-label tabular-nums hover:text-cb-accent hover:underline',
+        'max-w-full truncate font-cb-mono text-cb-caption-lg font-normal text-cb-label tabular-nums hover:text-cb-accent hover:underline',
         isSelected && 'font-cb-heading text-cb-accent'
       )}
       onClick={(event) => {
@@ -178,7 +183,7 @@ function RecordIdCell({
 
 function RecordTemplateCell({ name }: { readonly name: string }) {
   return (
-    <Badge variant="neutral" className="h-[20px] px-1.5 text-[10.5px]">
+    <Badge variant="neutral" className="h-cb-badge-md px-1.5 text-cb-badge">
       {name}
     </Badge>
   )
@@ -219,7 +224,7 @@ function RecordDataCell({
     }
     if (cell.status === 'conflict') {
       return (
-        <Badge variant="destructive" className="h-[20px] px-1.5 text-[10.5px]">
+        <Badge variant="destructive" className="h-cb-badge-md px-1.5 text-cb-badge">
           {conflictLabel}
         </Badge>
       )
@@ -228,7 +233,7 @@ function RecordDataCell({
       return (
         <span className="inline-flex items-center gap-1.5">
           <span className="font-cb-mono text-cb-label">{encryptedMask}</span>
-          <Badge variant="warn" className="h-[20px] px-1.5 text-[10.5px]">
+          <Badge variant="warn" className="h-cb-badge-md px-1.5 text-cb-badge">
             {pendingLabel}
           </Badge>
         </span>
@@ -250,7 +255,7 @@ function RecordDataCell({
                 key={val}
                 variant="soft"
                 className={cn(
-                  'h-[20px] px-1.5 text-[10.5px]',
+                  'h-cb-badge-md px-1.5 text-cb-badge',
                   matched?.color ? OPTION_COLOR_BADGE_CLASSES[matched.color] : undefined
                 )}
               >
@@ -306,7 +311,7 @@ function RecordDataCell({
       aria-label={ariaLabel}
       aria-pressed={isSelected}
       className={cn(
-        'inline-flex max-w-full min-w-0 items-center justify-start gap-1.5 text-left text-[13px] font-cb-body text-cb-ink transition-colors hover:text-cb-accent',
+        'inline-flex max-w-full min-w-0 items-center justify-start gap-1.5 text-left text-cb-body font-cb-body text-cb-ink transition-colors hover:text-cb-accent',
         isSelected && 'font-cb-heading text-cb-accent'
       )}
       onClick={(event) => {
@@ -357,7 +362,7 @@ function AliasTooltipButton({
                 <span className="font-cb-heading text-cb-ink">{alias.label}</span>
               </div>
               {alias.description ? (
-                <p className="text-[11px] text-cb-label">{alias.description}</p>
+                <p className="text-cb-caption-sm text-cb-label">{alias.description}</p>
               ) : null}
             </div>
           ))}
@@ -1088,19 +1093,20 @@ export function RecordsDataTable({
         {/* Elevated template card header */}
         <div className="flex min-h-[54px] flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-solid border-cb-line/70 px-5 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <h2 className="flex min-w-0 items-center gap-2 truncate text-[15px] font-cb-heading tracking-tight text-cb-ink tabular-nums">
+            <h2 className="flex min-w-0 items-center gap-2 truncate text-cb-title-sm font-cb-heading tracking-tight text-cb-ink tabular-nums">
               <span className="truncate">{title}</span>
               <span className="sr-only">{' · '}</span>
-              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-cb-pill bg-cb-subtle px-1.5 text-[11.5px] font-cb-body text-cb-label">
+              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-cb-pill bg-cb-subtle px-1.5 text-cb-caption font-cb-body text-cb-label">
                 {visibleRows.length}
               </span>
             </h2>
             {onQuickCreate ? (
               <Button
+                animateIcon
                 type="button"
                 variant="ghost"
                 size="xs"
-                className="h-7 rounded-[7px] px-2 text-cb-label hover:bg-cb-subtle hover:text-cb-ink"
+                className="h-7 rounded-cb-tool px-2 text-cb-label hover:bg-cb-subtle hover:text-cb-ink"
                 onClick={onQuickCreate}
               >
                 <Plus data-icon="inline-start" aria-hidden="true" />
@@ -1113,6 +1119,7 @@ export function RecordsDataTable({
             {filterableColumns.length > 0 ? (
               <Popover>
                 <PopoverTrigger
+                  animateIcon
                   className={cn(
                     buttonVariants({ variant: 'ghost', size: 'xs' }),
                     'text-cb-label hover:text-cb-ink',
@@ -1122,7 +1129,10 @@ export function RecordsDataTable({
                   <Filter className="size-3" aria-hidden="true" />
                   {t('actions.filter')}
                   {activeFilterEntries.length > 0 ? (
-                    <Badge variant="soft" className="ml-0.5 h-[16px] px-1 text-[10px] tabular-nums">
+                    <Badge
+                      variant="soft"
+                      className="ml-0.5 h-cb-badge-xs px-1 text-cb-badge-sm tabular-nums"
+                    >
                       {activeFilterEntries.length}
                     </Badge>
                   ) : null}
@@ -1130,7 +1140,7 @@ export function RecordsDataTable({
                 <PopoverContent container={portalContainer ?? null} className="w-[272px]">
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12px] font-cb-heading text-cb-ink">
+                      <span className="text-cb-caption-lg font-cb-heading text-cb-ink">
                         {t('workbench.table.filterTitle')}
                       </span>
                       {activeFilterEntries.length > 0 ? (
@@ -1145,7 +1155,7 @@ export function RecordsDataTable({
                       ) : null}
                     </div>
                     <div className="flex flex-col gap-2">
-                      <div className="flex flex-col gap-1 text-[11.5px] text-cb-label">
+                      <div className="flex flex-col gap-1 text-cb-caption text-cb-label">
                         <span aria-hidden="true">{t('workbench.table.filterFieldAria')}</span>
                         <Select
                           aria-label={t('workbench.table.filterFieldAria')}
@@ -1158,7 +1168,7 @@ export function RecordsDataTable({
                           }))}
                         />
                       </div>
-                      <div className="flex flex-col gap-1 text-[11.5px] text-cb-label">
+                      <div className="flex flex-col gap-1 text-cb-caption text-cb-label">
                         <span aria-hidden="true">{t('workbench.table.filterValueAria')}</span>
                         <Select
                           aria-label={t('workbench.table.filterValueAria')}
@@ -1214,6 +1224,7 @@ export function RecordsDataTable({
 
             <Popover>
               <PopoverTrigger
+                animateIcon
                 className={cn(
                   buttonVariants({ variant: 'ghost', size: 'xs' }),
                   'text-cb-label hover:text-cb-ink',
@@ -1223,7 +1234,10 @@ export function RecordsDataTable({
                 <ArrowUpDown className="size-3" aria-hidden="true" />
                 {t('workbench.table.sortButton')}
                 {activeSortRules.length > 0 ? (
-                  <Badge variant="soft" className="ml-0.5 h-[16px] px-1 text-[10px] tabular-nums">
+                  <Badge
+                    variant="soft"
+                    className="ml-0.5 h-cb-badge-xs px-1 text-cb-badge-sm tabular-nums"
+                  >
                     {activeSortRules.length}
                   </Badge>
                 ) : null}
@@ -1231,7 +1245,7 @@ export function RecordsDataTable({
               <PopoverContent container={portalContainer ?? null} className="w-[296px]">
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] font-cb-heading text-cb-ink">
+                    <span className="text-cb-caption-lg font-cb-heading text-cb-ink">
                       {t('workbench.table.sortTitle')}
                     </span>
                     {activeSortRules.length > 0 ? (
@@ -1246,7 +1260,9 @@ export function RecordsDataTable({
                     ) : null}
                   </div>
                   {activeSortRules.length === 0 ? (
-                    <p className="text-[12px] text-cb-label">{t('workbench.table.sortEmpty')}</p>
+                    <p className="text-cb-caption-lg text-cb-label">
+                      {t('workbench.table.sortEmpty')}
+                    </p>
                   ) : (
                     <div className="flex flex-col gap-1.5">
                       {activeSortRules.map((rule, idx) => (
@@ -1254,11 +1270,11 @@ export function RecordsDataTable({
                           <Badge
                             variant="neutral"
                             aria-label={t('workbench.table.sortPriorityAria', { index: idx + 1 })}
-                            className="h-[20px] px-1.5 font-cb-mono text-[10.5px] tabular-nums"
+                            className="h-cb-badge-md px-1.5 font-cb-mono text-cb-badge tabular-nums"
                           >
                             {idx + 1}
                           </Badge>
-                          <span className="min-w-0 flex-1 truncate text-[12px] text-cb-ink">
+                          <span className="min-w-0 flex-1 truncate text-cb-caption-lg text-cb-ink">
                             {sortableLabelById.get(rule.field) ?? rule.field}
                           </span>
                           <Button
@@ -1273,6 +1289,7 @@ export function RecordsDataTable({
                               : t('workbench.table.sortDesc')}
                           </Button>
                           <Button
+                            animateIcon
                             type="button"
                             variant="ghost"
                             size="icon-xs"
@@ -1283,6 +1300,7 @@ export function RecordsDataTable({
                             <ArrowUp aria-hidden="true" />
                           </Button>
                           <Button
+                            animateIcon
                             type="button"
                             variant="ghost"
                             size="icon-xs"
@@ -1293,6 +1311,7 @@ export function RecordsDataTable({
                             <ArrowDown aria-hidden="true" />
                           </Button>
                           <Button
+                            animateIcon
                             type="button"
                             variant="ghost"
                             size="icon-xs"
@@ -1347,6 +1366,7 @@ export function RecordsDataTable({
 
             <Popover>
               <PopoverTrigger
+                animateIcon
                 className={cn(
                   buttonVariants({ variant: 'ghost', size: 'xs' }),
                   'text-cb-label hover:text-cb-ink'
@@ -1358,10 +1378,11 @@ export function RecordsDataTable({
               <PopoverContent container={portalContainer ?? null} className="w-[260px]">
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] font-cb-heading text-cb-ink">
+                    <span className="text-cb-caption-lg font-cb-heading text-cb-ink">
                       {t('workbench.table.columnsTitle')}
                     </span>
                     <Button
+                      animateIcon
                       type="button"
                       variant="ghost"
                       size="xs"
@@ -1392,6 +1413,7 @@ export function RecordsDataTable({
                           {isVisible ? (
                             <div className="flex items-center gap-0.5">
                               <Button
+                                animateIcon
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
@@ -1402,6 +1424,7 @@ export function RecordsDataTable({
                                 <ArrowUp aria-hidden="true" />
                               </Button>
                               <Button
+                                animateIcon
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
@@ -1424,13 +1447,14 @@ export function RecordsDataTable({
             {canRemoveTemplate && onRemoveTemplate ? (
               <Menu>
                 <MenuTrigger
+                  animateIcon
                   aria-label={t('workbench.table.tableActionsAria')}
                   className={cn(
                     buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
                     'text-cb-label hover:text-cb-ink'
                   )}
                 >
-                  <MoreHorizontal className="size-3.5" aria-hidden="true" />
+                  <Ellipsis animation="pulse" className="size-3.5" aria-hidden="true" />
                 </MenuTrigger>
                 <MenuContent container={portalContainer ?? null}>
                   <MenuItem variant="destructive" onClick={onRemoveTemplate}>
@@ -1452,6 +1476,7 @@ export function RecordsDataTable({
               return (
                 <Button
                   key={fieldId}
+                  animateIcon
                   type="button"
                   variant="outline"
                   size="xs"
@@ -1536,7 +1561,7 @@ export function RecordsDataTable({
                               : undefined
                         }
                         style={{ width: liveWidth }}
-                        className="relative border-b border-solid border-cb-line/70 px-3 text-left text-[12px] font-medium text-cb-faint select-none first:pl-5 last:pr-5"
+                        className="relative border-b border-solid border-cb-line/70 px-3 text-left text-cb-caption-lg font-medium text-cb-faint select-none first:pl-5 last:pr-5"
                       >
                         <div className="flex min-h-10 items-center gap-1">
                           {isSortable ? (
@@ -1545,24 +1570,24 @@ export function RecordsDataTable({
                               // oxlint-disable-next-line jsx-a11y/role-supports-aria-props
                               aria-description={t('workbench.table.sortableDescription')}
                               className={cn(
-                                'inline-flex min-w-0 flex-1 items-center justify-start gap-1 truncate py-1 text-left text-[12px] font-medium text-cb-faint transition-colors hover:text-cb-ink',
+                                'inline-flex min-w-0 flex-1 items-center justify-start gap-1 truncate py-1 text-left text-cb-caption-lg font-medium text-cb-faint transition-colors hover:text-cb-ink',
                                 sortDir !== null && 'font-cb-heading text-cb-ink'
                               )}
                               onClick={(evt) => handleToggleSort(colId, colLabel, evt.shiftKey)}
                             >
                               <span className="truncate">{colLabel}</span>
                               {sortDir === 'asc' ? (
-                                <ArrowUp
+                                <SortArrowUp
                                   className="size-3 shrink-0 text-cb-accent"
                                   aria-hidden="true"
                                 />
                               ) : sortDir === 'desc' ? (
-                                <ArrowDown
+                                <SortArrowDown
                                   className="size-3 shrink-0 text-cb-accent"
                                   aria-hidden="true"
                                 />
                               ) : (
-                                <ArrowUpDown
+                                <SortArrowUpDown
                                   className="cb-sort-idle-icon size-3 shrink-0"
                                   aria-hidden="true"
                                 />
@@ -1572,7 +1597,7 @@ export function RecordsDataTable({
                                   aria-label={t('workbench.table.sortPriorityAria', {
                                     index: sortIdx + 1
                                   })}
-                                  className="inline-flex h-[15px] min-w-[15px] shrink-0 items-center justify-center rounded-cb-pill bg-cb-soft px-1 font-cb-mono text-[10px] text-cb-accent tabular-nums"
+                                  className="inline-flex h-[15px] min-w-[15px] shrink-0 items-center justify-center rounded-cb-pill bg-cb-soft px-1 font-cb-mono text-cb-badge-sm text-cb-accent tabular-nums"
                                 >
                                   {sortIdx + 1}
                                 </span>
@@ -1637,7 +1662,7 @@ export function RecordsDataTable({
                         <tr onContextMenu={(evt) => evt.stopPropagation()}>
                           <td
                             colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                            className="px-5 py-12 text-center text-[13px] text-cb-faint"
+                            className="px-5 py-12 text-center text-cb-body text-cb-faint"
                           >
                             {searchQuery.trim() || hasColumnFilters
                               ? t('workbench.table.emptyTable')
@@ -1690,7 +1715,7 @@ export function RecordsDataTable({
                                   // oxlint-disable-next-line jsx-a11y/control-has-associated-label
                                   <td
                                     key={cell.id}
-                                    className="h-13 overflow-hidden border-b border-solid border-cb-line/55 px-3 py-2 text-[13.5px] text-cb-ink group-last/row:border-b-0 first:pl-5 last:pr-5"
+                                    className="h-13 overflow-hidden border-b border-solid border-cb-line/55 px-3 py-2 text-cb-body-lg text-cb-ink group-last/row:border-b-0 first:pl-5 last:pr-5"
                                   >
                                     <table.FlexRender cell={cell} />
                                   </td>
@@ -1764,7 +1789,7 @@ export function RecordsDataTable({
                   <tr>
                     <td
                       colSpan={Math.max(1, table.getAllLeafColumns().length)}
-                      className="px-5 py-12 text-center text-[13px] text-cb-faint"
+                      className="px-5 py-12 text-center text-cb-body text-cb-faint"
                     >
                       {searchQuery.trim() || hasColumnFilters
                         ? t('workbench.table.emptyTable')
@@ -1814,7 +1839,7 @@ export function RecordsDataTable({
                             // oxlint-disable-next-line jsx-a11y/control-has-associated-label
                             <td
                               key={cell.id}
-                              className="h-13 overflow-hidden border-b border-solid border-cb-line/55 px-3 py-2 text-[13.5px] text-cb-ink group-last/row:border-b-0 first:pl-5 last:pr-5"
+                              className="h-13 overflow-hidden border-b border-solid border-cb-line/55 px-3 py-2 text-cb-body-lg text-cb-ink group-last/row:border-b-0 first:pl-5 last:pr-5"
                             >
                               <table.FlexRender cell={cell} />
                             </td>

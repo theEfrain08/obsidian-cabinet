@@ -559,7 +559,7 @@ export async function inspectDataDirectory(
       kind: 'corrupt-or-partial',
       rootDir,
       reason: 'invalid-path',
-      detail: 'Data directory path must be a non-empty vault-relative path without "..".'
+      detail: 'Storage directory path must be a non-empty vault-relative path without "..".'
     }
   }
   const paths = directoryPaths(normalizedRoot)
@@ -1168,6 +1168,7 @@ function mergeViewAst(
   return mergeManagedObject(existing, [
     ['id', jsValueToJsonAst(view.id)],
     ['name', jsValueToJsonAst(view.name)],
+    ['description', optAst(view.description)],
     ['templates', jsValueToJsonAst(view.templates)],
     ['tables', tablesNode],
     ['merged', mergedNode]

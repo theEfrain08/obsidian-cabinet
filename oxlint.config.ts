@@ -40,7 +40,20 @@ export default defineConfig({
   },
   settings: {
     'better-tailwindcss': {
-      entryPoint: './src/styles/main.css'
+      entryPoint: './src/styles/main.css',
+      selectors: {
+        extends: [
+          // Settings uses React.createElement as h instead of JSX.
+          {
+            kind: 'callee',
+            name: '^h$',
+            targetArgument: 1,
+            match: [{ type: 'objectValues', path: '^className$' }]
+          },
+          { kind: 'variable', name: '^[A-Z_]+_CLASS$', match: [{ type: 'strings' }] },
+          { kind: 'attribute', name: '^(maxWidth|indicator)ClassName$' }
+        ]
+      }
     },
     react: {
       version: '19'
@@ -118,7 +131,7 @@ export default defineConfig({
       }
     },
     {
-      files: ['src/components/ui/**/*.{ts,tsx}'],
+      files: ['src/components/ui/**/*.{ts,tsx}', 'src/components/animate-ui/**/*.{ts,tsx}'],
       rules: {
         'no-restricted-imports': [
           'error',
@@ -130,6 +143,7 @@ export default defineConfig({
                   '../**',
                   '**/../**',
                   '!@/components/ui/**',
+                  '!@/components/animate-ui/**',
                   '!../ui/**',
                   '!../../components/ui/**'
                 ],

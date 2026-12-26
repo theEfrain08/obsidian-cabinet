@@ -56,7 +56,7 @@ export function CabinetToastViewport({
                     : 'border-cb-line'
               )}
             >
-              <ToastPrimitive.Content className="flex items-center gap-2.5 px-3.5 py-2.5 text-[12.5px]">
+              <ToastPrimitive.Content className="flex items-center gap-2.5 px-3.5 py-2.5 text-cb-body-sm">
                 <span data-slot="toast-icon" className="inline-flex shrink-0 items-center">
                   {icon}
                 </span>
@@ -67,7 +67,7 @@ export function CabinetToastViewport({
                     </ToastPrimitive.Title>
                   ) : null}
                   {toast.description ? (
-                    <ToastPrimitive.Description className="text-[12px] text-cb-label">
+                    <ToastPrimitive.Description className="text-cb-caption-lg text-cb-label">
                       {toast.description}
                     </ToastPrimitive.Description>
                   ) : null}

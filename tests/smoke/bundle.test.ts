@@ -331,7 +331,7 @@ describe('Offline release bundle', () => {
     expect(code.length).toBeGreaterThan(0)
     verifyRuntimeSource(code)
     expect(code).toContain(zhCNLocale.workbench.directoryCard.title)
-    expect(code).toContain('Data directory status')
+    expect(code).toContain('Storage directory status')
     expect(code).not.toContain('import("node:child_process")')
     expect(code).not.toContain("import('node:child_process')")
     expect(code).toMatch(/require\(["']node:child_process["']\)/)
@@ -404,7 +404,7 @@ describe('Offline release bundle', () => {
       expect(secondView.contentEl.classList.contains('cb-view-content')).toBe(true)
 
       await waitFor(() => {
-        expect(firstView.contentEl.textContent).toContain('Data directory status')
+        expect(firstView.contentEl.textContent).toContain('Storage directory status')
         expect(firstView.contentEl.textContent).toContain('New directory')
       })
 

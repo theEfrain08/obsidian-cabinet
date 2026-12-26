@@ -95,17 +95,17 @@
       "unauthorized": "Device not authorized"
     },
     "directoryCard": {
-      "title": "Data directory status",
+      "title": "Storage directory status",
       "descUnconfigured": "Enter a path relative to the vault root, such as Cabinet.",
       "descLoading": "Validating directory structure and key metadata…",
-      "descError": "Check or switch the data directory in Settings.",
+      "descError": "Check or switch the storage directory in Settings.",
       "newDirectory": "New directory",
       "newDirectoryHint": "Enter a path to an empty or new folder, then confirm to initialize it.",
       "existingDirectory": "Existing directory",
       "existingDirectoryHint": "Enter the path to the Cabinet folder containing _config and records.",
       "checkingDir": "Checking directory: {{path}}",
       "targetDirLabel": "Target directory",
-      "mountFailedFallback": "Unable to mount this data directory."
+      "mountFailedFallback": "Unable to mount this storage directory."
     },
     "records": {
       "allTemplates": "All records",
@@ -167,7 +167,9 @@
       "emptyViewDescription": "Edit this view to select one or more templates.",
       "savedHiddenNotice": "Saved record {{id}} is hidden by the active filter or search.",
       "filterPrunedNotice": "Cleared filters for fields removed from the template.",
-      "mergedTableTitle": "Merged"
+      "mergedTableTitle": "Merged",
+      "defaultViewSet": "Set \"{{name}}\" as default view",
+      "defaultViewCleared": "Cleared default view"
     },
     "table": {
       "idColumn": "ID",
@@ -203,19 +205,27 @@
   "viewEditor": {
     "createTitle": "New view",
     "editTitle": "Edit view",
-    "description": "Choose which templates to include. Search, filters and temporary merges apply to this pane only.",
-    "nameLabel": "View name",
-    "namePlaceholder": "Example: Cloud Services",
-    "templatesLabel": "Templates in view",
+    "description": "Configure this tab's name, description, and included templates",
+    "nameLabel": "Name",
+    "namePlaceholder": "Enter view name",
+    "clearName": "Clear name",
+    "descLabel": "Description",
+    "descPlaceholder": "Enter view description",
+    "clearDesc": "Clear description",
+    "templatesLabel": "Included templates",
+    "pinnedLabel": "Included",
+    "unpinnedLabel": "Available",
+    "pinnedEmpty": "Click a template to include",
+    "unpinnedEmpty": "All templates included",
     "templatesEmpty": "No templates available yet.",
-    "defaultViewLabel": "Set as default view for this directory",
+    "defaultViewLabel": "Set as default view",
+    "unsetDefaultViewLabel": "Remove as default view",
     "moveLeft": "Move tab left",
     "moveRight": "Move tab right",
     "deleteConfirmTitle": "Delete view \"{{name}}\"?",
     "deleteConfirmDescription": "Deleting this view keeps all templates and records intact.",
     "validation": {
-      "nameRequired": "Enter a view name.",
-      "templatesRequired": "Select at least one template."
+      "nameRequired": "Enter a view name"
     }
   },
   "templateBuilder": {
@@ -295,7 +305,7 @@
   },
   "configManager": {
     "title": "Config library",
-    "description": "Manage templates, shared fields, option lists, and portable local icons for this data directory.",
+    "description": "Manage templates, shared fields, option lists, and portable local icons for this storage directory.",
     "tabs": {
       "templates": "Templates",
       "fields": "Field library",
@@ -493,24 +503,24 @@
   "settings": {
     "header": {
       "title": "Backup & migration",
-      "description": "Manage the Cabinet data directory, display language, system authentication, and recovery credential. Revealed credentials automatically hide when leaving Settings.",
+      "description": "Manage the Cabinet storage directory, display language, system authentication, and recovery credential. Revealed credentials automatically hide when leaving Settings.",
       "authorized": "Device authorized",
       "unauthorized": "Device not authorized",
       "unmounted": "Not mounted"
     },
     "directory": {
-      "title": "Data directory",
+      "title": "Storage directory",
       "description": "Enter a folder path relative to the current vault root. Typing or opening Settings never triggers recovery prompts or writes files automatically.",
       "pathLabel": "Vault-relative directory path",
       "pathPlaceholder": "Example: Cabinet",
       "confirmButton": "Use this directory",
       "checkingButton": "Checking…",
       "emptyBanner": "Directory \"{{path}}\" is empty and no files have been written. Confirm whether to initialize it.",
-      "switchedBanner": "Switched to Cabinet data directory: {{path}}",
-      "initPrompt": "Initialize a Cabinet data directory at \"{{path}}\"? Cabinet will create _config/ and records/ and store the recovery credential only on this device.",
+      "switchedBanner": "Switched to Cabinet storage directory: {{path}}",
+      "initPrompt": "Initialize a Cabinet storage directory at \"{{path}}\"? Cabinet will create _config/ and records/ and store the recovery credential only on this device.",
       "initButton": "Initialize new Cabinet directory",
       "initWithPresetsLabel": "Include starter presets (Login Account, Email Account, Access Key) in the current display language",
-      "initSuccess": "Initialized Cabinet data directory: {{path}}. The recovery credential is stored in your local keychain and can be revealed or backed up below.",
+      "initSuccess": "Initialized Cabinet storage directory: {{path}}. The recovery credential is stored in your local keychain and can be revealed or backed up below.",
       "initFailed": "Failed to initialize directory.",
       "deviceAuthFailed": "Directory files were created, but saving or verifying local device authorization failed. Authorization is NOT active on this device.",
       "inspectFailed": "Failed to inspect directory.",
@@ -519,19 +529,19 @@
     },
     "language": {
       "title": "Language",
-      "description": "Choose the display language stored with the current Cabinet data directory.",
+      "description": "Choose the display language stored with the current Cabinet storage directory.",
       "label": "Display language",
       "options": {
         "auto": "Follow Obsidian",
         "zhCN": "简体中文",
         "en": "English"
       },
-      "unmountedHint": "Select and confirm a Cabinet data directory above to persist a language preference.",
+      "unmountedHint": "Select and confirm a Cabinet storage directory above to persist a language preference.",
       "activeDisplay": "Active language: {{language}}",
       "saving": "Saving language preference…",
       "savedNotice": "Language preference saved.",
       "errors": {
-        "noDirectory": "Select a valid Cabinet data directory first.",
+        "noDirectory": "Select a valid Cabinet storage directory first.",
         "conflict": "Directory settings changed externally before saving. Reload the directory and try again.",
         "stale": "Directory state changed before the language setting finished saving. Try again.",
         "persistFailed": "Failed to save language preference; previous setting was kept."
@@ -542,7 +552,7 @@
       "description": "When enabled, local system authentication is required before viewing sensitive fields or revealing the recovery credential in the current workbench session.",
       "switchLabel": "Enable viewing verification",
       "hintReady": "Changing this toggle requires completing one system authentication check.",
-      "hintUnmounted": "Select and confirm a valid Cabinet data directory above first.",
+      "hintUnmounted": "Select and confirm a valid Cabinet storage directory above first.",
       "probing": "Checking system authentication capability on this device…",
       "unsupportedNotice": "System authentication is not available on this device, so the toggle is hidden.",
       "unsupportedOsTitle": "Viewing verification is enabled for this directory",
@@ -553,7 +563,7 @@
       "disabledBanner": "Disabled system authentication for this directory.",
       "disabledAfterRecoveryBanner": "Disabled viewing verification for this directory. Files remain encrypted on disk.",
       "keptAfterRecoveryBanner": "Kept system authentication enabled for this directory.",
-      "noDirectoryBanner": "Select a valid Cabinet data directory first.",
+      "noDirectoryBanner": "Select a valid Cabinet storage directory first.",
       "persistFailedBanner": "Failed to save settings; previous settings were kept.",
       "persistFailedDetailBanner": "Failed to save settings: {{detail}}",
       "updateFailedBanner": "Failed to update system authentication setting; previous settings were kept.",
@@ -574,7 +584,7 @@
       "inputPlaceholder": "{{prefix}}-XXXX-XXXX-…",
       "recoverButton": "Restore authorization",
       "verifyingButton": "Verifying…",
-      "unmountedHint": "Select and confirm a valid Cabinet data directory above before viewing or restoring credentials.",
+      "unmountedHint": "Select and confirm a valid Cabinet storage directory above before viewing or restoring credentials.",
       "readFailed": "Failed to read recovery credential.",
       "clipboardUnsupported": "Clipboard write is unavailable here. Reveal the credential and copy it manually.",
       "copiedBanner": "Recovery credential copied to clipboard. Store it in a safe place.",
@@ -584,24 +594,24 @@
       "recovered": "This device is now authorized.",
       "recoverFailed": "Failed to restore authorization.",
       "checklistButton": "Prepare backup or migration",
-      "checklistStep1": "Copy the entire data directory (including all files under _config/ and records/).",
-      "checklistStep2": "Store the recovery credential separately outside the data directory; never keep it alongside the directory files."
+      "checklistStep1": "Copy the entire storage directory (including all files under _config/ and records/).",
+      "checklistStep2": "Store the recovery credential separately outside the storage directory; never keep it alongside the directory files."
     }
   },
   "errors": {
     "invalidPath": "Enter a valid vault-relative directory path (must not contain .. or start with /).",
     "emptyDirectory": "The selected directory is empty. Initialize it explicitly in Settings before use.",
-    "directoryReadFailed": "Failed to read data directory.",
-    "directoryInitFailed": "Failed to initialize data directory.",
+    "directoryReadFailed": "Failed to read storage directory.",
+    "directoryInitFailed": "Failed to initialize storage directory.",
     "loadRecordsFailed": "Failed to load record files.",
     "directoryChanged": "Directory or session state changed. Try again.",
     "settingsConflict": "Directory settings changed externally before saving.",
-    "noDirectory": "Select a valid Cabinet data directory first.",
+    "noDirectory": "Select a valid Cabinet storage directory first.",
     "inspection": {
-      "invalid-path": "Data directory path is invalid.",
-      "unreadable-directory": "Data directory could not be read.",
+      "invalid-path": "Storage directory path is invalid.",
+      "unreadable-directory": "Storage directory could not be read.",
       "missing-vault-key": "Missing _config/vault-key.md.",
-      "missing-config-file": "Cabinet configuration is missing or incomplete. Choose an existing Cabinet data directory or an empty folder.",
+      "missing-config-file": "Cabinet configuration is missing or incomplete. Choose an existing Cabinet storage directory or an empty folder.",
       "unreadable-config": "Configuration files could not be read.",
       "unsupported-version": "Unsupported Cabinet data format. Writes have stopped. Use a compatible plugin version or restore a complete backup. Do not edit version markers.",
       "invalid-schema": "Invalid _config/schema.json.",
@@ -619,7 +629,7 @@
       "failed": "System authentication failed; previous settings were kept."
     },
     "recover": {
-      "no-directory": "Select a valid Cabinet data directory first.",
+      "no-directory": "Select a valid Cabinet storage directory first.",
       "invalid-credential": "Invalid recovery credential or it does not match this directory. No state was changed.",
       "storage-failed": "Failed to write to the local keychain (SecretStorage).",
       "stale": "Directory state changed. Try restoring authorization again."

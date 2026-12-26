@@ -258,7 +258,7 @@ function renderBanner(t: TFunction, banner: BannerState | null) {
     'p',
     {
       role: banner.tone === 'danger' ? 'alert' : 'status',
-      className: `rounded-cb-control border border-solid px-3.5 py-2.5 text-[13px] ${BANNER_TONE_CLASSES[banner.tone]}`
+      className: `rounded-cb-control border border-solid px-3.5 py-2.5 text-cb-body ${BANNER_TONE_CLASSES[banner.tone]}`
     },
     formatBannerText(t, banner)
   )
@@ -832,7 +832,7 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
             { className: 'text-[18px] font-bold tracking-[-0.02em] text-cb-ink' },
             t('settings.header.title')
           ),
-          h('p', { className: 'text-[13px] text-cb-label' }, t('settings.header.description'))
+          h('p', { className: 'text-cb-body text-cb-label' }, t('settings.header.description'))
         ),
         status === 'ready' && directoryPath
           ? h(
@@ -843,7 +843,7 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
           : h(Badge, { variant: 'neutral' }, t('settings.header.unmounted'))
       ),
 
-      // Section 1: Data directory
+      // Section 1: Storage directory
       h(
         Card,
         { className: 'border-cb-line bg-cb-surface shadow-none' },
@@ -858,7 +858,7 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
           { className: 'flex flex-col gap-3' },
           h(
             'label',
-            { htmlFor: dirInputId, className: 'text-[12.5px] font-cb-body text-cb-label' },
+            { htmlFor: dirInputId, className: 'text-cb-body-sm font-cb-body text-cb-label' },
             t('settings.directory.pathLabel')
           ),
           h(
@@ -900,14 +900,14 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                 },
                 h(
                   'p',
-                  { className: 'text-[13px] text-cb-ink' },
+                  { className: 'text-cb-body text-cb-ink' },
                   t('settings.directory.initPrompt', { path: pendingCandidate.rootDir })
                 ),
                 h(
                   'label',
                   {
                     className:
-                      'inline-flex cursor-pointer items-center gap-2 text-[12.5px] text-cb-text'
+                      'inline-flex cursor-pointer items-center gap-2 text-cb-body-sm text-cb-text'
                   },
                   h(Checkbox, { checked: initWithPresets, onCheckedChange: setInitWithPresets }),
                   t('settings.directory.initWithPresetsLabel')
@@ -950,7 +950,7 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                   className:
                     'flex flex-col gap-3 rounded-cb-control border border-solid border-cb-warn/30 bg-cb-warn-bg p-3.5 text-cb-warn'
                 },
-                h('p', { className: 'text-[13px]' }, t('settings.directory.recoveryPrompt')),
+                h('p', { className: 'text-cb-body' }, t('settings.directory.recoveryPrompt')),
                 h(
                   'div',
                   { className: 'flex flex-wrap items-center gap-2' },
@@ -1009,13 +1009,13 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                 'label',
                 {
                   htmlFor: languageSelectId,
-                  className: 'text-[13.5px] font-cb-body text-cb-ink'
+                  className: 'text-cb-body-lg font-cb-body text-cb-ink'
                 },
                 t('settings.language.label')
               ),
               h(
                 'span',
-                { className: 'text-[12px] text-cb-label' },
+                { className: 'text-cb-caption-lg text-cb-label' },
                 status === 'ready'
                   ? t('settings.language.activeDisplay', { language: activeLanguageLabel })
                   : t('settings.language.unmountedHint')
@@ -1067,13 +1067,13 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                     'label',
                     {
                       htmlFor: authSwitchId,
-                      className: 'text-[13.5px] font-cb-body text-cb-ink'
+                      className: 'text-cb-body-lg font-cb-body text-cb-ink'
                     },
                     t('settings.systemAuth.switchLabel')
                   ),
                   h(
                     'span',
-                    { className: 'text-[12px] text-cb-label' },
+                    { className: 'text-cb-caption-lg text-cb-label' },
                     status === 'ready'
                       ? t('settings.systemAuth.hintReady')
                       : t('settings.systemAuth.hintUnmounted')
@@ -1092,7 +1092,7 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                 'p',
                 {
                   className:
-                    'rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-[13px] text-cb-label'
+                    'rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-cb-body text-cb-label'
                 },
                 capState.status === 'loading'
                   ? t('settings.systemAuth.probing')
@@ -1112,12 +1112,12 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                 },
                 h(
                   'p',
-                  { className: 'text-[13px] font-cb-body' },
+                  { className: 'text-cb-body font-cb-body' },
                   t('settings.systemAuth.unsupportedOsTitle')
                 ),
                 h(
                   'p',
-                  { className: 'text-[13px]' },
+                  { className: 'text-cb-body' },
                   t('settings.systemAuth.unsupportedOsDisableWarning')
                 ),
                 h(
@@ -1163,7 +1163,7 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                   },
                   h(
                     'p',
-                    { className: 'text-[12.5px] text-cb-label' },
+                    { className: 'text-cb-body-sm text-cb-label' },
                     t('settings.systemAuth.unsupportedOsReverifyHint')
                   ),
                   h(
@@ -1222,7 +1222,7 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                 { className: 'flex flex-col gap-3' },
                 h(
                   'dl',
-                  { className: 'flex flex-col gap-2.5 text-[13px]' },
+                  { className: 'flex flex-col gap-2.5 text-cb-body' },
                   h(
                     'div',
                     {
@@ -1303,7 +1303,7 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                   { className: 'flex flex-col gap-3' },
                   h(
                     'div',
-                    { className: 'flex items-center justify-between gap-3 text-[13px]' },
+                    { className: 'flex items-center justify-between gap-3 text-cb-body' },
                     h(
                       'span',
                       { className: 'text-cb-label' },
@@ -1315,7 +1315,7 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                     'label',
                     {
                       htmlFor: recoveryInputId,
-                      className: 'text-[12.5px] font-cb-body text-cb-label'
+                      className: 'text-cb-body-sm font-cb-body text-cb-label'
                     },
                     t('settings.recovery.inputLabel')
                   ),
@@ -1354,7 +1354,7 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                   'p',
                   {
                     className:
-                      'rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-[13px] text-cb-label'
+                      'rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-2.5 text-cb-body text-cb-label'
                   },
                   t('settings.recovery.unmountedHint')
                 ),
@@ -1385,7 +1385,7 @@ export function CabinetSettingsPanel({ controller, isSessionActive }: CabinetSet
                 'ol',
                 {
                   className:
-                    'mt-3 flex list-decimal flex-col gap-2 rounded-cb-control border border-solid border-cb-line bg-cb-bg py-3 pr-4 pl-8 text-[13px] text-cb-ink'
+                    'mt-3 flex list-decimal flex-col gap-2 rounded-cb-control border border-solid border-cb-line bg-cb-bg py-3 pr-4 pl-8 text-cb-body text-cb-ink'
                 },
                 h('li', null, t('settings.recovery.checklistStep1')),
                 h('li', null, t('settings.recovery.checklistStep2'))

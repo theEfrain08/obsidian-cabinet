@@ -6,7 +6,7 @@ import type { VariantProps } from 'class-variance-authority'
 import { cn } from '@/components/ui/cn'
 
 const badgeVariants = cva(
-  'group/badge inline-flex h-[22px] w-fit max-w-full items-center justify-center gap-1 overflow-hidden rounded-cb-badge border border-solid border-transparent px-2 py-0.5 text-[11.5px] font-cb-body whitespace-nowrap transition-colors has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive [&>svg]:pointer-events-none [&>svg]:size-3!',
+  'group/badge inline-flex h-cb-badge-lg w-fit max-w-full items-center justify-center gap-1 overflow-hidden rounded-cb-badge border border-solid border-transparent px-2 py-0.5 text-cb-caption font-cb-body whitespace-nowrap transition-colors has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive [&>svg]:pointer-events-none [&>svg]:size-3!',
   {
     variants: {
       variant: {

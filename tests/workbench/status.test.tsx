@@ -54,7 +54,7 @@ describe('Workbench status and settings', () => {
       )
 
       expect(screen.getByRole('heading', { name: /Cabinet/i })).toBeTruthy()
-      expect(screen.getByText('Data directory status')).toBeTruthy()
+      expect(screen.getByText('Storage directory status')).toBeTruthy()
       expect(screen.getByText('New directory')).toBeTruthy()
       expect(screen.getByText('Existing directory')).toBeTruthy()
       expect(

@@ -94,17 +94,17 @@
       "unauthorized": "本机未授权"
     },
     "directoryCard": {
-      "title": "数据目录状态",
+      "title": "存储目录状态",
       "descUnconfigured": "请填写相对于当前仓库根目录的路径，例如 Cabinet。",
       "descLoading": "正在校验目录结构与密钥元数据…",
-      "descError": "请在设置中检查或切换数据目录。",
+      "descError": "请在设置中检查或切换存储目录。",
       "newDirectory": "新建目录",
       "newDirectoryHint": "填写一个空目录或尚不存在的路径，确认后即可初始化。",
       "existingDirectory": "使用已有目录",
       "existingDirectoryHint": "填写包含 _config 和 records 的 Cabinet 目录路径。",
       "checkingDir": "正在检查目录：{{path}}",
       "targetDirLabel": "目标目录",
-      "mountFailedFallback": "无法挂载该数据目录。"
+      "mountFailedFallback": "无法挂载该存储目录。"
     },
     "records": {
       "allTemplates": "全部记录",
@@ -166,7 +166,9 @@
       "emptyViewDescription": "编辑此视图并选择一个或多个模板。",
       "savedHiddenNotice": "已保存记录 {{id}}，当前筛选未显示这条记录。",
       "filterPrunedNotice": "部分筛选已随移除字段自动清空。",
-      "mergedTableTitle": "汇总"
+      "mergedTableTitle": "汇总",
+      "defaultViewSet": "已将「{{name}}」设为默认视图",
+      "defaultViewCleared": "已取消默认视图"
     },
     "table": {
       "idColumn": "编号",
@@ -202,19 +204,27 @@
   "viewEditor": {
     "createTitle": "新建视图",
     "editTitle": "编辑视图",
-    "description": "选择视图包含的模板。搜索、筛选和临时合表只影响当前面板。",
-    "nameLabel": "视图名称",
-    "namePlaceholder": "例如：云服务",
-    "templatesLabel": "包含的模板",
+    "description": "自定义工作台标签页的名称、描述与包含模板",
+    "nameLabel": "名称",
+    "namePlaceholder": "输入视图名称",
+    "clearName": "清空名称",
+    "descLabel": "描述",
+    "descPlaceholder": "输入视图描述",
+    "clearDesc": "清空描述",
+    "templatesLabel": "包含模板",
+    "pinnedLabel": "已包含",
+    "unpinnedLabel": "可选模板",
+    "pinnedEmpty": "点击右侧模板加入",
+    "unpinnedEmpty": "已全部包含",
     "templatesEmpty": "当前没有可选模板。",
-    "defaultViewLabel": "设为当前数据目录默认视图",
+    "defaultViewLabel": "设为默认视图",
+    "unsetDefaultViewLabel": "取消默认视图",
     "moveLeft": "标签页左移",
     "moveRight": "标签页右移",
     "deleteConfirmTitle": "删除视图「{{name}}」？",
     "deleteConfirmDescription": "删除视图不会影响任何模板或记录。",
     "validation": {
-      "nameRequired": "请填写视图名称。",
-      "templatesRequired": "请至少选择一个模板。"
+      "nameRequired": "请填写视图名称"
     }
   },
   "templateBuilder": {
@@ -294,7 +304,7 @@
   },
   "configManager": {
     "title": "配置库",
-    "description": "集中管理当前数据目录的模板、公共字段库、选项列表与可移植本地图标。",
+    "description": "集中管理当前存储目录的模板、公共字段库、选项列表与可移植本地图标。",
     "tabs": {
       "templates": "模板",
       "fields": "字段库",
@@ -492,24 +502,24 @@
   "settings": {
     "header": {
       "title": "备份与迁移",
-      "description": "管理 Cabinet 数据目录、界面语言、系统身份验证与恢复凭证。离开设置页后会自动收起已显示的凭证。",
+      "description": "管理 Cabinet 存储目录、界面语言、系统身份验证与恢复凭证。离开设置页后会自动收起已显示的凭证。",
       "authorized": "本机已授权",
       "unauthorized": "本机尚未授权",
       "unmounted": "未挂载"
     },
     "directory": {
-      "title": "数据目录",
+      "title": "存储目录",
       "description": "填写相对于当前 Vault 根目录的文件夹路径。输入或打开设置页不会自动触发恢复弹窗或写入文件。",
       "pathLabel": "Vault 相对目录路径",
       "pathPlaceholder": "例如：Cabinet",
       "confirmButton": "确认使用此目录",
       "checkingButton": "检查中…",
       "emptyBanner": "目录「{{path}}」为空，尚未写入任何文件。请确认是否初始化。",
-      "switchedBanner": "已切换到 Cabinet 数据目录：{{path}}",
-      "initPrompt": "确认在「{{path}}」初始化 Cabinet 数据目录吗？Cabinet 将创建 _config/ 和 records/，恢复凭证只保存在本机。",
+      "switchedBanner": "已切换到 Cabinet 存储目录：{{path}}",
+      "initPrompt": "确认在「{{path}}」初始化 Cabinet 存储目录吗？Cabinet 将创建 _config/ 和 records/，恢复凭证只保存在本机。",
       "initButton": "初始化新的 Cabinet 目录",
       "initWithPresetsLabel": "同时写入当前显示语言的推荐预设（登录账号、邮箱、访问密钥）",
-      "initSuccess": "已初始化 Cabinet 数据目录：{{path}}。恢复凭证已存入本机钥匙串，可在下方查看或备份。",
+      "initSuccess": "已初始化 Cabinet 存储目录：{{path}}。恢复凭证已存入本机钥匙串，可在下方查看或备份。",
       "initFailed": "初始化目录失败。",
       "deviceAuthFailed": "目录文件已创建，但本机授权凭证写入或读回校验失败。当前设备尚未成功授权。",
       "inspectFailed": "检查目录失败。",
@@ -518,19 +528,19 @@
     },
     "language": {
       "title": "语言",
-      "description": "选择保存在当前 Cabinet 数据目录中的界面显示语言。",
+      "description": "选择保存在当前 Cabinet 存储目录中的界面显示语言。",
       "label": "界面语言",
       "options": {
         "auto": "跟随 Obsidian",
         "zhCN": "简体中文",
         "en": "English"
       },
-      "unmountedHint": "请先在上方选择并确认有效的 Cabinet 数据目录以保存语言偏好。",
+      "unmountedHint": "请先在上方选择并确认有效的 Cabinet 存储目录以保存语言偏好。",
       "activeDisplay": "当前显示：{{language}}",
       "saving": "正在保存语言偏好…",
       "savedNotice": "语言偏好已保存。",
       "errors": {
-        "noDirectory": "请先选择有效的 Cabinet 数据目录。",
+        "noDirectory": "请先选择有效的 Cabinet 存储目录。",
         "conflict": "目录设置在保存前被外部修改，请重新加载目录后重试。",
         "stale": "语言设置保存前目录状态已变更，请重试。",
         "persistFailed": "保存语言偏好失败，原设置已保留。"
@@ -541,7 +551,7 @@
       "description": "启用后，每次在当前工作台会话查看敏感字段或读取恢复凭证前，需先完成本机系统身份验证。",
       "switchLabel": "启用查看验证",
       "hintReady": "变更此开关前会要求完成一次系统身份验证。",
-      "hintUnmounted": "请先在上方选择并确认有效的 Cabinet 数据目录。",
+      "hintUnmounted": "请先在上方选择并确认有效的 Cabinet 存储目录。",
       "probing": "正在检测当前设备的系统身份验证能力…",
       "unsupportedNotice": "当前设备暂不支持系统身份验证，已隐藏开启开关。",
       "unsupportedOsTitle": "此目录已开启查看验证",
@@ -552,7 +562,7 @@
       "disabledBanner": "已关闭此目录的系统身份验证。",
       "disabledAfterRecoveryBanner": "已关闭此目录的查看验证。文件仍以密文保存。",
       "keptAfterRecoveryBanner": "已保留此目录的系统身份验证要求。",
-      "noDirectoryBanner": "请先选择有效的 Cabinet 数据目录。",
+      "noDirectoryBanner": "请先选择有效的 Cabinet 存储目录。",
       "persistFailedBanner": "保存设置失败，原设置已保留。",
       "persistFailedDetailBanner": "保存设置失败：{{detail}}",
       "updateFailedBanner": "更新系统身份验证设置失败，原设置已保留。",
@@ -573,7 +583,7 @@
       "inputPlaceholder": "{{prefix}}-XXXX-XXXX-…",
       "recoverButton": "恢复授权",
       "verifyingButton": "验证中…",
-      "unmountedHint": "请先在上方选择并确认有效的 Cabinet 数据目录，再查看或恢复本机凭证。",
+      "unmountedHint": "请先在上方选择并确认有效的 Cabinet 存储目录，再查看或恢复本机凭证。",
       "readFailed": "读取恢复凭证失败。",
       "clipboardUnsupported": "当前环境不支持剪贴板写入，请先查看凭证并手动复制。",
       "copiedBanner": "恢复凭证已复制到剪贴板，请在安全位置妥善保管。",
@@ -583,24 +593,24 @@
       "recovered": "本机已恢复授权。",
       "recoverFailed": "恢复授权失败。",
       "checklistButton": "准备备份或迁移",
-      "checklistStep1": "复制完整数据目录（包含 _config/ 与 records/ 下的全部文件）。",
-      "checklistStep2": "在数据目录之外单独保管恢复凭证，切勿与目录文件放在同一位置。"
+      "checklistStep1": "复制完整存储目录（包含 _config/ 与 records/ 下的全部文件）。",
+      "checklistStep2": "在存储目录之外单独保管恢复凭证，切勿与目录文件放在同一位置。"
     }
   },
   "errors": {
     "invalidPath": "请输入有效的 Vault 相对目录路径（不能包含 .. 或以 / 开头）",
     "emptyDirectory": "所选目录为空，请在设置中显式初始化后再使用。",
-    "directoryReadFailed": "读取数据目录失败。",
+    "directoryReadFailed": "读取存储目录失败。",
     "directoryInitFailed": "初始化目录失败。",
     "loadRecordsFailed": "加载记录文件失败。",
     "directoryChanged": "目录或会话状态已变更，请重试。",
     "settingsConflict": "目录设置在保存前被外部修改。",
-    "noDirectory": "请先选择有效的 Cabinet 数据目录。",
+    "noDirectory": "请先选择有效的 Cabinet 存储目录。",
     "inspection": {
-      "invalid-path": "数据目录路径无效。",
-      "unreadable-directory": "无法读取数据目录。",
+      "invalid-path": "存储目录路径无效。",
+      "unreadable-directory": "无法读取存储目录。",
       "missing-vault-key": "缺少 _config/vault-key.md。",
-      "missing-config-file": "未找到完整的 Cabinet 配置。请选择已有的 Cabinet 数据目录或空目录。",
+      "missing-config-file": "未找到完整的 Cabinet 配置。请选择已有的 Cabinet 存储目录或空目录。",
       "unreadable-config": "无法读取配置文件。",
       "unsupported-version": "当前 Cabinet 不支持此数据格式，已停止写入。请使用与数据匹配的插件版本或恢复完整备份，请勿手动修改版本号。",
       "invalid-schema": "_config/schema.json 格式无效。",
@@ -618,7 +628,7 @@
       "failed": "系统身份验证失败，原设置已保留。"
     },
     "recover": {
-      "no-directory": "请先选择有效的 Cabinet 数据目录。",
+      "no-directory": "请先选择有效的 Cabinet 存储目录。",
       "invalid-credential": "恢复凭证无效或不匹配当前目录，未更改任何状态。",
       "storage-failed": "无法写入本机钥匙串（SecretStorage）。",
       "stale": "目录状态已变更，请重试恢复授权。"

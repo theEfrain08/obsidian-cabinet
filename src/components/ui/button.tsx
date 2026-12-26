@@ -1,3 +1,4 @@
+import { AnimateIcon } from '@animate-ui/react/icons'
 import { Button as ButtonPrimitive } from '@animate-ui/react/primitives/buttons/button'
 import type { ButtonProps } from '@animate-ui/react/primitives/buttons/button'
 import { cva } from 'class-variance-authority'
@@ -18,6 +19,7 @@ const buttonVariants = cva(
           'bg-cb-tag text-cb-text hover:bg-[color-mix(in_srgb,var(--cb-accent)_9%,var(--cb-tag))] hover:text-cb-ink aria-expanded:bg-[color-mix(in_srgb,var(--cb-accent)_9%,var(--cb-tag))] aria-expanded:text-cb-ink data-popup-open:bg-[color-mix(in_srgb,var(--cb-accent)_9%,var(--cb-tag))] data-popup-open:text-cb-ink',
         ghost:
           'hover:bg-cb-ghost-hover hover:text-cb-ink aria-expanded:bg-cb-ghost-hover aria-expanded:text-cb-ink data-popup-open:bg-cb-ghost-hover data-popup-open:text-cb-ink',
+        text: 'bg-transparent text-cb-label hover:bg-transparent hover:text-cb-accent',
         destructive: 'bg-destructive/10 text-destructive hover:bg-destructive/20',
         link: 'text-primary underline-offset-4 hover:underline'
       },
@@ -46,14 +48,22 @@ function Button({
   className,
   variant = 'default',
   size = 'default',
+  animateIcon = false,
   ...props
-}: ButtonProps & VariantProps<typeof buttonVariants>) {
-  return (
+}: ButtonProps & VariantProps<typeof buttonVariants> & { readonly animateIcon?: boolean }) {
+  const button = (
     <ButtonPrimitive
       type="button"
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
+  )
+  return animateIcon ? (
+    <AnimateIcon animateOnHover asChild>
+      {button}
+    </AnimateIcon>
+  ) : (
+    button
   )
 }
 

@@ -82,6 +82,34 @@
   --spacing-cb: var(--cb-gap);
   --spacing-cb-pad: var(--cb-pad);
 
+  /* Fixed dimensions stay independent of the host's root font size. */
+  --container-cb-content: 1220px;
+  --container-cb-menu: var(--cb-menu-min-width);
+  --container-cb-field: var(--cb-field-min-width);
+  --grid-template-columns-cb-fields: minmax(200px, 2fr) minmax(96px, 0.85fr) minmax(145px, 1.15fr)
+    minmax(130px, 1fr) 168px;
+
+  /* Avoid matching unrelated dimensions by value during canonicalization. */
+  --spacing-cb-badge-xs: var(--cb-badge-xs);
+  --spacing-cb-badge-sm: var(--cb-badge-sm);
+  --spacing-cb-badge-md: var(--cb-badge-md);
+  --spacing-cb-badge-lg: var(--cb-badge-lg);
+  --spacing-cb-control-sm: var(--cb-control-sm);
+  --spacing-cb-textarea-sm: var(--cb-textarea-sm);
+
+  /* Inherit line height unless a component explicitly sets it. */
+  --text-cb-badge-sm: 10px;
+  --text-cb-badge: 10.5px;
+  --text-cb-caption-sm: 11px;
+  --text-cb-caption: 11.5px;
+  --text-cb-caption-lg: 12px;
+  --text-cb-body-sm: 12.5px;
+  --text-cb-body: 13px;
+  --text-cb-body-lg: 13.5px;
+  --text-cb-title-sm: 15px;
+  --text-cb-title: 16px;
+  --text-cb-title-lg: 17px;
+
   --shadow-cb-action: var(--cb-action-shadow);
   --shadow-cb-secondary: var(--cb-secondary-shadow);
   --shadow-cb-input: var(--cb-input-shadow);
@@ -98,6 +126,9 @@
   --radius-cb-item: var(--cb-radius-item);
   --radius-cb-compact: var(--cb-radius-compact);
   --radius-cb-tool: var(--cb-radius-tool);
+  --radius-cb-toolbar: var(--cb-radius-toolbar);
+  --radius-cb-tab: var(--cb-radius-tab);
+  --radius-cb-tab-list: var(--cb-radius-tab-list);
   --radius-cb-badge: var(--cb-radius-badge);
   --radius-cb-pill: var(--cb-radius-pill);
 

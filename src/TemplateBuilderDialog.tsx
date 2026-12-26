@@ -1,9 +1,10 @@
 import { Collapsible } from '@animate-ui/react/primitives/base-ui/collapsible'
-import { ChevronDown, ArrowDown, ArrowUp, Lock, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Lock } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject, SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ArrowDown, ArrowUp, Plus, Trash2 } from '@/components/animate-ui/icons'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -1125,7 +1126,7 @@ export function TemplateBuilderDialog({
               {saveError ? (
                 <p
                   role="alert"
-                  className="rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2.5 text-[13px] text-cb-danger"
+                  className="rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2.5 text-cb-body text-cb-danger"
                 >
                   {renderError(saveError)}
                 </p>
@@ -1133,7 +1134,7 @@ export function TemplateBuilderDialog({
 
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="cb-tpl-name" className="text-[12.5px] font-cb-body text-cb-ink">
+                  <label htmlFor="cb-tpl-name" className="text-cb-body-sm font-cb-body text-cb-ink">
                     {t('templateBuilder.nameLabel')}
                   </label>
                   <Input
@@ -1147,7 +1148,7 @@ export function TemplateBuilderDialog({
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="cb-tpl-desc" className="text-[12.5px] font-cb-body text-cb-ink">
+                  <label htmlFor="cb-tpl-desc" className="text-cb-body-sm font-cb-body text-cb-ink">
                     {t('templateBuilder.descLabel')}
                   </label>
                   <Input
@@ -1163,10 +1164,11 @@ export function TemplateBuilderDialog({
 
               <section className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-[13.5px] font-cb-heading text-cb-ink">
+                  <h3 className="text-cb-body-lg font-cb-heading text-cb-ink">
                     {t('templateBuilder.fieldsSectionTitle')}
                   </h3>
                   <Button
+                    animateIcon
                     type="button"
                     variant="ghost"
                     size="xs"
@@ -1184,7 +1186,7 @@ export function TemplateBuilderDialog({
                 </div>
 
                 {rows.length === 0 ? (
-                  <p className="rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-3 text-[13px] text-cb-label">
+                  <p className="rounded-cb-control border border-solid border-cb-line bg-cb-subtle px-3.5 py-3 text-cb-body text-cb-label">
                     {t('templateBuilder.fieldsEmpty')}
                   </p>
                 ) : (
@@ -1213,7 +1215,7 @@ export function TemplateBuilderDialog({
                                 className="size-4 shrink-0 -rotate-90 text-cb-label transition-transform duration-200 group-data-panel-open:rotate-0 motion-reduce:transition-none"
                                 aria-hidden="true"
                               />
-                              <span className="text-[13.5px] font-cb-heading text-cb-ink">
+                              <span className="text-cb-body-lg font-cb-heading text-cb-ink">
                                 {displayTitle}
                               </span>
                               {showKindBadge ? <Badge variant="neutral">{kindLabel}</Badge> : null}
@@ -1223,7 +1225,7 @@ export function TemplateBuilderDialog({
                                   : t('templateBuilder.newBadge')}
                               </Badge>
                               {!spec.alwaysEncrypted && row.property ? (
-                                <span className="inline-flex items-center gap-1 font-cb-mono text-[11.5px] text-cb-label">
+                                <span className="inline-flex items-center gap-1 font-cb-mono text-cb-caption text-cb-label">
                                   {row.source === 'existing' ? (
                                     <Lock className="size-3" aria-hidden="true" />
                                   ) : null}
@@ -1244,6 +1246,7 @@ export function TemplateBuilderDialog({
                             </Collapsible.Trigger>
                             <div className="flex items-center gap-1">
                               <Button
+                                animateIcon
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
@@ -1254,6 +1257,7 @@ export function TemplateBuilderDialog({
                                 <ArrowUp aria-hidden="true" />
                               </Button>
                               <Button
+                                animateIcon
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
@@ -1265,6 +1269,7 @@ export function TemplateBuilderDialog({
                               </Button>
                               <span className="mx-0.5 h-3.5 w-px bg-cb-line" aria-hidden="true" />
                               <Button
+                                animateIcon
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
@@ -1280,7 +1285,7 @@ export function TemplateBuilderDialog({
                           <Collapsible.Panel className="overflow-hidden">
                             <div className="flex flex-col gap-3 bg-cb-surface p-3">
                               {row.source === 'existing' ? (
-                                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-cb-label">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-cb-caption-lg text-cb-label">
                                   <span>{t('templateBuilder.propertyLockedHint')}</span>
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     {row.presetMatchIds && row.presetMatchIds.length > 0 ? (
@@ -1307,7 +1312,7 @@ export function TemplateBuilderDialog({
                                   </div>
                                 </div>
                               ) : row.presetMatchIds && row.presetMatchIds.length > 0 ? (
-                                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-cb-label">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-cb-caption-lg text-cb-label">
                                   <span className="font-cb-mono text-cb-accent">
                                     {row.property}
                                   </span>
@@ -1326,7 +1331,7 @@ export function TemplateBuilderDialog({
                                 <div className="flex flex-col gap-1">
                                   <label
                                     htmlFor={`cb-row-label-${row.rowKey}`}
-                                    className="text-[12px] text-cb-label"
+                                    className="text-cb-caption-lg text-cb-label"
                                   >
                                     {t('templateBuilder.aliasLabel')}
                                   </label>
@@ -1342,7 +1347,7 @@ export function TemplateBuilderDialog({
                                   />
                                   {effectiveLabel.length > 0 &&
                                   effectiveLabel !== row.sharedName ? (
-                                    <span className="text-[11.5px] text-cb-accent">
+                                    <span className="text-cb-caption text-cb-accent">
                                       {t('templateBuilder.sharesColumnHint', {
                                         name: row.sharedName
                                       })}
@@ -1353,7 +1358,7 @@ export function TemplateBuilderDialog({
                                 <div className="flex flex-col gap-1">
                                   <label
                                     htmlFor={`cb-row-desc-${row.rowKey}`}
-                                    className="text-[12px] text-cb-label"
+                                    className="text-cb-caption-lg text-cb-label"
                                   >
                                     {t('templateBuilder.fieldDescLabel')}
                                   </label>
@@ -1370,7 +1375,7 @@ export function TemplateBuilderDialog({
                                 </div>
                               </div>
 
-                              <div className="flex flex-col gap-2.5 text-[12.5px]">
+                              <div className="flex flex-col gap-2.5 text-cb-body-sm">
                                 <div className="flex flex-wrap items-center gap-3">
                                   {!spec.alwaysEncrypted ? (
                                     <label className="inline-flex items-center gap-1.5 text-cb-text">
@@ -1378,7 +1383,7 @@ export function TemplateBuilderDialog({
                                         {t('templateBuilder.protectionLabel')}
                                       </span>
                                       <Select
-                                        className="h-[30px] text-[12.5px]"
+                                        className="h-cb-control-sm text-cb-body-sm"
                                         value={row.protection}
                                         onValueChange={(nextValue) =>
                                           updateRow(row.rowKey, {
@@ -1410,7 +1415,7 @@ export function TemplateBuilderDialog({
                                         {t('templateBuilder.uiLabel')}
                                       </span>
                                       <Select
-                                        className="h-[30px] text-[12.5px]"
+                                        className="h-cb-control-sm text-cb-body-sm"
                                         value={row.ui}
                                         onValueChange={(nextValue) =>
                                           updateRow(row.rowKey, {
@@ -1508,7 +1513,7 @@ export function TemplateBuilderDialog({
 
                               {spec.listKind ? (
                                 <div className="flex flex-col gap-2">
-                                  <label className="flex flex-col gap-1 text-[12px] text-cb-label">
+                                  <label className="flex flex-col gap-1 text-cb-caption-lg text-cb-label">
                                     <span>{t('templateBuilder.listLabel')}</span>
                                     <Select
                                       className={SELECT_CLASS}
@@ -1558,7 +1563,7 @@ export function TemplateBuilderDialog({
                                         }
                                       />
                                       <Textarea
-                                        className="min-h-[60px]"
+                                        className="min-h-cb-textarea-sm"
                                         value={row.newListItemsText}
                                         placeholder={t('templateBuilder.newListItemsPlaceholder')}
                                         onChange={(evt) =>
@@ -1582,11 +1587,11 @@ export function TemplateBuilderDialog({
 
               {/* Reuse existing shared field */}
               <section className="flex flex-col gap-2 rounded-cb-card border border-solid border-cb-line bg-cb-subtle/60 p-3.5">
-                <h3 className="text-[13px] font-cb-heading text-cb-ink">
+                <h3 className="text-cb-body font-cb-heading text-cb-ink">
                   {t('templateBuilder.reuseFieldTitle')}
                 </h3>
                 {reusableFields.length === 0 ? (
-                  <p className="text-[12.5px] text-cb-label">
+                  <p className="text-cb-body-sm text-cb-label">
                     {t('templateBuilder.allFieldsInTemplate')}
                   </p>
                 ) : (
@@ -1626,12 +1631,12 @@ export function TemplateBuilderDialog({
                 ref={addFieldSectionRef}
                 className="flex flex-col gap-3 rounded-cb-card border border-solid border-cb-line bg-cb-subtle/60 p-3.5"
               >
-                <h3 className="text-[13px] font-cb-heading text-cb-ink">
+                <h3 className="text-cb-body font-cb-heading text-cb-ink">
                   {t('templateBuilder.addNewFieldTitle')}
                 </h3>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[12px] text-cb-label">
+                  <span className="text-cb-caption-lg text-cb-label">
                     {t('templateBuilder.quickPresetsTitle')}
                   </span>
                   {QUICK_FIELD_PRESETS.map((preset) => (
@@ -1650,7 +1655,7 @@ export function TemplateBuilderDialog({
                 {addFieldError ? (
                   <p
                     role="alert"
-                    className="rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3 py-2 text-[12.5px] text-cb-danger"
+                    className="rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3 py-2 text-cb-body-sm text-cb-danger"
                   >
                     {renderError(addFieldError)}
                   </p>
@@ -1658,7 +1663,7 @@ export function TemplateBuilderDialog({
 
                 <div className="grid gap-2.5 md:grid-cols-3">
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="cb-new-field-name" className="text-[12px] text-cb-label">
+                    <label htmlFor="cb-new-field-name" className="text-cb-caption-lg text-cb-label">
                       {t('templateBuilder.fieldNameLabel')}
                     </label>
                     <Input
@@ -1669,7 +1674,7 @@ export function TemplateBuilderDialog({
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="cb-new-field-kind" className="text-[12px] text-cb-label">
+                    <label htmlFor="cb-new-field-kind" className="text-cb-caption-lg text-cb-label">
                       {t('templateBuilder.fieldKindLabel')}
                     </label>
                     <Select
@@ -1689,7 +1694,10 @@ export function TemplateBuilderDialog({
                   </div>
                   {!newFieldSpec.alwaysEncrypted ? (
                     <div className="flex flex-col gap-1">
-                      <label htmlFor="cb-new-field-prop" className="text-[12px] text-cb-label">
+                      <label
+                        htmlFor="cb-new-field-prop"
+                        className="text-cb-caption-lg text-cb-label"
+                      >
                         {t('templateBuilder.propertyLabel')}
                       </label>
                       <Input
@@ -1703,7 +1711,7 @@ export function TemplateBuilderDialog({
                         }}
                       />
                       {newProperty.trim().length > 0 ? (
-                        <span className="font-cb-mono text-[11.5px] text-cb-label">
+                        <span className="font-cb-mono text-cb-caption text-cb-label">
                           {t('templateBuilder.propertyPreview', { property: newProperty.trim() })}
                         </span>
                       ) : null}
@@ -1717,7 +1725,7 @@ export function TemplateBuilderDialog({
                   )}
                 </div>
 
-                <div className="flex flex-col gap-2.5 text-[12.5px]">
+                <div className="flex flex-col gap-2.5 text-cb-body-sm">
                   {!newFieldSpec.alwaysEncrypted || newKind === 'choice' ? (
                     <div className="flex flex-wrap items-center gap-3">
                       {!newFieldSpec.alwaysEncrypted ? (
@@ -1726,7 +1734,7 @@ export function TemplateBuilderDialog({
                             {t('templateBuilder.protectionLabel')}
                           </span>
                           <Select
-                            className="h-[30px] text-[12.5px]"
+                            className="h-cb-control-sm text-cb-body-sm"
                             value={newProtection}
                             onValueChange={(nextValue) =>
                               setNewProtection(nextValue === 'encrypted' ? 'encrypted' : 'public')
@@ -1746,7 +1754,7 @@ export function TemplateBuilderDialog({
                         <label className="inline-flex items-center gap-1.5 text-cb-text">
                           <span className="text-cb-label">{t('templateBuilder.uiLabel')}</span>
                           <Select
-                            className="h-[30px] text-[12.5px]"
+                            className="h-cb-control-sm text-cb-body-sm"
                             value={newUi}
                             onValueChange={(nextValue) =>
                               setNewUi(nextValue === 'select' ? 'select' : 'chips')
@@ -1829,7 +1837,7 @@ export function TemplateBuilderDialog({
 
                 {newFieldSpec.listKind ? (
                   <div className="flex flex-col gap-2">
-                    <label className="flex flex-col gap-1 text-[12px] text-cb-label">
+                    <label className="flex flex-col gap-1 text-cb-caption-lg text-cb-label">
                       <span>{t('templateBuilder.listLabel')}</span>
                       <Select
                         className={SELECT_CLASS}
@@ -1851,7 +1859,10 @@ export function TemplateBuilderDialog({
                     {newListChoice === NEW_LIST_SENTINEL ? (
                       <div className="grid gap-2 md:grid-cols-2">
                         <div className="flex flex-col gap-1">
-                          <label htmlFor="cb-new-list-name" className="text-[12px] text-cb-label">
+                          <label
+                            htmlFor="cb-new-list-name"
+                            className="text-cb-caption-lg text-cb-label"
+                          >
                             {t('templateBuilder.newListNameLabel')}
                           </label>
                           <Input
@@ -1865,12 +1876,15 @@ export function TemplateBuilderDialog({
                           />
                         </div>
                         <div className="flex flex-col gap-1">
-                          <label htmlFor="cb-new-list-items" className="text-[12px] text-cb-label">
+                          <label
+                            htmlFor="cb-new-list-items"
+                            className="text-cb-caption-lg text-cb-label"
+                          >
                             {t('templateBuilder.newListItemsLabel')}
                           </label>
                           <Textarea
                             id="cb-new-list-items"
-                            className="min-h-[60px]"
+                            className="min-h-cb-textarea-sm"
                             value={newListItemsText}
                             placeholder={t('templateBuilder.newListItemsPlaceholder')}
                             onChange={(evt) => {
@@ -1885,7 +1899,13 @@ export function TemplateBuilderDialog({
                 ) : null}
 
                 <div>
-                  <Button type="button" variant="outline" size="sm" onClick={handleAddNewField}>
+                  <Button
+                    animateIcon
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddNewField}
+                  >
                     <Plus data-icon="inline-start" aria-hidden="true" />
                     {t('templateBuilder.addNewFieldButton')}
                   </Button>
@@ -1895,7 +1915,7 @@ export function TemplateBuilderDialog({
 
             <DrawerFooter className="items-center gap-2">
               {mode !== 'edit' && activeCustomViewName ? (
-                <label className="mr-auto inline-flex cursor-pointer items-center gap-2 text-[12.5px] text-cb-text">
+                <label className="mr-auto inline-flex cursor-pointer items-center gap-2 text-cb-body-sm text-cb-text">
                   <Checkbox
                     checked={addToCurrentView}
                     onCheckedChange={(checked) => setAddToCurrentView(checked)}
@@ -1904,10 +1924,16 @@ export function TemplateBuilderDialog({
                 </label>
               ) : null}
               <div className="ml-auto flex items-center gap-2">
-                <Button type="button" variant="outline" disabled={saving} onClick={requestClose}>
+                <Button
+                  type="button"
+                  variant="text"
+                  className="px-4"
+                  disabled={saving}
+                  onClick={requestClose}
+                >
                   {t('actions.cancel')}
                 </Button>
-                <Button type="submit" disabled={saving}>
+                <Button type="submit" className="px-5" disabled={saving}>
                   {saving ? t('actions.saving') : t('actions.save')}
                 </Button>
               </div>
@@ -1928,7 +1954,8 @@ export function TemplateBuilderDialog({
             <Button
               ref={keepEditingRef}
               type="button"
-              variant="outline"
+              variant="text"
+              className="px-4"
               onClick={() => {
                 setDiscardConfirmOpen(false)
                 queueMicrotask(() => {
@@ -1941,6 +1968,7 @@ export function TemplateBuilderDialog({
             <Button
               type="button"
               variant="destructive"
+              className="px-4"
               onClick={() => {
                 setDiscardConfirmOpen(false)
                 onOpenChange(false)

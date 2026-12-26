@@ -77,7 +77,18 @@
   --cb-radius-badge: 5px;
   --cb-radius-compact: 9px;
   --cb-radius-tool: 7px;
+  --cb-radius-toolbar: 10px;
+  --cb-radius-tab: 8px;
+  --cb-radius-tab-list: 12px;
   --cb-radius-pill: 999px;
+  --cb-menu-min-width: 180px;
+  --cb-field-min-width: 180px;
+  --cb-badge-xs: 16px;
+  --cb-badge-sm: 18px;
+  --cb-badge-md: 20px;
+  --cb-badge-lg: 22px;
+  --cb-control-sm: 30px;
+  --cb-textarea-sm: 60px;
   --cb-gap: clamp(12px, 1.55cqi, 18px);
   --cb-pad: clamp(20px, 2.5cqi, 32px);
   --cb-workbench-bottom: 64px;

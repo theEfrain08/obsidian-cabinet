@@ -1,28 +1,26 @@
 import { Collapsible } from '@animate-ui/react/primitives/base-ui/collapsible'
 import { Effect } from '@animate-ui/react/primitives/effects/effect'
 import { useMotionTokens } from '@animate-ui/react/utils/motion'
+import { ChevronDown, Lock, Search } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { RefObject } from 'react'
+import { useTranslation } from 'react-i18next'
+
 import {
   ArrowDown,
   ArrowUp,
-  ChevronDown,
   Copy,
   Eye,
   EyeOff,
   LayoutTemplate,
   ListChecks,
   ListTree,
-  Lock,
   Pencil,
   Plus,
-  Search,
   Trash2,
   Upload,
   X
-} from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { RefObject } from 'react'
-import { useTranslation } from 'react-i18next'
-
+} from '@/components/animate-ui/icons'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -806,15 +804,15 @@ export function ConfigManager({
           blur={{ initialBlur: 4 }}
           slide={{ direction: 'up', offset: 8 }}
           transition={motionTransition.panelIn}
-          className="mx-auto flex w-full max-w-[1220px] flex-1 flex-col gap-4 px-cb-pad pt-5 pb-14 cb-compact:pt-4 cb-compact:pb-10"
+          className="mx-auto flex w-full max-w-cb-content flex-1 flex-col gap-4 px-cb-pad pt-5 pb-14 cb-compact:pt-4 cb-compact:pb-10"
         >
           {notice ? (
             <p
               role={notice.tone === 'danger' ? 'alert' : 'status'}
               className={
                 notice.tone === 'danger'
-                  ? 'rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2 text-[12.5px] text-cb-danger'
-                  : 'rounded-cb-control border border-solid border-cb-good/30 bg-cb-good-bg px-3.5 py-2 text-[12.5px] text-cb-good'
+                  ? 'rounded-cb-control border border-solid border-cb-danger/30 bg-cb-danger-bg px-3.5 py-2 text-cb-body-sm text-cb-danger'
+                  : 'rounded-cb-control border border-solid border-cb-good/30 bg-cb-good-bg px-3.5 py-2 text-cb-body-sm text-cb-good'
               }
             >
               {notice.text}
@@ -839,15 +837,15 @@ export function ConfigManager({
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <TabsList aria-label={t('configManager.title')}>
-                <TabsTrigger value="templates">
+                <TabsTrigger animateIcon value="templates">
                   <LayoutTemplate aria-hidden="true" />
                   {t('configManager.tabs.templates')}
                 </TabsTrigger>
-                <TabsTrigger value="fields">
+                <TabsTrigger animateIcon value="fields">
                   <ListTree aria-hidden="true" />
                   {t('configManager.tabs.fields')}
                 </TabsTrigger>
-                <TabsTrigger value="lists">
+                <TabsTrigger animateIcon value="lists">
                   <ListChecks aria-hidden="true" />
                   {t('configManager.tabs.lists')}
                 </TabsTrigger>
@@ -860,7 +858,7 @@ export function ConfigManager({
                   />
                   <Input
                     type="search"
-                    className="h-8 w-full bg-cb-bg pr-7 pl-8 text-[13px]"
+                    className="h-8 w-full bg-cb-bg pr-7 pl-8 text-cb-body"
                     aria-label={t('configManager.search')}
                     placeholder={t('configManager.search')}
                     value={query}
@@ -868,6 +866,7 @@ export function ConfigManager({
                   />
                   {query.length > 0 ? (
                     <Button
+                      animateIcon
                       type="button"
                       variant="ghost"
                       size="icon-xs"
@@ -883,7 +882,7 @@ export function ConfigManager({
             </div>
             {query.trim() &&
             (activeTab === 'templates' ? visibleTemplates : visibleFields).length === 0 ? (
-              <output className="py-6 text-center text-[13px] text-cb-label">
+              <output className="py-6 text-center text-cb-body text-cb-label">
                 {t('configManager.noMatches')}
               </output>
             ) : null}
@@ -892,6 +891,7 @@ export function ConfigManager({
             <TabsContent value="templates" className="flex flex-col gap-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Button
+                  animateIcon
                   type="button"
                   size="sm"
                   onClick={() => onOpenTemplateBuilder({ mode: 'create' })}
@@ -943,7 +943,7 @@ export function ConfigManager({
               </div>
 
               {templateEntries.length === 0 ? (
-                <p className="rounded-cb-card border border-solid border-cb-line bg-cb-bg px-4 py-6 text-center text-[13px] text-cb-label">
+                <p className="rounded-cb-card border border-solid border-cb-line bg-cb-bg px-4 py-6 text-center text-cb-body text-cb-label">
                   {canBulkLoadStarterPresets
                     ? t('configManager.templates.empty')
                     : t('configManager.templates.nonBlankZeroHint')}
@@ -976,7 +976,7 @@ export function ConfigManager({
                                   {t('configManager.templates.disabledBadge')}
                                 </Badge>
                               ) : null}
-                              <span className="text-[12px] text-cb-label tabular-nums">
+                              <span className="text-cb-caption-lg text-cb-label tabular-nums">
                                 {t('configManager.templates.stats', {
                                   fields: tpl.fields.length,
                                   records: refs.recordRefs
@@ -984,12 +984,15 @@ export function ConfigManager({
                               </span>
                             </div>
                             {tpl.description ? (
-                              <p className="pl-4 text-[12.5px] text-cb-label">{tpl.description}</p>
+                              <p className="pl-4 text-cb-body-sm text-cb-label">
+                                {tpl.description}
+                              </p>
                             ) : null}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-1">
                             <Button
+                              animateIcon
                               type="button"
                               variant="outline"
                               size="xs"
@@ -1001,6 +1004,7 @@ export function ConfigManager({
                               {t('actions.edit')}
                             </Button>
                             <Button
+                              animateIcon
                               type="button"
                               variant="ghost"
                               size="xs"
@@ -1021,6 +1025,7 @@ export function ConfigManager({
                               {tpl.enabled ? t('actions.disable') : t('actions.enable')}
                             </Button>
                             <Button
+                              animateIcon
                               type="button"
                               variant="ghost"
                               size="xs"
@@ -1034,7 +1039,7 @@ export function ConfigManager({
                           </div>
                         </div>
                         {isUnverifiable ? (
-                          <p role="alert" className="pl-4 text-[12px] text-cb-warn">
+                          <p role="alert" className="pl-4 text-cb-caption-lg text-cb-warn">
                             {t('configManager.templates.unverifiableNotice', {
                               paths: unverifiableList.join(', ')
                             })}
@@ -1049,20 +1054,20 @@ export function ConfigManager({
 
             {/* Fields Library Tab */}
             <TabsContent value="fields" className="flex flex-col gap-3">
-              <p className="rounded-cb-control border border-solid border-cb-line/80 bg-cb-surface px-3.5 py-2 text-[12px] text-cb-label">
+              <p className="rounded-cb-control border border-solid border-cb-line/80 bg-cb-surface px-3.5 py-2 text-cb-caption-lg text-cb-label">
                 {t('configManager.fields.lockedHint')}{' '}
                 {t('configManager.fields.deleteBlockedNotice')}
               </p>
 
               {fieldEntries.length === 0 ? (
-                <p className="rounded-cb-card border border-solid border-cb-line bg-cb-bg px-4 py-6 text-center text-[13px] text-cb-label">
+                <p className="rounded-cb-card border border-solid border-cb-line bg-cb-bg px-4 py-6 text-center text-cb-body text-cb-label">
                   {t('configManager.fields.empty')}
                 </p>
               ) : (
                 <div className="flex flex-col divide-y divide-cb-line overflow-hidden rounded-cb-card border border-solid border-cb-line bg-cb-bg">
                   <div
                     aria-hidden="true"
-                    className="hidden items-center gap-3 bg-cb-subtle px-4 py-2 text-[11.5px] font-cb-body text-cb-label md:grid md:grid-cols-[minmax(200px,2fr)_minmax(96px,0.85fr)_minmax(145px,1.15fr)_minmax(130px,1fr)_168px]"
+                    className="hidden items-center gap-3 bg-cb-subtle px-4 py-2 text-cb-caption font-cb-body text-cb-label md:grid md:grid-cols-cb-fields"
                   >
                     <span>{t('configManager.fields.columnField')}</span>
                     <span>{t('configManager.fields.columnKind')}</span>
@@ -1089,7 +1094,7 @@ export function ConfigManager({
 
                     return (
                       <div key={fieldId} className="cb-config-row flex flex-col px-4 py-3">
-                        <div className="flex flex-col gap-2 md:grid md:grid-cols-[minmax(200px,2fr)_minmax(96px,0.85fr)_minmax(145px,1.15fr)_minmax(130px,1fr)_168px] md:items-center md:gap-3">
+                        <div className="flex flex-col gap-2 md:grid md:grid-cols-cb-fields md:items-center md:gap-3">
                           <div className="flex min-w-0 flex-col gap-0.5">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
@@ -1099,7 +1104,7 @@ export function ConfigManager({
                                 )}
                                 aria-hidden="true"
                               />
-                              <span className="truncate text-[13.5px] font-cb-heading text-cb-ink">
+                              <span className="truncate text-cb-body-lg font-cb-heading text-cb-ink">
                                 {field.name}
                               </span>
                               {!isEnabled ? (
@@ -1108,7 +1113,7 @@ export function ConfigManager({
                                 </Badge>
                               ) : null}
                             </div>
-                            <p className="truncate pl-3 text-[11.5px] text-cb-label">
+                            <p className="truncate pl-3 text-cb-caption text-cb-label">
                               {usedByNames.length > 0
                                 ? t('configManager.fields.usedBy', {
                                     names: usedByNames.join(' · ')
@@ -1123,7 +1128,7 @@ export function ConfigManager({
 
                           <div className="flex min-w-0 items-center">
                             {field.property ? (
-                              <span className="inline-flex max-w-full items-center gap-1 truncate font-cb-mono text-[11.5px] text-cb-text">
+                              <span className="inline-flex max-w-full items-center gap-1 truncate font-cb-mono text-cb-caption text-cb-text">
                                 <Lock
                                   className="size-3 shrink-0 text-cb-faint"
                                   aria-hidden="true"
@@ -1138,7 +1143,7 @@ export function ConfigManager({
                             )}
                           </div>
 
-                          <div className="text-[12px] text-cb-label tabular-nums">
+                          <div className="text-cb-caption-lg text-cb-label tabular-nums">
                             {t('configManager.fields.refCounts', {
                               templates: refs.templateRefs,
                               records: refs.recordRefs
@@ -1147,6 +1152,7 @@ export function ConfigManager({
 
                           <div className="flex flex-wrap items-center gap-1 md:justify-end">
                             <Button
+                              animateIcon={!isEditing}
                               type="button"
                               variant={isEditing ? 'secondary' : 'outline'}
                               size="xs"
@@ -1176,6 +1182,7 @@ export function ConfigManager({
                             </Button>
                             {refs.canDelete ? (
                               <Button
+                                animateIcon
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
@@ -1192,7 +1199,7 @@ export function ConfigManager({
                         </div>
 
                         {isUnverifiable ? (
-                          <p role="alert" className="mt-1.5 text-[12px] text-cb-warn">
+                          <p role="alert" className="mt-1.5 text-cb-caption-lg text-cb-warn">
                             {t('configManager.fields.deleteUnverifiableNotice', {
                               paths: unverifiableList.join(', ')
                             })}
@@ -1204,7 +1211,7 @@ export function ConfigManager({
                             {isEditing && fieldDraft ? (
                               <div className="mt-3 flex flex-col gap-3 rounded-cb-control border border-solid border-cb-line bg-cb-surface p-3.5">
                                 <div className="grid grid-cols-2 gap-2.5 cb-compact:grid-cols-1">
-                                  <label className="flex flex-col gap-1 text-[12px] text-cb-label">
+                                  <label className="flex flex-col gap-1 text-cb-caption-lg text-cb-label">
                                     <span>{t('templateBuilder.fieldKindLabel')}</span>
                                     <Input
                                       value={t(FIELD_KIND_KEYS[field.kind])}
@@ -1212,7 +1219,7 @@ export function ConfigManager({
                                       readOnly
                                     />
                                   </label>
-                                  <label className="flex flex-col gap-1 text-[12px] text-cb-label">
+                                  <label className="flex flex-col gap-1 text-cb-caption-lg text-cb-label">
                                     <span>{t('templateBuilder.propertyLabel')}</span>
                                     <Input
                                       value={
@@ -1223,7 +1230,7 @@ export function ConfigManager({
                                       readOnly
                                     />
                                   </label>
-                                  <label className="flex flex-col gap-1 text-[12px] text-cb-label">
+                                  <label className="flex flex-col gap-1 text-cb-caption-lg text-cb-label">
                                     <span>{t('configManager.fields.nameLabel')}</span>
                                     <Input
                                       value={fieldDraft.name}
@@ -1235,7 +1242,7 @@ export function ConfigManager({
                                       }
                                     />
                                   </label>
-                                  <label className="flex flex-col gap-1 text-[12px] text-cb-label">
+                                  <label className="flex flex-col gap-1 text-cb-caption-lg text-cb-label">
                                     <span>{t('configManager.fields.descriptionLabel')}</span>
                                     <Input
                                       value={fieldDraft.description}
@@ -1250,7 +1257,7 @@ export function ConfigManager({
                                 </div>
 
                                 {spec.listKind ? (
-                                  <label className="flex flex-col gap-1 text-[12px] text-cb-label">
+                                  <label className="flex flex-col gap-1 text-cb-caption-lg text-cb-label">
                                     <span>{t('configManager.fields.defaultListLabel')}</span>
                                     <Select
                                       className={SELECT_CLASS}
@@ -1272,7 +1279,7 @@ export function ConfigManager({
                                   </label>
                                 ) : null}
 
-                                <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
+                                <div className="flex flex-wrap items-center gap-3 text-cb-body-sm">
                                   {field.kind === 'text' || field.kind === 'password' ? (
                                     <label className="inline-flex cursor-pointer items-center gap-1.5 text-cb-text">
                                       <Checkbox
@@ -1439,7 +1446,7 @@ export function ConfigManager({
                               })
                             }
                             className={cn(
-                              'flex w-full items-center justify-between gap-2 rounded-cb-item px-2.5 py-2 text-left text-[13px] transition-colors',
+                              'flex w-full items-center justify-between gap-2 rounded-cb-item px-2.5 py-2 text-left text-cb-body transition-colors',
                               isSelected
                                 ? 'bg-cb-soft font-cb-body text-cb-accent'
                                 : 'text-cb-text hover:bg-cb-subtle hover:text-cb-ink'
@@ -1448,7 +1455,7 @@ export function ConfigManager({
                             <span className="truncate">{list.name}</span>
                             <Badge
                               variant="neutral"
-                              className="h-[19px] shrink-0 px-1.5 text-[10px]"
+                              className="h-[19px] shrink-0 px-1.5 text-cb-badge-sm"
                             >
                               {t(FIELD_KIND_KEYS[list.kind])}
                             </Badge>
@@ -1459,10 +1466,10 @@ export function ConfigManager({
                   ) : null}
 
                   <div className="flex flex-col gap-2.5 rounded-cb-card border border-solid border-cb-line bg-cb-bg p-3.5">
-                    <span className="text-[12.5px] font-cb-heading text-cb-ink">
+                    <span className="text-cb-body-sm font-cb-heading text-cb-ink">
                       {t('configManager.lists.createTitle')}
                     </span>
-                    <label className="flex flex-col gap-1 text-[12px] text-cb-label">
+                    <label className="flex flex-col gap-1 text-cb-caption-lg text-cb-label">
                       <span>{t('templateBuilder.newListNameLabel')}</span>
                       <Input
                         value={newListName}
@@ -1470,7 +1477,7 @@ export function ConfigManager({
                         onChange={(evt) => setNewListName(evt.currentTarget.value)}
                       />
                     </label>
-                    <label className="flex flex-col gap-1 text-[12px] text-cb-label">
+                    <label className="flex flex-col gap-1 text-cb-caption-lg text-cb-label">
                       <span>{t('configManager.lists.kindLabel')}</span>
                       <Select
                         className={SELECT_CLASS}
@@ -1492,6 +1499,7 @@ export function ConfigManager({
                       />
                     </label>
                     <Button
+                      animateIcon
                       type="button"
                       size="sm"
                       disabled={busy || hasUnsavedInlineDraft}
@@ -1506,13 +1514,13 @@ export function ConfigManager({
                 {/* Right Detail Panel: Active List Editor */}
                 <div className="min-w-0">
                   {listEntries.length === 0 ? (
-                    <p className="rounded-cb-card border border-solid border-cb-line bg-cb-bg px-4 py-8 text-center text-[13px] text-cb-label">
+                    <p className="rounded-cb-card border border-solid border-cb-line bg-cb-bg px-4 py-8 text-center text-cb-body text-cb-label">
                       {t('configManager.lists.empty')}
                     </p>
                   ) : activeList && activeListDraft ? (
                     <div className="cb-config-row flex flex-col gap-4 rounded-cb-card border border-solid border-cb-line bg-cb-bg p-4">
                       <div className="flex flex-wrap items-end justify-between gap-2.5 border-b border-solid border-cb-line pb-3.5">
-                        <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-[12px] text-cb-label">
+                        <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-cb-caption-lg text-cb-label">
                           <span>{t('configManager.lists.nameLabel')}</span>
                           <Input
                             value={activeListDraft.name}
@@ -1537,7 +1545,7 @@ export function ConfigManager({
                       {duplicateValues.length > 0 ? (
                         <p
                           role="alert"
-                          className="rounded-cb-control border border-solid border-cb-warn/40 bg-cb-warn-bg px-3 py-2 text-[12.5px] text-cb-warn"
+                          className="rounded-cb-control border border-solid border-cb-warn/40 bg-cb-warn-bg px-3 py-2 text-cb-body-sm text-cb-warn"
                         >
                           {t('configManager.lists.duplicateWarning', {
                             values: duplicateValues.join(', ')
@@ -1704,6 +1712,7 @@ export function ConfigManager({
                                         ]}
                                       />
                                       <Button
+                                        animateIcon
                                         type="button"
                                         variant="outline"
                                         size="xs"
@@ -1722,6 +1731,7 @@ export function ConfigManager({
 
                                 <div className="flex items-center gap-1">
                                   <Button
+                                    animateIcon
                                     type="button"
                                     variant="ghost"
                                     size="icon-xs"
@@ -1732,6 +1742,7 @@ export function ConfigManager({
                                     <ArrowUp aria-hidden="true" />
                                   </Button>
                                   <Button
+                                    animateIcon
                                     type="button"
                                     variant="ghost"
                                     size="icon-xs"
@@ -1742,6 +1753,7 @@ export function ConfigManager({
                                     <ArrowDown aria-hidden="true" />
                                   </Button>
                                   <Button
+                                    animateIcon
                                     type="button"
                                     variant="ghost"
                                     size="xs"
@@ -1760,6 +1772,7 @@ export function ConfigManager({
                                     )}
                                   </Button>
                                   <Button
+                                    animateIcon
                                     type="button"
                                     variant="ghost"
                                     size="icon-xs"
@@ -1778,6 +1791,7 @@ export function ConfigManager({
 
                       <div className="flex flex-wrap items-center gap-2 border-t border-solid border-cb-line pt-3">
                         <Button
+                          animateIcon
                           type="button"
                           variant="outline"
                           size="sm"
@@ -1855,7 +1869,8 @@ export function ConfigManager({
                 <AlertDialogFooter>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="text"
+                    className="px-4"
                     onClick={() => setPendingDeleteTemplateId(null)}
                   >
                     {t('actions.cancel')}
@@ -1880,7 +1895,8 @@ export function ConfigManager({
                 <AlertDialogFooter>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="text"
+                    className="px-4"
                     onClick={() => setPendingDeleteTemplateId(null)}
                   >
                     {t('actions.cancel')}
@@ -1900,6 +1916,7 @@ export function ConfigManager({
                   {pendingDeleteTemplate.enabled ? (
                     <Button
                       type="button"
+                      className="px-5"
                       disabled={busy}
                       onClick={() => {
                         const targetId = pendingDeleteTemplateId
@@ -1927,7 +1944,8 @@ export function ConfigManager({
                 <AlertDialogFooter>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="text"
+                    className="px-4"
                     onClick={() => setPendingDeleteTemplateId(null)}
                   >
                     {t('actions.cancel')}
@@ -1935,6 +1953,7 @@ export function ConfigManager({
                   <Button
                     type="button"
                     variant="destructive"
+                    className="px-5"
                     disabled={busy}
                     onClick={() => void handleConfirmDeleteTemplate(pendingDeleteTemplateId)}
                   >
@@ -1970,7 +1989,8 @@ export function ConfigManager({
               <AlertDialogFooter>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="text"
+                  className="px-4"
                   onClick={() => setPendingDeleteFieldId(null)}
                 >
                   {t('actions.cancel')}
@@ -1978,6 +1998,7 @@ export function ConfigManager({
                 <Button
                   type="button"
                   variant="destructive"
+                  className="px-5"
                   disabled={busy}
                   onClick={() => void handleConfirmDeleteField(pendingDeleteFieldId)}
                 >
@@ -2006,7 +2027,8 @@ export function ConfigManager({
             <Button
               ref={keepEditingRef}
               type="button"
-              variant="outline"
+              variant="text"
+              className="px-4"
               onClick={() => {
                 cancelDiscard()
                 queueMicrotask(() => {
@@ -2019,6 +2041,7 @@ export function ConfigManager({
             <Button
               type="button"
               variant="destructive"
+              className="px-4"
               onClick={() => {
                 cancelDiscard()
                 setFieldDraft(null)
