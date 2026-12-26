@@ -157,6 +157,7 @@ describe('Language selection at startup and across directories', () => {
     try {
       plugin.onload()
       await waitFor(() => {
+        expect(plugin.store.getState().status).toBe('ready')
         expect(plugin.store.getState().directoryPath).toBe('AutoDir')
       })
       expect(plugin.i18n.resolvedLanguage).toBe('en')
@@ -186,6 +187,7 @@ describe('Language selection at startup and across directories', () => {
         })
       )
       await waitFor(() => {
+        expect(plugin.store.getState().status).toBe('ready')
         expect(plugin.store.getState().directoryPath).toBe('EnDir')
         expect(plugin.i18n.resolvedLanguage).toBe('en')
       })
@@ -202,6 +204,7 @@ describe('Language selection at startup and across directories', () => {
       )
       fireEvent.click(useDirBtn)
       await waitFor(() => {
+        expect(plugin.store.getState().status).toBe('ready')
         expect(plugin.store.getState().directoryPath).toBe('ZhDir')
         expect(plugin.i18n.resolvedLanguage).toBe('zh-CN')
       })
@@ -215,6 +218,7 @@ describe('Language selection at startup and across directories', () => {
       fireEvent.change(dirInput, { target: { value: 'AutoDir' } })
       fireEvent.click(confirmZhBtn)
       await waitFor(() => {
+        expect(plugin.store.getState().status).toBe('ready')
         expect(plugin.store.getState().directoryPath).toBe('AutoDir')
         expect(plugin.i18n.resolvedLanguage).toBe('zh-CN')
       })
@@ -255,6 +259,7 @@ describe('Language selection at startup and across directories', () => {
         expect(app.settingTabs).toHaveLength(1)
         expect(app.settingTabs[0]?.plugin).toBe(reloaded)
         await waitFor(() => {
+          expect(reloaded.store.getState().status).toBe('ready')
           expect(reloaded.store.getState().directoryPath).toBe('ZhDir')
           expect(reloaded.i18n.resolvedLanguage).toBe('zh-CN')
         })
@@ -584,6 +589,7 @@ describe('Preserving records and configuration during language changes', () => {
     try {
       plugin.onload()
       await waitFor(() => {
+        expect(plugin.store.getState().status).toBe('ready')
         expect(plugin.store.getState().directoryPath).toBe('History')
       })
 
@@ -666,6 +672,7 @@ describe('Concurrent changes to the directory language', () => {
     try {
       plugin.onload()
       await waitFor(() => {
+        expect(plugin.store.getState().status).toBe('ready')
         expect(plugin.store.getState().directoryPath).toBe('Cabinet')
       })
 
@@ -710,6 +717,7 @@ describe('Concurrent changes to the directory language', () => {
     try {
       plugin.onload()
       await waitFor(() => {
+        expect(plugin.store.getState().status).toBe('ready')
         expect(plugin.store.getState().directoryPath).toBe('DirA')
       })
 
